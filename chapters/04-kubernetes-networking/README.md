@@ -6,7 +6,7 @@
 
 ## এই অধ্যায়ে কী শিখবে
 
-- Pod কীভাবে IP পায় এবং Pod-to-Pod communication-এর পেছনে CNI-এর ভূমিকা কী।
+- Pod কীভাবে IP পায়, CNI কী করে এবং NetworkPolicy দিয়ে Pod traffic কীভাবে নিয়ন্ত্রণ করা যায়।
 - Kubernetes Service কেন দরকার এবং selector কীভাবে Pod-কে Service-এর সঙ্গে যুক্ত করে।
 - EndpointSlice কীভাবে Service-এর backend Pod-গুলোর তথ্য ধরে রাখে।
 - ClusterIP, NodePort এবং LoadBalancer কখন ব্যবহার করা হয় এবং তাদের trade-off কী।
@@ -32,8 +32,9 @@ flowchart TD
     USER["Browser / External Client"] --> ENTRY["Cluster Entry Point"]
     ENTRY --> ROUTE["Ingress / Gateway routing"]
     ROUTE --> SVC["Service: stable virtual endpoint"]
-    SVC --> EP["EndpointSlice: eligible Pod endpoints"]
-    EP --> POD["Application Pod"]
+    SVC --> DP["Service data plane"]
+    EPS["EndpointSlice: backend endpoint data"] -. "informs" .-> DP
+    DP --> POD["Application Pod"]
 ~~~
 
 - **Pod network** Pod-কে network identity দেয় এবং Pod-গুলোর মধ্যে যোগাযোগ সম্ভব করে।
@@ -63,7 +64,27 @@ flowchart LR
     IP --> ROUTE["Cluster network routes traffic"]
 ~~~
 
-এখানে kubelet Pod lifecycle পরিচালনা করে, container runtime container চালায়, আর CNI plugin Pod-এর network attachment তৈরি করতে সাহায্য করে। CNI কোনো Service তৈরি করে না এবং HTTP path routing-ও করে না।
+এখানে kubelet Pod lifecycle পরিচালনা করে, container runtime container চালায়, আর container runtime Pod sandbox-এর network setup-এর সময় CNI plugin-কে invoke করে। CNI কোনো Service তৈরি করে না এবং HTTP path routing-ও করে না।
+
+### NetworkPolicy: কোন Pod কার সঙ্গে কথা বলতে পারবে?
+
+Pod network তৈরি হলেই network traffic স্বয়ংক্রিয়ভাবে secure বা isolated হয়ে যায় না। Kubernetes-এর default behavior-এ কোনো NetworkPolicy প্রযোজ্য না থাকলে Pod-এর inbound ও outbound traffic সাধারণত allowed থাকে। **NetworkPolicy** resource দিয়ে নির্দিষ্ট Pod-এর জন্য IP address, port, protocol এবং Pod/Namespace selector অনুযায়ী ingress ও egress traffic সীমিত করা যায়।
+
+~~~yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: app
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+~~~
+
+এই উদাহরণটি `app` namespace-এর সব Pod-কে inbound traffic-এর জন্য isolate করে। এখানে কোনো allow rule নেই, তাই policy-টি apply হলে ওই Pod-গুলোতে inbound connection বন্ধ হয়ে যাবে। এটি egress traffic block করে না।
+
+একটি গুরুত্বপূর্ণ বিষয়: NetworkPolicy resource API server-এ তৈরি হলেই enforcement হবে না। Cluster-এর network plugin-কে NetworkPolicy support করতে হবে। Plugin support না করলে resource তৈরি হলেও traffic block হবে না। তাই CNI নির্বাচন করার সময় NetworkPolicy support-ও বিবেচনা করতে হয়। এই উদাহরণটি শুধু বোঝার জন্য, lab namespace-এ apply করার নির্দেশ নয়।
 
 ### একই Node বনাম আলাদা Node
 
@@ -131,17 +152,18 @@ Service selector match করে কোন Pod-গুলোকে backend হি
 
 ~~~mermaid
 sequenceDiagram
-    participant D as Deployment / ReplicaSet
+    participant P as Pod
     participant API as API Server
     participant EP as EndpointSlice Controller
-    participant S as Service
-    D->>API: Pod create / delete
-    API-->>EP: Pod ও Service change observe
-    EP->>API: EndpointSlice update
-    Note over S,EP: Data plane uses the current endpoints
+    participant DP as Service data plane
+    P->>API: Pod labels / readiness change
+    API-->>EP: Pod ও Service state change
+    EP->>API: EndpointSlice create / update
+    API-->>DP: Service ও EndpointSlice state
+    Note over DP: Data plane configures traffic forwarding
 ~~~
 
-Service object নিজে application process চালায় না। EndpointSlice backend-গুলোর তথ্য প্রকাশ করে, এটি packet চলাচলের মাঝখানে থাকা network hop নয়। Cluster-এর data plane, যেমন kube-proxy অথবা তার replacement implementation, EndpointSlice-এর endpoint তথ্য ব্যবহার করে Service traffic সঠিক Pod-এ পাঠাতে সাহায্য করে।
+Service object নিজে application process চালায় না। EndpointSlice backend-গুলোর তথ্য প্রকাশ করে, এটি packet চলাচলের মাঝখানে থাকা network hop নয়। Cluster-এর data plane, যেমন kube-proxy অথবা তার replacement implementation, Service ও EndpointSlice-এর তথ্য ব্যবহার করে Service traffic সঠিক Pod-এ পাঠাতে সাহায্য করে।
 
 কোনো Pod label match করলেই সেটি সবসময় traffic নেওয়ার উপযুক্ত, এমন নয়। Readiness probe configure করা থাকলে Pod Ready না হওয়া পর্যন্ত সাধারণত সেটিকে Service traffic-এর eligible endpoint হিসেবে ব্যবহার করা হয় না। Readiness probe নিয়ে Chapter 08-এ বিস্তারিত শিখব।
 
@@ -178,13 +200,15 @@ LoadBalancer type Service external load balancer provision করার জন�
 
 এগুলো একে অন্যের replacement নয়। ClusterIP internal endpoint, NodePort Node-level port exposure, আর LoadBalancer external load-balancer integration। Ingress Controller সাধারণত নিজেও কোনো Service-এর মাধ্যমে বাইরে থেকে traffic গ্রহণ করে।
 
+Minikube-এ LoadBalancer Service পরীক্ষা করতে চাইলে একটি terminal-এ `minikube tunnel` চালিয়ে রাখতে হয়। Tunnel চালু থাকা অবস্থায় অন্য terminal থেকে Service-এর `EXTERNAL-IP` দেখে সেই address-এ request পাঠানো যায়। Tunnel বন্ধ করলে তৈরি করা host route-ও সরে যায়।
+
 ## 6. DNS: IP মনে না রেখে Service-এর নাম ব্যবহার
 
 একটি cluster-এর মধ্যে Service তৈরি হলে Kubernetes DNS সাধারণত তার জন্য DNS record তৈরি করে। একই namespace-এর Pod সাধারণত শুধু Service name ব্যবহার করতে পারে। অন্য namespace থেকে পুরো নাম ব্যবহার করা যায়:
 
 `<service-name>.<namespace>.svc.cluster.local`
 
-উদাহরণ: একই namespace-এ `http://backend:8080`, অন্য namespace থেকে `http://backend.payments.svc.cluster.local:8080`।
+উদাহরণ: একই namespace-এ `http://backend:8080`, অন্য namespace থেকে `http://backend.payments.svc.cluster.local:8080`। এই সাধারণ ClusterIP Service-এর DNS record Service-এর ClusterIP resolve করে। Headless Service-এ `clusterIP: None` থাকলে DNS এক বা একাধিক Pod IP return করতে পারে, কারণ সেখানে virtual ClusterIP থাকে না।
 
 ~~~mermaid
 sequenceDiagram
@@ -351,6 +375,7 @@ Gateway API role-oriented resource model ব্যবহার করে:
 | GatewayClass | কোন controller Gateway পরিচালনা করবে তা নির্ধারণ |
 | Gateway | Traffic entry point, listener ও allowed route policy ঘোষণা |
 | HTTPRoute | Host, path ও HTTP rule অনুযায়ী Service-এ traffic route |
+| GRPCRoute | gRPC method ও service অনুযায়ী gRPC traffic route |
 | GRPCRoute | gRPC traffic route করার rule |
 
 ~~~mermaid
@@ -398,6 +423,8 @@ Active context `minikube` হতে হবে এবং Node Ready থাকত�
 - Service stable network endpoint দেয়, application process চালায় না।
 - EndpointSlice backend endpoint-এর তথ্য প্রকাশ করে; এটি নিজে packet forward করে না।
 - DNS Service name resolve করে; DNS request proxy করে না।
+- Headless Service-এর DNS behavior সাধারণ ClusterIP Service-এর মতো নয়।
+- NetworkPolicy enforcement-এর জন্য compatible network plugin দরকার।
 - ClusterIP cluster-এর বাইরের client-এর জন্য public endpoint নয়।
 - NodePort ও LoadBalancer এক জিনিস নয়।
 - Ingress resource নিজে reverse proxy নয়; কাজ করার জন্য controller দরকার।
@@ -426,7 +453,7 @@ Active context `minikube` হতে হবে এবং Node Ready থাকত�
 
 Kubernetes networking-কে একটিমাত্র feature হিসেবে না দেখে কয়েকটি স্তর হিসেবে বোঝা সহজ:
 
-- CNI Pod-কে network-এ যুক্ত করে।
+- CNI Pod-কে network-এ যুক্ত করে; NetworkPolicy-capable plugin Pod traffic isolate করতেও পারে।
 - Service Pod-এর পরিবর্তনশীল IP-এর সামনে stable endpoint দেয়।
 - EndpointSlice Service-এর backend endpoint প্রকাশ করে।
 - DNS Service-কে name দিয়ে discover করতে সাহায্য করে।
@@ -448,6 +475,7 @@ Kubernetes networking-কে একটিমাত্র feature হিসেব
 - [Kubernetes: DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)
 - [Kubernetes: Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/)
 - [Kubernetes: Ingress Controllers](https://kubernetes.io/docs/concepts/services-networking/ingress-controllers/)
+- [Kubernetes: Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - [Kubernetes: Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)
 - [Minikube: Traefik Ingress Controller Addon](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/)
 - [Gateway API: Introduction](https://gateway-api.sigs.k8s.io/docs/introduction/)
