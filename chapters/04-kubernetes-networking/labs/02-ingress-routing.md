@@ -269,7 +269,7 @@ curl -i -H "Host: shop.local" "http://$IP/apix"
 curl -i -H "Host: admin.local" "http://$IP/"
 ~~~
 
-Response-এ request কোন application Pod serve করেছে তা দেখতে পাবে। `shop.local/api` এবং `shop.local/` আলাদা backend-এ যাচ্ছে কি না যাচাই করো।
+Response-এ request কোন application Pod serve করেছে তা দেখতে পাবে। `shop.local/api` backend Service-এ যাবে, `shop.local/` frontend Service-এ যাবে। `shop.local/apix`-ও frontend-এ যাওয়ার কথা, কারণ Kubernetes-এর `Prefix` path matching arbitrary string prefix নয়, path element অনুযায়ী হয়।
 
 এখানে আমরা DNS বা `/etc/hosts` পরিবর্তন করিনি। `curl`-এর Host header দিয়েই virtual host পরীক্ষা করেছি। চাইলে `--resolve` ব্যবহার করে hostname-সহ request পাঠাতে পারো, তাতেও global hosts file edit করতে হবে না:
 
