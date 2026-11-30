@@ -40,7 +40,7 @@ spec:
           memory: 128Mi
     - name: helper
       image: curlimages/curl:8.10.1
-      command: ["sh", "-c", "sleep 3600"]
+      command: ["sh", "-c", "exec sleep 3600"]
       resources:
         requests:
           cpu: 50m
@@ -104,7 +104,7 @@ Helper restart হতে পারে। Restart timing/backoff-এর কার
 
 ```bash
 kubectl get pod pod-explorer -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
-kubectl delete pod pod-explorer
+kubectl delete pod pod-explorer --wait=true
 kubectl apply -f pod-explorer.yaml
 kubectl get pod pod-explorer -o wide
 kubectl get pod pod-explorer -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
