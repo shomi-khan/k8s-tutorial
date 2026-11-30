@@ -176,13 +176,7 @@ kubectl expose deployment backend \
 kubectl get service backend-nodeport -n networking-lab
 ~~~
 
-Output-এর `PORT(S)` field-এ `80:3xxxx/TCP` ধরনের একটি NodePort দেখতে পাবে। Minikube-এর service helper দিয়ে URL বের করো:
-
-~~~bash
-minikube service backend-nodeport -n networking-lab --url
-~~~
-
-একটি terminal-এ URL বের করো:
+Output-এর `PORT(S)` field-এ `80:3xxxx/TCP` ধরনের একটি NodePort দেখতে পাবে। Minikube-এর service helper দিয়ে URL বের করো। একটি terminal-এ command-টি চালাও:
 
 ~~~bash
 minikube service backend-nodeport -n networking-lab --url
