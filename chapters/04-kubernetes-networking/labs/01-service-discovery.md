@@ -182,12 +182,14 @@ Output-এর `PORT(S)` field-এ `80:3xxxx/TCP` ধরনের একটি No
 minikube service backend-nodeport -n networking-lab --url
 ~~~
 
-Command যে URL দেখাবে সেটি অন্য terminal-এ `curl` দিয়ে পরীক্ষা করো। Minikube এই URL-এর জন্য host-side tunnel তৈরি করতে পারে, তাই command-টি চলতে থাকলে terminal বন্ধ কোরো না। অন্য terminal-এ URL-টি ব্যবহার করো:
+Service-এর URL বের করে request পাঠাও:
 
 ~~~bash
 SERVICE_URL=$(minikube service backend-nodeport -n networking-lab --url)
 curl "$SERVICE_URL"
 ~~~
+
+কিছু driver বা operating system-এ `minikube service --url` command host-side tunnel চালু রেখে দিতে পারে। সে ক্ষেত্রে command চলমান terminal বন্ধ কোরো না; request শেষ হলে `Ctrl+C` দিয়ে tunnel বন্ধ করতে পারো।
 
 NodePort দিয়ে access করতে পারলেও এটি hostname/path অনুযায়ী application route করার সুবিধা দেয় না। পরের lab-এ Ingress Controller দিয়ে সেটি করব।
 
