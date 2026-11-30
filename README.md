@@ -91,7 +91,7 @@ Cloud account বা paid infrastructure ছাড়াই যাতে experiment
 3. `minikube start --driver=docker` দিয়ে local cluster তৈরি করা।
 4. Minikube-এর তৈরি করা `minikube` kubectl context ব্যবহার করা।
 5. `kubectl get nodes` দিয়ে cluster verify করা।
-6. পরবর্তী lab-গুলোতে একই Minikube cluster ব্যবহার করা।
+6. পরবর্তী lab-গুলোতে একই Minikube-based local environment ব্যবহার করা।
 7. প্রয়োজন অনুযায়ী lab resource এবং Minikube cluster cleanup করা।
 
 ### Minikube setup
