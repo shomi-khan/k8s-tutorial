@@ -37,7 +37,7 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 | 01 | [Kubernetes Architecture](chapters/01-kubernetes-architecture/README.md) | Cluster, node, control plane, worker node, প্রধান component এবং তারা কীভাবে একসঙ্গে কাজ করে। |
 | 02 | [Pods](chapters/02-pods/README.md) | Pod কেন আছে; গঠন, lifecycle, networking-এর ভিত্তি, multi-container pattern এবং সীমাবদ্ধতা। |
 | 03 | [Workloads: Deployment ও ReplicaSet](chapters/03-workloads/README.md) | Desired replica, declarative management, rollout, scaling, self-healing এবং ReplicaSet-এর ভূমিকা। |
-| 04 | [Kubernetes Networking](chapters/04-kubernetes-networking/README.md) | Pod networking ও CNI, Service ও EndpointSlice, DNS, ClusterIP/NodePort/LoadBalancer, Ingress Controller, host/path routing, TLS এবং Gateway API-এর resource model। |
+| 04 | [Kubernetes Networking](chapters/04-kubernetes-networking/README.md) | Pod networking ও CNI, NetworkPolicy-এর ভিত্তি, Service ও EndpointSlice, DNS, ClusterIP/NodePort/LoadBalancer, Ingress Controller, host/path routing, TLS এবং Gateway API-এর resource model। |
 | 05 | Configuration ও Secrets | ConfigMap, Secret, environment variable, mounted file, update behavior এবং security সতর্কতা। |
 | 06 | Storage ও Persistence | Volume, PV, PVC, StorageClass, lifecycle এবং container filesystem-এর বাইরে data সংরক্ষণ। |
 | 07 | Scheduling ও Resource Management | Scheduler, request/limit, capacity, scheduling decision, affinity/anti-affinity, taint, toleration এবং resource pressure। |
