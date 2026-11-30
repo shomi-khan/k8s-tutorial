@@ -2,9 +2,9 @@
 
 এই lab-এর উদ্দেশ্য নতুন workload deploy করা নয়। উদ্দেশ্য হলো একটি Kubernetes Cluster-এর logical architecture-কে বাস্তব cluster-এর সঙ্গে মিলিয়ে দেখা।
 
-আমরা Kind ব্যবহার করব। Kind local Docker container-কে Kubernetes Node হিসেবে ব্যবহার করে। ফলে নিজের machine-এ Control Plane ও Node-এর কিছু বাস্তব component inspect করা যায়।
+আমরা **Minikube** ব্যবহার করব। এই lab-এ Docker driver ব্যবহার করব, ফলে Minikube-এর Kubernetes Node local machine-এ Docker container হিসেবে চলবে।
 
-> **সতর্কতা:** এই lab নিজের local environment-এ চালাও। এটি কোনো production cluster পরিবর্তন করার জন্য নয়।
+> **সতর্কতা:** এই lab নিজের local environment-এ চালাও। এটি কোনো production cluster পরিবর্তন করার জন্য নয়। আলাদা `architecture-lab` Minikube profile ব্যবহার করব, যাতে default `minikube` profile অক্ষত থাকে।
 
 [← Chapter 01: Kubernetes Architecture](../README.md)
 
@@ -13,14 +13,14 @@
 এই lab-এর জন্য প্রয়োজন:
 
 - Docker
-- Kind
+- Minikube
 - kubectl
 
 প্রথমে version যাচাই করো:
 
 ```bash
 docker version
-kind version
+minikube version
 kubectl version --client
 ```
 
@@ -29,28 +29,29 @@ Docker daemon চালু আছে কি না নিশ্চিত হও�
 ## 2. Local cluster তৈরি
 
 ```bash
-kind create cluster --name architecture-lab
+minikube start -p architecture-lab --driver=docker
 ```
 
-Kind cluster তৈরি করে kubectl context configure করার চেষ্টা করবে।
+Minikube cluster তৈরি করে kubectl context configure করার চেষ্টা করবে।
 
 Context যাচাই করো:
 
 ```bash
+minikube status -p architecture-lab
 kubectl config current-context
-kubectl cluster-info
+kubectl config get-contexts
 ```
 
 Expected context হবে:
 
 ```text
-kind-architecture-lab
+architecture-lab
 ```
 
 যদি তোমার machine-এ অন্য context active হয়ে যায়, পরের command চালানোর আগে সঠিক context select করো:
 
 ```bash
-kubectl config use-context kind-architecture-lab
+kubectl config use-context architecture-lab
 ```
 
 ## 3. Cluster ও Node inspect করো
@@ -59,7 +60,7 @@ kubectl config use-context kind-architecture-lab
 kubectl get nodes -o wide
 ```
 
-Kind-এর default configuration-এ সাধারণত একটি Node দেখতে পাবে। Node-এর নাম হবে `architecture-lab-control-plane`।
+Minikube-এর default configuration-এ সাধারণত একটি Node দেখতে পাবে। Node-এর নাম হবে Minikube output-এ দেখানো Node name।
 
 এখানে খেয়াল করো:
 
@@ -71,7 +72,7 @@ Kind-এর default configuration-এ সাধারণত একটি Node �
 আরও বিস্তারিত:
 
 ```bash
-kubectl describe node architecture-lab-control-plane
+kubectl describe node
 ```
 
 Output-এর `Conditions`, `Capacity`, `Allocatable`, `Addresses` এবং `Non-terminated Pods` অংশগুলো দেখো।
@@ -84,7 +85,7 @@ Output-এর `Conditions`, `Capacity`, `Allocatable`, `Addresses` এবং `No
 kubectl get pods -n kube-system -o wide
 ```
 
-Kind-এর default cluster-এ সাধারণত নিচের মতো system Pod দেখতে পারো:
+Minikube-এর default cluster-এ সাধারণত নিচের মতো system Pod দেখতে পারো:
 
 - `kube-apiserver-...`
 - `etcd-...`
@@ -92,7 +93,7 @@ Kind-এর default cluster-এ সাধারণত নিচের মতো 
 - `kube-scheduler-...`
 - `kube-proxy-...`
 - `coredns-...`
-- Kind network plugin-এর Pod, যেমন `kindnet-...`
+- CNI/network plugin-এর Pod
 
 প্রথম চারটি Control Plane-এর গুরুত্বপূর্ণ component। CoreDNS ও network plugin cluster add-on; এগুলোকে Control Plane-এর core component ভেবে নিও না।
 
@@ -104,27 +105,27 @@ kubectl get pods -n kube-system -o wide | grep -E 'kube-apiserver|etcd-|kube-con
 
 এই Pod-গুলো কোন Node-এ চলছে, সেটি `NODE` column-এ দেখো।
 
-Kind-এর default single-node cluster-এ Control Plane component এবং Node-level agent একই Kind node container-এর ভিতরে থাকতে পারে। Logical role আলাদা হলেও physical machine/container আলাদা হওয়া বাধ্যতামূলক নয়।
+Minikube-এর default single-node cluster-এ Control Plane component এবং Node-level agent একই Minikube node container-এর ভিতরে থাকতে পারে। Logical role আলাদা হলেও physical machine/container আলাদা হওয়া বাধ্যতামূলক নয়।
 
-## 5. Kind Node container-এর ভেতরে runtime inspect করো
+## 5. Minikube Node container-এর ভেতরে runtime inspect করো
 
-Kind-এর Node-গুলো Docker container হিসেবে চলে। Docker থেকে সেগুলো দেখো:
+Docker driver ব্যবহার করায় Minikube Node Docker container হিসেবে চলে। Docker থেকে সেগুলো দেখো:
 
 ```bash
 docker ps --filter "name=architecture-lab"
 ```
 
-এবার Kind control-plane container-এর ভিতরে চলা container runtime-এর container list দেখো:
+এবার Minikube-এর SSH command দিয়ে Node-এর container runtime-এ চলা container list দেখো:
 
 ```bash
-docker exec architecture-lab-control-plane crictl ps
+minikube -p architecture-lab ssh -- crictl ps
 ```
 
 এখানে Kubernetes system Pod-এর container-ও দেখতে পারবে। `kubectl get pods` API-level object দেখায়; `crictl ps` node-এর container runtime-এ চলা container দেখায়।
 
 এ দুটি output একই abstraction level-এর নয়।
 
-> যদি `crictl` command পাওয়া না যায়, Kind node image বা runtime tooling-এর version ভিন্ন হতে পারে। সে ক্ষেত্রে আগের `kubectl` ও `docker ps` inspection দিয়েই lab-এর মূল লক্ষ্য পূরণ করা যাবে।
+> যদি `crictl` command পাওয়া না যায়, Minikube node image বা runtime tooling-এর version ভিন্ন হতে পারে। সে ক্ষেত্রে আগের `kubectl` ও `docker ps` inspection দিয়েই lab-এর মূল লক্ষ্য পূরণ করা যাবে।
 
 ## 6. Node lease inspect করো
 
@@ -134,7 +135,7 @@ Kubernetes Node-এর heartbeat ও liveness সম্পর্কিত তথ
 kubectl get leases -n kube-node-lease
 ```
 
-তোমার Kind cluster-এ Node-এর নামের সঙ্গে মিল থাকা Lease দেখতে পারো।
+তোমার Minikube cluster-এ Node-এর নামের সঙ্গে মিল থাকা Lease দেখতে পারো।
 
 এখানে লক্ষ্য হলো Node object এবং Lease object আলাদা resource হিসেবে দেখা। Node heartbeat ও failure detection-এর internal behavior Chapter 10-তে বিস্তারিত দেখব।
 
@@ -169,10 +170,10 @@ API Server-এর readiness check-এর ফলাফল দেখবে। স�
 
 নিচের প্রতিটি প্রশ্নের উত্তর command output-এর evidence দিয়ে দাও:
 
-1. তোমার Kind cluster-এ কয়টি Node আছে?
+1. তোমার Minikube cluster-এ কয়টি Node আছে?
 2. Control Plane-এর কোন component-গুলো `kube-system` namespace-এ দেখা যাচ্ছে?
 3. System Pod-গুলো কোন Node-এ চলছে?
-4. Docker-এর কাছে Kind Node কী হিসেবে দেখা যাচ্ছে?
+4. Docker-এর কাছে Minikube Node কী হিসেবে দেখা যাচ্ছে?
 5. `kubectl get pods` ও `crictl ps` কী আলাদা তথ্য দেখাচ্ছে?
 6. Node-এর Lease object-এর নাম কী?
 7. API Server readiness endpoint কী ফল দিয়েছে?
@@ -184,16 +185,16 @@ API Server-এর readiness check-এর ফলাফল দেখবে। স�
 Lab শেষ হলে local cluster মুছে ফেলো:
 
 ```bash
-kind delete cluster --name architecture-lab
+minikube delete -p architecture-lab
 ```
 
-এটি শুধু এই lab-এর Kind cluster মুছে দেবে। অন্য Kind cluster বা Docker container-এ হাত দেবে না।
+এটি শুধু এই lab-এর Minikube profile মুছে দেবে। অন্য Minikube profile বা Docker container-এ হাত দেবে না।
 
 ## Lab checkpoint
 
 নিজের ভাষায় ব্যাখ্যা করতে পারলে lab সফল:
 
-- Kind-এর Docker container কীভাবে Kubernetes Node হিসেবে কাজ করে?
+- Minikube-এর Docker container কীভাবে Kubernetes Node হিসেবে কাজ করে?
 - Control Plane-এর Pod এবং Node-level runtime container-এর মধ্যে সম্পর্ক কী?
 - API Server, etcd, Scheduler ও kubelet-এর দায়িত্ব কীভাবে আলাদা?
 - `kubectl` এবং `crictl` কেন ভিন্ন ধরনের তথ্য দেখায়?

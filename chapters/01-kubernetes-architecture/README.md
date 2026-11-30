@@ -14,7 +14,7 @@
 - একটি API request কীভাবে cluster-এর বিভিন্ন component-এর মধ্যে ছড়িয়ে পড়ে, তার high-level flow অনুসরণ করতে পারবে।
 - Kubernetes-এর core component এবং CNI/CSI-এর মতো plugin বা cloud integration-এর পার্থক্য বুঝবে।
 - কোনো component unavailable হলে cluster-এর কোন capability প্রভাবিত হবে, তা reasoning করতে পারবে।
-- Kind cluster inspect করে diagram-এর সঙ্গে বাস্তব component মিলিয়ে দেখতে পারবে।
+- Minikube cluster inspect করে diagram-এর সঙ্গে বাস্তব component মিলিয়ে দেখতে পারবে।
 
 এই chapter-এ architecture-এর mental model তৈরি করব। Pod-এর গঠন ও lifecycle Chapter 02-তে, workload controller Chapter 03-তে, networking Chapter 04-তে এবং scheduling/resource management Chapter 07-তে বিস্তারিত আসবে। API Server, etcd, controller ও reconciliation-এর internal mechanics Chapter 10-তে আরও গভীরভাবে দেখব।
 
@@ -173,7 +173,7 @@ Cloud environment-এ Kubernetes-কে cloud provider-এর কিছু capab
 
 এই ধরনের cloud-specific logic আলাদা করে রাখার জন্য **cloud-controller-manager** ব্যবহার করা হতে পারে।
 
-এটি সব cluster-এর বাধ্যতামূলক component নয়। Local Kind cluster-এ সাধারণত AWS/GCP/Azure cloud-controller-manager থাকে না। Managed Kubernetes service-এ cloud provider অনুযায়ী integration আলাদা হতে পারে।
+এটি সব cluster-এর বাধ্যতামূলক component নয়। Local Minikube cluster-এ সাধারণত AWS/GCP/Azure cloud-controller-manager থাকে না। Managed Kubernetes service-এ cloud provider অনুযায়ী integration আলাদা হতে পারে।
 
 ---
 
@@ -202,7 +202,7 @@ Container Runtime container image থেকে container তৈরি ও চা
 - containerd
 - CRI-O
 
-Docker Engine একসময় Kubernetes environment-এ সরাসরি প্রচলিত ছিল। তবে Kubernetes v1.24 থেকে built-in dockershim সরানো হয়েছে। Docker image format এখনো ব্যবহার করা যায়; কিন্তু Kubernetes node-এ Docker Engine ব্যবহার করতে হলে CRI-compatible integration প্রয়োজন। Kind-এর node image-এ সাধারণত containerd runtime থাকে।
+Docker Engine একসময় Kubernetes environment-এ সরাসরি প্রচলিত ছিল। তবে Kubernetes v1.24 থেকে built-in dockershim সরানো হয়েছে। Docker image format এখনো ব্যবহার করা যায়; কিন্তু Kubernetes node-এ Docker Engine ব্যবহার করতে হলে CRI-compatible integration প্রয়োজন। Minikube-এর node image-এ সাধারণত containerd runtime থাকে।
 
 মনে রাখবে, kubelet এবং container runtime আলাদা দায়িত্ব পালন করে:
 - kubelet: কোন Pod/Container কী অবস্থায় থাকা দরকার, তা পরিচালনা করে।
@@ -381,10 +381,10 @@ Architecture বোঝার সবচেয়ে ভালো উপায়গু�
 [Lab 01: Inspect a Kubernetes Cluster](labs/01-inspect-cluster.md)
 
 Lab শেষে তুমি:
-- Kind-এর মাধ্যমে local cluster তৈরি করতে পারবে।
+- Minikube-এর মাধ্যমে local cluster তৈরি করতে পারবে।
 - Cluster ও Node-এর পার্থক্য command দিয়ে দেখতে পারবে।
 - `kube-system` namespace-এ চলা system component identify করতে পারবে।
-- Kind node container এবং Kubernetes system Pod-এর সম্পর্ক বুঝতে পারবে।
+- Minikube node container এবং Kubernetes system Pod-এর সম্পর্ক বুঝতে পারবে।
 - Diagram-এর সঙ্গে বাস্তব output মিলিয়ে দেখতে পারবে।
 
 ---
@@ -434,4 +434,4 @@ Lab শেষে তুমি:
 - [Kubernetes: etcd](https://kubernetes.io/docs/concepts/overview/components/#etcd)
 - [Kubernetes: kube-scheduler](https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/)
 - [Kubernetes: kubelet](https://kubernetes.io/docs/concepts/overview/components/#kubelet)
-- [Kind: Quick Start](https://kind.sigs.k8s.io/docs/user/quick-start/)
+- [Minikube: Start](https://minikube.sigs.k8s.io/docs/start/)
