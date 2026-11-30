@@ -166,7 +166,12 @@ kubectl get endpointslice -n networking-lab -l kubernetes.io/service-name=backen
 ClusterIP কেবল cluster-এর ভেতর থেকে access করার জন্য। এবার NodePort Service তৈরি করব:
 
 ~~~bash
-kubectl expose deployment backend   --name=backend-nodeport   --type=NodePort   --port=80   --target-port=8080   -n networking-lab
+kubectl expose deployment backend \
+  --name=backend-nodeport \
+  --type=NodePort \
+  --port=80 \
+  --target-port=8080 \
+  -n networking-lab
 
 kubectl get service backend-nodeport -n networking-lab
 ~~~
@@ -177,11 +182,54 @@ Output-এর `PORT(S)` field-এ `80:3xxxx/TCP` ধরনের একটি No
 minikube service backend-nodeport -n networking-lab --url
 ~~~
 
-Command যে URL দেখাবে সেটি অন্য terminal-এ `curl` দিয়ে পরীক্ষা করো। কিছু driver বা operating system-এ command-টি tunnel/process চালু রেখে দিতে পারে। সে ক্ষেত্রে terminal খোলা রাখো যতক্ষণ request পরীক্ষা করছ।
+Command যে URL দেখাবে সেটি অন্য terminal-এ `curl` দিয়ে পরীক্ষা করো। Minikube এই URL-এর জন্য host-side tunnel তৈরি করতে পারে, তাই command-টি চলতে থাকলে terminal বন্ধ কোরো না। অন্য terminal-এ URL-টি ব্যবহার করো:
+
+~~~bash
+SERVICE_URL=$(minikube service backend-nodeport -n networking-lab --url)
+curl "$SERVICE_URL"
+~~~
 
 NodePort দিয়ে access করতে পারলেও এটি hostname/path অনুযায়ী application route করার সুবিধা দেয় না। পরের lab-এ Ingress Controller দিয়ে সেটি করব।
 
-## 8. Cleanup
+## 8. LoadBalancer Service ও Minikube tunnel (ঐচ্ছিক)
+
+NodePort-এর পাশাপাশি LoadBalancer type-ও পরীক্ষা করা যাক:
+
+~~~bash
+kubectl expose deployment backend \
+  --name=backend-loadbalancer \
+  --type=LoadBalancer \
+  --port=80 \
+  --target-port=8080 \
+  -n networking-lab
+
+kubectl get service backend-loadbalancer -n networking-lab
+~~~
+
+এবার **আলাদা terminal** খুলে tunnel চালু রাখো:
+
+~~~bash
+minikube tunnel
+~~~
+
+কিছু Linux setup-এ route তৈরি করতে administrator permission চাইতে পারে। Tunnel process চলতে থাকবে; এটি বন্ধ কোরো না। আগের terminal-এ ফিরে Service-এর external address দেখো:
+
+~~~bash
+kubectl get service backend-loadbalancer -n networking-lab
+~~~
+
+`EXTERNAL-IP` Pending থেকে address-এ পরিবর্তিত হলে request পাঠাও:
+
+~~~bash
+LB_IP=$(kubectl get service backend-loadbalancer -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+curl "http://$LB_IP"
+~~~
+
+পরীক্ষা শেষ হলে tunnel চালানো terminal-এ `Ctrl+C` চাপো। এরপর namespace cleanup করলে LoadBalancer Service-টিও delete হবে।
+
+NodePort ও LoadBalancer দুটোতেই access path আলাদা, কিন্তু hostname/path অনুযায়ী application route করার সুবিধা Ingress Controller দেয়।
+
+## 9. Cleanup
 
 এই lab-এর namespace মুছে ফেললে এর Deployment, Service, Pod এবং অন্যান্য namespaced resource মুছে যাবে:
 
