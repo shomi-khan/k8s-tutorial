@@ -76,8 +76,8 @@ Cloud account বা paid infrastructure ছাড়াই যাতে experiment
 
 | Tool | কেন ব্যবহার করব |
 |---|---|
-| Docker | Container চালানো এবং local cluster-এর node environment তৈরি করা। |
-| Kind (Kubernetes in Docker) | Docker container-কে node হিসেবে ব্যবহার করে local Kubernetes cluster তৈরি করা। |
+| Docker | Minikube-এর Docker driver হিসেবে local Kubernetes node চালানো। |
+| Minikube | Local Kubernetes cluster তৈরি, start/stop, status ও cleanup করা। |
 | kubectl | Kubernetes API-এর মাধ্যমে resource inspect ও manage করা। |
 | Terminal | Command চালানো এবং output ও failure অনুসন্ধান করা। |
 | Git | Tutorial content, manifest এবং lab-এর পরিবর্তন track করা। |
@@ -86,15 +86,47 @@ Cloud account বা paid infrastructure ছাড়াই যাতে experiment
 
 ### Environment Setup-এর ধাপ
 
-1. Container environment এবং basic container workflow যাচাই।
-2. প্রয়োজনীয় local Kubernetes tool install ও verify করা।
-3. Kind ব্যবহার করে local cluster তৈরি করা।
-4. kubectl-কে cluster-এর সঙ্গে configure করা।
-5. Cluster verify করা এবং node inspect করা।
-6. পরবর্তী lab-গুলোতে একই environment ব্যবহার করা।
-7. প্রয়োজন অনুযায়ী resource ও cluster cleanup করা।
+1. Docker install ও চালু আছে কি না যাচাই করা।
+2. Minikube এবং kubectl install ও verify করা।
+3. `minikube start --driver=docker` দিয়ে local cluster তৈরি করা।
+4. Minikube-এর তৈরি করা `minikube` kubectl context ব্যবহার করা।
+5. `kubectl get nodes` দিয়ে cluster verify করা।
+6. পরবর্তী lab-গুলোতে একই Minikube cluster ব্যবহার করা।
+7. প্রয়োজন অনুযায়ী lab resource এবং Minikube cluster cleanup করা।
 
-Installation এবং troubleshooting-এর বিস্তারিত নির্দেশনা সংশ্লিষ্ট setup chapter বা lab-এ যোগ করা হবে।
+### Minikube setup
+
+এই tutorial-এর সব hands-on lab-এ একই local Kubernetes environment ব্যবহার করব: **Minikube with the Docker driver**। Kind, MicroK8s, k3d বা Docker Desktop Kubernetes-এর মতো বিকল্প cluster setup এই tutorial-এর lab path-এ ব্যবহার করা হবে না।
+
+প্রয়োজনীয় software:
+
+- Docker Engine/Desktop: Docker daemon চালু থাকতে হবে।
+- Minikube: local Kubernetes cluster lifecycle পরিচালনা করবে।
+- kubectl: Kubernetes API-এর সঙ্গে কথা বলবে। Minikube kubectl context configure করে দেয়।
+
+Official installation guide:
+- [Minikube: Start](https://minikube.sigs.k8s.io/docs/start/)
+- [Minikube: Drivers](https://minikube.sigs.k8s.io/docs/drivers/)
+- [kubectl install](https://kubernetes.io/docs/tasks/tools/)
+
+Linux-এ Minikube install করার পর Docker driver দিয়ে default cluster চালু করো:
+
+```bash
+minikube start --driver=docker
+kubectl config current-context
+kubectl get nodes -o wide
+minikube status
+```
+
+Expected context হলো `minikube`; node Ready হলে environment প্রস্তুত। Minikube প্রথমবার Kubernetes node image download করতে পারে, তাই কিছুটা সময় লাগতে পারে।
+
+যদি machine-এ `kubectl` আলাদাভাবে install না করা থাকে, সাময়িকভাবে Minikube-এর bundled kubectl ব্যবহার করা যায়:
+
+```bash
+minikube kubectl -- get nodes
+```
+
+তবে tutorial-এর command-গুলোতে আমরা সাধারণত `kubectl` ব্যবহার করব, তাই kubectl install করে নেওয়াই ভালো।
 
 ## Repository-এর কাঠামো
 
