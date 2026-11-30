@@ -2,7 +2,7 @@
 
 এই lab-এ standalone Pod তৈরি করে object, container state, shared network namespace, restart এবং disposable identity পর্যবেক্ষণ করব।
 
-> **Safety:** নিজের local Kind cluster ব্যবহার করো। Active context নিশ্চিত করো। Cleanup শুধু এই lab-এর Pod মুছবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context `minikube` নিশ্চিত করো। Cleanup শুধু এই lab-এর Pod মুছবে।
 
 [← Chapter 02: Pods](../README.md)
 
