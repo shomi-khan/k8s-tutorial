@@ -15,15 +15,13 @@
 
 ## 1. Pod একা যথেষ্ট নয়
 
-Chapter 02-তে আমরা Pod তৈরি করেছি। কিন্তু একটি Pod disposable: Node failure, Pod deletion বা application crash-এর পর standalone Pod সব ক্ষেত্রে নিজেকে replace করে না। Production application-এর জন্য সাধারণত চাই:
+Chapter 02-তে আমরা একটি standalone Pod তৈরি করেছি। এবার ভাবো, production application-এর একমাত্র Pod-টি delete হয়ে গেল। Standalone Pod-এর পেছনে কোনো workload controller না থাকলে Kubernetes জানে না যে তোমার আরও একটি Pod দরকার, তাই সেটি নিজে থেকে নতুন Pod তৈরি করবে না।
 
-- নির্দিষ্ট সংখ্যক replica চালু থাকা।
-- Pod হারালে replacement তৈরি হওয়া।
-- একই configuration থেকে replica তৈরি করা।
-- Version update করার সময় পুরোনো ও নতুন Pod নিয়ন্ত্রিতভাবে বদলানো।
-- প্রয়োজন হলে আগের version-এ ফিরে যাওয়া।
+এখানে একটি সূক্ষ্ম পার্থক্য আছে। Pod-এর ভেতরের application process crash করলে kubelet Pod-এর `restartPolicy` অনুযায়ী একই Pod-এর container restart করার চেষ্টা করতে পারে। কিন্তু Pod object-টিই delete হয়ে গেলে বা Node হারিয়ে গেলে container restart আর Pod replacement এক বিষয় থাকে না। Desired replica count বজায় রাখার দায়িত্ব workload controller-এর।
 
-এ কাজগুলো workload controller করে। Kubernetes workload resource-এ আমরা desired state ঘোষণা করি; controller observed state দেখে প্রয়োজনীয় পরিবর্তন ঘটায়।
+Production application-এ তাই শুধু একটি Pod তৈরি করাই যথেষ্ট নয়। আমাদের এমন একটি ব্যবস্থা দরকার, যা নির্দিষ্ট সংখ্যক replica বজায় রাখবে, হারিয়ে যাওয়া Pod-এর replacement তৈরি করবে এবং version update-এর সময় পুরোনো ও নতুন Pod নিয়ন্ত্রিতভাবে বদলাবে। প্রয়োজন হলে আগের revision-এ ফেরার পথও থাকতে হবে।
+
+এই দায়িত্বগুলো Kubernetes-এর workload controller পালন করে। আমরা workload resource-এ desired state ঘোষণা করি; controller বারবার observed state দেখে প্রয়োজনীয় পরিবর্তন ঘটায়।
 
 ## 2. Workload controller-এর mental model
 

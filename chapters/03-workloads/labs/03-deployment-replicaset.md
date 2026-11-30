@@ -2,18 +2,26 @@
 
 এই lab-এ Deployment তৈরি করে Deployment → ReplicaSet → Pod relationship observe করব। তারপর Pod delete, scale, image update ও rollback করে controller behavior দেখব।
 
-**Safety:** কেবল নিজের disposable Minikube cluster-এ চালাও। Active context যাচাই করো; context name `minikube` না হলে lab-এর command চালিও না। Cleanup এই lab-এর `workload-lab` Deployment-এ scoped।
+**Safety:** কেবল নিজের local Minikube cluster-এ চালাও। ভুল cluster-এ resource তৈরি এড়াতে active context যাচাই করো। Cleanup শুধু এই lab-এর `workload-lab` Deployment মুছবে।
 
 [← Chapter 03: Workloads](../README.md)
 
 ## 1. Context ও cluster যাচাই
 
 ```bash
+kubectl config get-contexts
+kubectl config current-context
+```
+
+Output-এ `minikube` active context (নামের পাশে `*`) হিসেবে দেখতে হবে। অন্য context active থাকলে এবং `minikube` context তালিকায় থাকলে select করো:
+
+```bash
+kubectl config use-context minikube
 kubectl config current-context
 kubectl get nodes
 ```
 
-Current context `minikube` নিশ্চিত করো।
+`minikube` context না থাকলে lab চালিও না। আগে Chapter 00-এর environment setup সম্পন্ন করো।
 
 ## 2. Deployment manifest তৈরি
 
@@ -147,7 +155,7 @@ kubectl get deployment workload-lab -o jsonpath='{.spec.template.spec.containers
 
 Rollback application data বা external side effect reverse করে না; এটি Deployment revision ফিরিয়ে দেয় এবং controller নতুন desired template reconcile করে।
 
-## 8. Failure investigation (ঐচ্ছিক)
+## 8. Status ও event investigation (ঐচ্ছিক)
 
 Deployment status এবং event observe করো:
 

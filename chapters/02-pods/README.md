@@ -14,9 +14,11 @@
 
 ## 1. Container থাকলে Pod কেন?
 
-Container application ও dependencies-কে packaged runtime environment দেয়। কিন্তু Kubernetes-এ scheduling, placement ও lifecycle-এর জন্য একটি abstraction দরকার, যা এক বা একাধিক tightly coupled container-কে এক unit হিসেবে পরিচালনা করে। এই unit হলো **Pod**।
+Container application ও তার dependencies-কে একটি repeatable package-এ চালাতে সাহায্য করে। কিন্তু production-এ শুধু container চালু করলেই হয় না। Kubernetes-কে জানতে হয় container-টি কোন Node-এ চলবে, তার network identity কী হবে, storage কীভাবে পাবে এবং পাশাপাশি থাকা helper container-এর সঙ্গে কীভাবে কাজ করবে।
 
-সাধারণ API application-এর জন্য এক Pod-এ একটি container-ই বেশি প্রচলিত। একাধিক container রাখা হয় যখন তারা একই lifecycle, network identity বা shared storage-এর প্রয়োজন নিয়ে পাশাপাশি কাজ করে।
+এই সমস্যার সমাধানে Kubernetes container-কে সরাসরি scheduling unit হিসেবে ব্যবহার করে না। তার বদলে **Pod** নামের একটি abstraction ব্যবহার করে। Pod হলো এক বা একাধিক tightly coupled container-এর execution context। Kubernetes পুরো Pod-টিকে এক unit হিসেবে schedule করে; Pod-এর container-গুলো একই network namespace পায় এবং চাইলে নির্দিষ্ট volume share করতে পারে।
+
+সাধারণ API application-এর ক্ষেত্রে একটি Pod-এ একটি container রাখাই সবচেয়ে প্রচলিত design। একাধিক container তখনই রাখা যুক্তিযুক্ত, যখন তাদের একই lifecycle, network identity বা shared storage দরকার। শুধু application-এর অংশ বলে container-গুলোকে একই Pod-এ রাখা উচিত নয়। আলাদা scale বা deploy করার প্রয়োজন থাকলে আলাদা Pod সাধারণত ভালো boundary।
 
 ## 2. Pod-এর mental model
 
@@ -33,13 +35,9 @@ flowchart TD
   end
 ```
 
-Pod-এর container-গুলো:
-- একই Pod IP ও network namespace ভাগ করে।
-- localhost দিয়ে একে অপরের port-এ যোগাযোগ করতে পারে।
-- Configure করা shared volume mount করতে পারে।
-- আলাদা container filesystem ও process isolation বজায় রাখে।
+একই Pod-এর container-গুলো একই network namespace ব্যবহার করে। তাই তাদের Pod IP একই, এবং একটি container-এর service অন্য container থেকে `localhost` দিয়ে access করা যায়। এর মানে এই নয় যে container-গুলো একে অন্যের filesystem বা process share করে। প্রত্যেকটির নিজস্ব filesystem ও process isolation থাকে।
 
-Shared volume না থাকলে container-এর filesystem স্বয়ংক্রিয়ভাবে একে অন্যের কাছে দৃশ্যমান হয় না। একই Pod-এ একই port bind করলেও conflict হবে, কারণ network namespace shared।
+Data share করতে হলে Pod specification-এ একটি Volume declare করে প্রয়োজনীয় container-এ mount করতে হয়। একই Pod-এর দুইটি container একই volume mount করলে তারা সেই volume-এর file access করতে পারে। আবার একই network namespace ভাগ করার কারণে দুইটি container একই port-এ listen করতে পারে না; port conflict হবে।
 
 ## 3. Pod object: metadata, spec, status
 
@@ -94,7 +92,7 @@ flowchart LR
   C[Other Pod] -->|Pod IP| A
 ```
 
-Pod IP lifecycle-এর সঙ্গে যুক্ত; replacement Pod নতুন IP পেতে পারে। Stable access-এর জন্য সাধারণত Service ব্যবহার করা হয়, যা Chapter 04-এ আসবে।
+Diagram-এর `10.244.1.7` একটি illustrative Pod IP, নির্দিষ্ট কোনো Minikube cluster-এর guaranteed address নয়। Pod IP Pod-এর lifecycle-এর সঙ্গে যুক্ত; Pod replace হলে নতুন IP পেতে পারে। তাই application client-কে Pod IP hard-code করে দেওয়া ঠিক নয়। Stable access-এর জন্য সাধারণত Service ব্যবহার করা হয়, যা Chapter 04-এ আসবে।
 
 ## 6. Multi-container Pod
 

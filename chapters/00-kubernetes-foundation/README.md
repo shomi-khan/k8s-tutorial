@@ -17,220 +17,6 @@
 
 ---
 
-## Lab Environment: Docker, Minikube ও kubectl একসঙ্গে কীভাবে কাজ করে?
-
-Kubernetes শেখার lab চালানোর আগে আমাদের computer-এ কয়েকটি tool install করতে হবে। প্রথমবার দেখলে মনে হতে পারে, একই কাজ করার জন্য এতগুলো tool কেন? আসলে এদের কাজ আলাদা। পুরো ছবিটা বুঝতে পারলে বিষয়টি অনেক সহজ হয়ে যাবে।
-
-আমরা এই tutorial-এ নিজের computer-এ একটি ছোট Kubernetes cluster চালাব। Cloud account বা আলাদা server লাগবে না। এই local cluster তৈরি ও চালানোর জন্য **Minikube**, আর Minikube-এর node চালানোর জন্য **Docker driver** ব্যবহার করব। Cluster-এর সঙ্গে কথা বলব **kubectl** দিয়ে।
-
-### আগে একটি বাস্তব দৃশ্য কল্পনা করি
-
-ধরো, তোমার computer-এ একটি Kubernetes cluster চালু করতে চাও। Cluster-টির জন্য অন্তত একটি Node দরকার। Minikube এই local Node তৈরি করে এবং তার ভেতরে Kubernetes-এর প্রয়োজনীয় component চালু করে।
-
-আমাদের setup-এ Minikube, Docker-কে ব্যবহার করে সেই Node-এর জন্য একটি container তৈরি করে। এই container-টিকে Kubernetes Node হিসেবে ব্যবহার করা হয়। মনে রেখো, এটি তোমার application-এর Pod-এর সমান জিনিস নয়। এটি হলো Kubernetes Node চালানোর local infrastructure।
-
-\`\`\`mermaid
-flowchart TB
-    subgraph HOST["তোমার computer"]
-        DEV["তুমি / Terminal"]
-        KUBECTL["kubectl"]
-        MINI["Minikube"]
-        DOCKER["Docker Engine / Docker Desktop"]
-        NODE["Minikube Node container"]
-        DEV -->|"command চালাও"| KUBECTL
-        MINI -->|"Docker driver দিয়ে Node তৈরি ও পরিচালনা করে"| DOCKER
-        DOCKER -->|"চালায়"| NODE
-    end
-
-    subgraph CLUSTER["Node-এর ভেতরে: Local Kubernetes Cluster"]
-        API["Kubernetes API Server"]
-        ETCD[("etcd")]
-        SCHED["Scheduler"]
-        CTRL["Controller Manager"]
-        KUBELET["kubelet"]
-        RUNTIME["Container Runtime<br/>(সাধারণত containerd)"]
-        POD["তোমার Application Pod"]
-        API <--> ETCD
-        SCHED --> API
-        CTRL --> API
-        KUBELET <--> API
-        KUBELET --> RUNTIME
-        RUNTIME --> POD
-    end
-
-    KUBECTL -->|"Kubernetes API request"| API
-    NODE --- CLUSTER
-\`\`\`
-
-Diagram-টি পড়ার সময় দুটি আলাদা সম্পর্ক খেয়াল করো:
-
-1. **Docker ও Minikube-এর সম্পর্ক:** Minikube Docker driver ব্যবহার করে local Kubernetes Node-এর container তৈরি ও চালায়।
-2. **Kubernetes Node-এর ভেতরের সম্পর্ক:** Node-এর kubelet, Kubernetes-এর Container Runtime-এর সঙ্গে কাজ করে application container চালায়। এই setup-এ runtime সাধারণত \`containerd\`; Docker Engine সরাসরি তোমার Pod চালাচ্ছে, এমন নয়।
-
-এখন এক এক করে tool-গুলোর দায়িত্ব বুঝি।
-
-### 1. Docker: Kubernetes Node চালানোর local ভিত্তি
-
-Docker Engine হলো container চালানোর software। আমাদের setup-এ Minikube-এর **Docker driver** Docker-কে ব্যবহার করে একটি container তৈরি করে। Minikube সেই container-এর মধ্যে Kubernetes Node-এর প্রয়োজনীয় environment চালায়।
-
-সহজভাবে ভাবো:
-
-- Docker ছাড়া এই নির্দিষ্ট setup-এ Minikube-এর Docker driver Node container তৈরি করতে পারবে না।
-- Docker নিজে Kubernetes cluster তৈরি বা Kubernetes resource manage করে না।
-- Docker-এর কাজ এখানে Minikube-কে Node চালানোর জায়গা দেওয়া।
-- Docker daemon চালু থাকতে হবে, কারণ Minikube-কে container তৈরি, start ও stop করতে হবে।
-
-একটি গুরুত্বপূর্ণ পার্থক্য মনে রাখবে: Docker container চালাতে পারে, কিন্তু Docker install করলেই Kubernetes পাওয়া যায় না। Kubernetes হলো container-সহ application workload পরিচালনার platform; Docker এখানে সেই platform-এর local Node চালানোর সহায়ক।
-
-### 2. Minikube: নিজের computer-এ Kubernetes cluster তৈরি ও পরিচালনা
-
-Minikube হলো এমন একটি tool, যা তোমার local machine-এ Kubernetes cluster তৈরি ও পরিচালনা করে। এই tutorial-এ Minikube-কে Docker driver দিয়ে চালাব।
-
-Minikube-এর দায়িত্ব:
-
-- Kubernetes Node-এর জন্য প্রয়োজনীয় environment তৈরি করা।
-- Node চালু ও বন্ধ করা।
-- Local Kubernetes cluster-এর status দেখানো।
-- Cluster-এর সঙ্গে কাজ করার জন্য kubeconfig/context configure করা।
-- প্রয়োজন হলে cluster delete করা।
-
-Minikube install করার পর এই command চালালে local cluster তৈরি ও চালু হবে:
-
-\`\`\`bash
-minikube start --driver=docker
-\`\`\`
-
-প্রথমবার চালানোর সময় Minikube প্রয়োজনীয় Kubernetes image download করতে পারে। তারপর Docker driver ব্যবহার করে Node container তৈরি করে এবং তার মধ্যে Kubernetes চালু করে।
-
-Minikube নিজে Kubernetes-এর বিকল্প কোনো application runtime নয়। এটি local Kubernetes cluster তৈরি ও পরিচালনার tool।
-
-### 3. kubectl: Kubernetes-কে নির্দেশ দেওয়ার command-line client
-
-Cluster চালু থাকলেই আমরা তার ভেতরের resource দেখতে বা পরিবর্তন করতে পারব না, যতক্ষণ না কোনো client-এর মাধ্যমে Kubernetes API-এর সঙ্গে কথা বলি। এই কাজের জন্য ব্যবহার করব \`kubectl\`।
-
-যেমন:
-
-\`\`\`bash
-kubectl get nodes
-kubectl get pods
-kubectl apply -f deployment.yaml
-\`\`\`
-
-এই command-গুলোতে \`kubectl\` নিজে Pod তৈরি করে না বা Node চালায় না। এটি Kubernetes API Server-এ request পাঠায়। API Server request গ্রহণ ও validate করে; এরপর Kubernetes-এর controller, scheduler এবং Node-এর kubelet নিজেদের দায়িত্ব অনুযায়ী desired state বাস্তবায়নের চেষ্টা করে।
-
-সুতরাং:
-
-- \`kubectl\` হলো Kubernetes API-এর client।
-- Kubernetes API Server হলো cluster-এর সঙ্গে যোগাযোগের মূল entry point।
-- \`kubectl\` বন্ধ থাকলেও cluster এবং আগে থেকে চলা application সাধারণত চলতে থাকে। তবে নতুন command দিয়ে cluster inspect বা manage করতে পারবে না।
-
-### একটি command দিলে ভেতরে কী ঘটে?
-
-ধরো, তুমি একটি Pod দেখতে চাও:
-
-\`\`\`bash
-kubectl get pods
-\`\`\`
-
-ঘটনাগুলো মোটামুটি এই ক্রমে ঘটে:
-
-\`\`\`mermaid
-sequenceDiagram
-    participant YOU as তুমি
-    participant K as kubectl
-    participant API as API Server
-    participant ETCD as etcd
-    participant NODE as Node / kubelet
-
-    YOU->>K: kubectl get pods
-    Note over K: kubeconfig থেকে cluster ও context খুঁজে নেয়
-    K->>API: Pod list করার API request
-    API->>ETCD: প্রয়োজনীয় state পড়ে
-    ETCD-->>API: সংরক্ষিত Pod state
-    API-->>K: Pod list response
-    K-->>YOU: Terminal-এ Pod-এর তালিকা
-\`\`\`
-
-এটি একটি সরলীকৃত read request flow। \`kubectl get pods\` চালালে Kubernetes নতুন Pod তৈরি করে না; শুধু API Server-এর মাধ্যমে Pod-এর বর্তমান তথ্য জানতে চায়।
-
-এবার ধরো, তুমি একটি manifest apply করলে:
-
-\`\`\`bash
-kubectl apply -f deployment.yaml
-\`\`\`
-
-তখন \`kubectl\` manifest-এর desired configuration API Server-এ পাঠায়। API Server সেটি validate করে এবং state সংরক্ষণ করে। এরপর সংশ্লিষ্ট controller desired state ও actual state মিলিয়ে দেখে। Pod তৈরি হলে Scheduler উপযুক্ত Node নির্বাচন করে; Node-এর kubelet Container Runtime-এর মাধ্যমে container চালানোর ব্যবস্থা করে।
-
-\`\`\`mermaid
-flowchart TD
-    YOU["তুমি: kubectl apply -f deployment.yaml"] --> K["kubectl"]
-    K --> API["API Server: request গ্রহণ ও validate"]
-    API --> STORE[("etcd: desired state সংরক্ষণ")]
-    STORE --> DC["Deployment Controller"]
-    DC --> RS["ReplicaSet তৈরি / update"]
-    RS --> RC["ReplicaSet Controller"]
-    RC --> PODOBJ["প্রয়োজনীয় Pod object তৈরি"]
-    PODOBJ --> SCHED["Scheduler: উপযুক্ত Node নির্বাচন"]
-    SCHED --> KL["সেই Node-এর kubelet"]
-    KL --> CR["Container Runtime"]
-    CR --> POD["Application container / Pod চালু"]
-    POD --> STATUS["kubelet status API Server-এ report করে"]
-\`\`\`
-
-বাস্তবে এই component-গুলো একবারে একটি সরল chain ধরে কাজ করে না। তারা API Server-এর state observe করে এবং নিজেদের control loop অনুযায়ী asynchronous ভাবে কাজ করে। Diagram-টি শুধু একটি Deployment apply করার পর প্রধান দায়িত্বগুলোর সম্পর্ক বোঝানোর জন্য।
-
-### তাহলে তিনটি tool-এর মধ্যে কোনটি না থাকলে কী হবে?
-
-| Tool | আমাদের setup-এ না থাকলে কী সমস্যা হবে? |
-|---|---|
-| Docker Engine | Minikube-এর Docker driver Node container তৈরি ও চালাতে পারবে না। |
-| Minikube | এই tutorial-এর local Kubernetes cluster তৈরি ও পরিচালনার tool থাকবে না। |
-| kubectl | Cluster চালু থাকতে পারে, কিন্তু standard \`kubectl\` command দিয়ে resource inspect বা manage করতে পারবে না। |
-
-এখানে “আমাদের setup” কথাটি গুরুত্বপূর্ণ। Docker সর্বক্ষেত্রে Minikube চালানোর একমাত্র উপায় নয়; Minikube অন্য driver-ও সমর্থন করে। কিন্তু এই tutorial-এ সবার environment একই রাখার জন্য Docker driver বেছে নিয়েছি। ফলে lab-এর command ও troubleshooting একইভাবে অনুসরণ করা যাবে।
-
-### Minikube install করলে kubectl আলাদা করে install করছি কেন?
-
-Minikube-এর সঙ্গে bundled kubectl command ব্যবহার করা যায়:
-
-\`\`\`bash
-minikube kubectl -- get nodes
-\`\`\`
-
-এখানে Minikube নিজের managed kubectl binary ব্যবহার করে command চালায়। অর্থাৎ শুধু Minikube থাকলেও কিছু Kubernetes command চালানো সম্ভব।
-
-তবু আমরা \`kubectl\` আলাদাভাবে install করতে বলছি, কারণ:
-
-- Tutorial-এর সব জায়গায় standard \`kubectl\` command ব্যবহার করতে পারব।
-- Minikube ছাড়াও অন্য Kubernetes cluster-এর সঙ্গে কাজ করার সময় একই CLI ব্যবহার করা যায়।
-- Kubernetes-এর official documentation ও অধিকাংশ learning resource-এ \`kubectl\` command-ই দেখানো হয়।
-
-দুটি পদ্ধতিই বৈধ। এই repository-তে command-এর ধারাবাহিকতা বজায় রাখতে আলাদা \`kubectl\` install করব।
-
-### নিজের environment যাচাই করো
-
-Minikube cluster চালু করার পর নিচের command-গুলো একে একে চালাও:
-
-\`\`\`bash
-# Minikube cluster চালু আছে কি না
-minikube status
-
-# kubectl কোন cluster context ব্যবহার করছে
-kubectl config current-context
-
-# Kubernetes Node Ready কি না
-kubectl get nodes -o wide
-
-# Minikube-এর Node Docker container হিসেবে চলছে কি না
-docker ps
-\`\`\`
-
-Expected context হলো \`minikube\`; Node-এর status \`Ready\` হলে cluster lab-এর জন্য প্রস্তুত। \`docker ps\`-এ Minikube Node-এর container দেখতে পাবে। মনে রেখো, এটি Kubernetes Node-এর container; তোমার Deployment-এর application Pod-গুলোকে এই তালিকার সঙ্গে এক করে ফেলবে না।
-
-এই তিনটি tool-এর সম্পর্ক এক বাক্যে মনে রাখতে পারো: **Docker local Node চালানোর ভিত্তি দেয়, Minikube সেই Node-এর মধ্যে Kubernetes cluster তৈরি ও পরিচালনা করে, আর kubectl সেই cluster-এর API-তে command পাঠায়।**
-
----
-
 ## 1. গল্পটা শুরু করি: একটা application, একটা server
 
 ধরো, তুমি একটা web application বানালে। Backend-এ একটি API server, database, আর frontend আছে। প্রথম দিকে traffic খুব কম। একটি EC2 instance-এ backend চালিয়ে দিলেই কাজ হচ্ছে।
@@ -902,6 +688,220 @@ Replica বাড়ালেই EC2 বাড়াতে হবে এমন নয়�
 - Kubernetes-এর শক্তিশালী ধারণা হলো declarative desired state ও continuous reconciliation।
 - Kubernetes operational complexity দূর করে না; এটি সেই complexity-কে একটি extensible platform ও consistent API-এর মাধ্যমে পরিচালনা করার উপায় দেয়।
 - সব application-এ Kubernetes প্রয়োজন নেই। System complexity এবং operational needs অনুযায়ী tool বেছে নিতে হয়।
+
+## Lab Environment: Docker, Minikube ও kubectl একসঙ্গে কীভাবে কাজ করে?
+
+Kubernetes শেখার lab চালানোর আগে আমাদের computer-এ কয়েকটি tool install করতে হবে। প্রথমবার দেখলে মনে হতে পারে, একই কাজ করার জন্য এতগুলো tool কেন? আসলে এদের কাজ আলাদা। পুরো ছবিটা বুঝতে পারলে বিষয়টি অনেক সহজ হয়ে যাবে।
+
+আমরা এই tutorial-এ নিজের computer-এ একটি ছোট Kubernetes cluster চালাব। Cloud account বা আলাদা server লাগবে না। এই local cluster তৈরি ও চালানোর জন্য **Minikube**, আর Minikube-এর node চালানোর জন্য **Docker driver** ব্যবহার করব। Cluster-এর সঙ্গে কথা বলব **kubectl** দিয়ে।
+
+### আগে একটি বাস্তব দৃশ্য কল্পনা করি
+
+ধরো, তোমার computer-এ একটি Kubernetes cluster চালু করতে চাও। Cluster-টির জন্য অন্তত একটি Node দরকার। Minikube এই local Node তৈরি করে এবং তার ভেতরে Kubernetes-এর প্রয়োজনীয় component চালু করে।
+
+আমাদের setup-এ Minikube, Docker-কে ব্যবহার করে সেই Node-এর জন্য একটি container তৈরি করে। এই container-টিকে Kubernetes Node হিসেবে ব্যবহার করা হয়। মনে রেখো, এটি তোমার application-এর Pod-এর সমান জিনিস নয়। এটি হলো Kubernetes Node চালানোর local infrastructure।
+
+```mermaid
+flowchart TB
+    subgraph HOST["তোমার computer"]
+        DEV["তুমি / Terminal"]
+        KUBECTL["kubectl"]
+        MINI["Minikube"]
+        DOCKER["Docker Engine / Docker Desktop"]
+        NODE["Minikube Node container"]
+        DEV -->|"command চালাও"| KUBECTL
+        MINI -->|"Docker driver দিয়ে Node তৈরি ও পরিচালনা করে"| DOCKER
+        DOCKER -->|"চালায়"| NODE
+    end
+
+    subgraph CLUSTER["Node-এর ভেতরে: Local Kubernetes Cluster"]
+        API["Kubernetes API Server"]
+        ETCD[("etcd")]
+        SCHED["Scheduler"]
+        CTRL["Controller Manager"]
+        KUBELET["kubelet"]
+        RUNTIME["Container Runtime<br/>(সাধারণত containerd)"]
+        POD["তোমার Application Pod"]
+        API <--> ETCD
+        SCHED --> API
+        CTRL --> API
+        KUBELET <--> API
+        KUBELET --> RUNTIME
+        RUNTIME --> POD
+    end
+
+    KUBECTL -->|"Kubernetes API request"| API
+    NODE --- CLUSTER
+```
+
+Diagram-টি পড়ার সময় দুটি আলাদা সম্পর্ক খেয়াল করো:
+
+1. **Docker ও Minikube-এর সম্পর্ক:** Minikube Docker driver ব্যবহার করে local Kubernetes Node-এর container তৈরি ও চালায়।
+2. **Kubernetes Node-এর ভেতরের সম্পর্ক:** Node-এর kubelet, Kubernetes-এর Container Runtime-এর সঙ্গে কাজ করে application container চালায়। এই setup-এ runtime সাধারণত `containerd`; Docker Engine সরাসরি তোমার Pod চালাচ্ছে, এমন নয়।
+
+এখন এক এক করে tool-গুলোর দায়িত্ব বুঝি।
+
+### 1. Docker: Kubernetes Node চালানোর local ভিত্তি
+
+Docker Engine হলো container চালানোর software। আমাদের setup-এ Minikube-এর **Docker driver** Docker-কে ব্যবহার করে একটি container তৈরি করে। Minikube সেই container-এর মধ্যে Kubernetes Node-এর প্রয়োজনীয় environment চালায়।
+
+সহজভাবে ভাবো:
+
+- Docker ছাড়া এই নির্দিষ্ট setup-এ Minikube-এর Docker driver Node container তৈরি করতে পারবে না।
+- Docker নিজে Kubernetes cluster তৈরি বা Kubernetes resource manage করে না।
+- Docker-এর কাজ এখানে Minikube-কে Node চালানোর জায়গা দেওয়া।
+- Docker daemon চালু থাকতে হবে, কারণ Minikube-কে container তৈরি, start ও stop করতে হবে।
+
+একটি গুরুত্বপূর্ণ পার্থক্য মনে রাখবে: Docker container চালাতে পারে, কিন্তু Docker install করলেই Kubernetes পাওয়া যায় না। Kubernetes হলো container-সহ application workload পরিচালনার platform; Docker এখানে সেই platform-এর local Node চালানোর সহায়ক।
+
+### 2. Minikube: নিজের computer-এ Kubernetes cluster তৈরি ও পরিচালনা
+
+Minikube হলো এমন একটি tool, যা তোমার local machine-এ Kubernetes cluster তৈরি ও পরিচালনা করে। এই tutorial-এ Minikube-কে Docker driver দিয়ে চালাব।
+
+Minikube-এর দায়িত্ব:
+
+- Kubernetes Node-এর জন্য প্রয়োজনীয় environment তৈরি করা।
+- Node চালু ও বন্ধ করা।
+- Local Kubernetes cluster-এর status দেখানো।
+- Cluster-এর সঙ্গে কাজ করার জন্য kubeconfig/context configure করা।
+- প্রয়োজন হলে cluster delete করা।
+
+Minikube install করার পর এই command চালালে local cluster তৈরি ও চালু হবে:
+
+```bash
+minikube start --driver=docker
+```
+
+প্রথমবার চালানোর সময় Minikube প্রয়োজনীয় Kubernetes image download করতে পারে। তারপর Docker driver ব্যবহার করে Node container তৈরি করে এবং তার মধ্যে Kubernetes চালু করে।
+
+Minikube নিজে Kubernetes-এর বিকল্প কোনো application runtime নয়। এটি local Kubernetes cluster তৈরি ও পরিচালনার tool।
+
+### 3. kubectl: Kubernetes-কে নির্দেশ দেওয়ার command-line client
+
+Cluster চালু থাকলেই আমরা তার ভেতরের resource দেখতে বা পরিবর্তন করতে পারব না, যতক্ষণ না কোনো client-এর মাধ্যমে Kubernetes API-এর সঙ্গে কথা বলি। এই কাজের জন্য ব্যবহার করব `kubectl`।
+
+যেমন:
+
+```bash
+kubectl get nodes
+kubectl get pods
+kubectl apply -f deployment.yaml
+```
+
+এই command-গুলোতে `kubectl` নিজে Pod তৈরি করে না বা Node চালায় না। এটি Kubernetes API Server-এ request পাঠায়। API Server request গ্রহণ ও validate করে; এরপর Kubernetes-এর controller, scheduler এবং Node-এর kubelet নিজেদের দায়িত্ব অনুযায়ী desired state বাস্তবায়নের চেষ্টা করে।
+
+সুতরাং:
+
+- `kubectl` হলো Kubernetes API-এর client।
+- Kubernetes API Server হলো cluster-এর সঙ্গে যোগাযোগের মূল entry point।
+- `kubectl` বন্ধ থাকলেও cluster এবং আগে থেকে চলা application সাধারণত চলতে থাকে। তবে নতুন command দিয়ে cluster inspect বা manage করতে পারবে না।
+
+### একটি command দিলে ভেতরে কী ঘটে?
+
+ধরো, তুমি একটি Pod দেখতে চাও:
+
+```bash
+kubectl get pods
+```
+
+ঘটনাগুলো মোটামুটি এই ক্রমে ঘটে:
+
+```mermaid
+sequenceDiagram
+    participant YOU as তুমি
+    participant K as kubectl
+    participant API as API Server
+    participant ETCD as etcd
+
+    YOU->>K: kubectl get pods
+    Note over K: kubeconfig থেকে cluster ও context খুঁজে নেয়
+    K->>API: Pod list করার API request
+    API->>ETCD: প্রয়োজনীয় state পড়ে
+    ETCD-->>API: সংরক্ষিত Pod state
+    API-->>K: Pod list response
+    K-->>YOU: Terminal-এ Pod-এর তালিকা
+```
+
+এটি একটি সরলীকৃত read request flow। `kubectl get pods` চালালে Kubernetes নতুন Pod তৈরি করে না; শুধু API Server-এর মাধ্যমে Pod-এর বর্তমান তথ্য জানতে চায়।
+
+এবার ধরো, তুমি একটি manifest apply করলে:
+
+```bash
+kubectl apply -f deployment.yaml
+```
+
+তখন `kubectl` manifest-এর desired configuration API Server-এ পাঠায়। API Server সেটি validate করে এবং state সংরক্ষণ করে। এরপর সংশ্লিষ্ট controller desired state ও actual state মিলিয়ে দেখে। Pod তৈরি হলে Scheduler উপযুক্ত Node নির্বাচন করে; Node-এর kubelet Container Runtime-এর মাধ্যমে container চালানোর ব্যবস্থা করে।
+
+```mermaid
+flowchart TD
+    YOU["তুমি: kubectl apply -f deployment.yaml"] --> K["kubectl"]
+    K --> API["API Server: request গ্রহণ ও validate"]
+    API --> STORE[("etcd: desired state সংরক্ষণ")]
+    STORE --> DC["Deployment Controller"]
+    DC --> RS["ReplicaSet তৈরি / update"]
+    RS --> RC["ReplicaSet Controller"]
+    RC --> PODOBJ["প্রয়োজনীয় Pod object তৈরি"]
+    PODOBJ --> SCHED["Scheduler: উপযুক্ত Node নির্বাচন"]
+    SCHED --> KL["সেই Node-এর kubelet"]
+    KL --> CR["Container Runtime"]
+    CR --> POD["Application container / Pod চালু"]
+    POD --> STATUS["kubelet status API Server-এ report করে"]
+```
+
+বাস্তবে এই component-গুলো একবারে একটি সরল chain ধরে কাজ করে না। তারা API Server-এর state observe করে এবং নিজেদের control loop অনুযায়ী asynchronous ভাবে কাজ করে। Diagram-টি শুধু একটি Deployment apply করার পর প্রধান দায়িত্বগুলোর সম্পর্ক বোঝানোর জন্য।
+
+### তাহলে তিনটি tool-এর মধ্যে কোনটি না থাকলে কী হবে?
+
+| Tool | আমাদের setup-এ না থাকলে কী সমস্যা হবে? |
+|---|---|
+| Docker Engine | Minikube-এর Docker driver Node container তৈরি ও চালাতে পারবে না। |
+| Minikube | এই tutorial-এর local Kubernetes cluster তৈরি ও পরিচালনার tool থাকবে না। |
+| kubectl | Cluster চালু থাকতে পারে, কিন্তু standard `kubectl` command দিয়ে resource inspect বা manage করতে পারবে না। |
+
+এখানে “আমাদের setup” কথাটি গুরুত্বপূর্ণ। Docker সর্বক্ষেত্রে Minikube চালানোর একমাত্র উপায় নয়; Minikube অন্য driver-ও সমর্থন করে। কিন্তু এই tutorial-এ সবার environment একই রাখার জন্য Docker driver বেছে নিয়েছি। ফলে lab-এর command ও troubleshooting একইভাবে অনুসরণ করা যাবে।
+
+### Minikube install করলে kubectl আলাদা করে install করছি কেন?
+
+Minikube-এর সঙ্গে bundled kubectl command ব্যবহার করা যায়:
+
+```bash
+minikube kubectl -- get nodes
+```
+
+এখানে Minikube নিজের managed kubectl binary ব্যবহার করে command চালায়। অর্থাৎ শুধু Minikube থাকলেও কিছু Kubernetes command চালানো সম্ভব।
+
+তবু আমরা `kubectl` আলাদাভাবে install করতে বলছি, কারণ:
+
+- Tutorial-এর সব জায়গায় standard `kubectl` command ব্যবহার করতে পারব।
+- Minikube ছাড়াও অন্য Kubernetes cluster-এর সঙ্গে কাজ করার সময় একই CLI ব্যবহার করা যায়।
+- Kubernetes-এর official documentation ও অধিকাংশ learning resource-এ `kubectl` command-ই দেখানো হয়।
+
+দুটি পদ্ধতিই বৈধ। এই repository-তে command-এর ধারাবাহিকতা বজায় রাখতে আলাদা `kubectl` install করব।
+
+### নিজের environment যাচাই করো
+
+Minikube cluster চালু করার পর নিচের command-গুলো একে একে চালাও:
+
+```bash
+# Minikube cluster চালু আছে কি না
+minikube status
+
+# kubectl কোন cluster context ব্যবহার করছে
+kubectl config current-context
+
+# Kubernetes Node Ready কি না
+kubectl get nodes -o wide
+
+# Minikube-এর Node Docker container হিসেবে চলছে কি না
+docker ps
+```
+
+Expected context হলো `minikube`; Node-এর status `Ready` হলে cluster lab-এর জন্য প্রস্তুত। `docker ps`-এ Minikube Node-এর container দেখতে পাবে। মনে রেখো, এটি Kubernetes Node-এর container; তোমার Deployment-এর application Pod-গুলোকে এই তালিকার সঙ্গে এক করে ফেলবে না।
+
+এই তিনটি tool-এর সম্পর্ক এক বাক্যে মনে রাখতে পারো: **Docker local Node চালানোর ভিত্তি দেয়, Minikube সেই Node-এর মধ্যে Kubernetes cluster তৈরি ও পরিচালনা করে, আর kubectl সেই cluster-এর API-তে command পাঠায়।**
+
+
+---
 
 ## Next Chapter
 
