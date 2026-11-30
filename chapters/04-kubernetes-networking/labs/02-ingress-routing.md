@@ -258,7 +258,7 @@ Minikube Node IP বের করো:
 minikube ip
 ~~~
 
-Traefik addon Node-এর port 80 ও 443-এ request গ্রহণ করে। Host machine থেকে test করো। Linux Docker driver-এ Minikube Node-এর IP সরাসরি host থেকে reachable নাও হতে পারে। সে ক্ষেত্রে `minikube tunnel` আলাদা terminal-এ চালিয়ে রাখো এবং `minikube ip` দিয়ে পাওয়া address-এ request পাঠাও; tunnel বন্ধ করলে route সরে যাবে:
+Traefik addon Node-এর port 80 ও 443-এ `hostPort` দিয়ে request গ্রহণ করে। Minikube-এর Traefik addon documentation অনুযায়ী Node IP ব্যবহার করেই application access করা যায়। Host machine থেকে test করো:
 
 ~~~bash
 IP=$(minikube ip)
