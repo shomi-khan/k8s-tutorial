@@ -292,9 +292,9 @@ Lab-এ Deployment create, ReplicaSet/Pod hierarchy observe, Pod delete কর�
 
 ## Next Chapter
 
-**Chapter 04: Kubernetes Networking**
+**[Chapter 04: Kubernetes Networking](../04-kubernetes-networking/README.md)**
 
-এখন একাধিক Pod চালানো ও update করা শিখেছি। কিন্তু Pod-এর IP disposable এবং replica বদলাতে পারে। পরবর্তী chapter-এ Service কীভাবে পরিবর্তনশীল Pod-এর সামনে stable network endpoint তৈরি করে তা দেখব।
+এখন একাধিক Pod চালানো ও update করা শিখেছি। কিন্তু Pod-এর IP disposable এবং replica বদলাতে পারে। পরবর্তী chapter-এ Pod networking, Service কীভাবে stable network endpoint তৈরি করে, DNS এবং Ingress Controller কীভাবে external request application-এ পৌঁছে দেয় তা দেখব।
 
 ## Further Reading
 
