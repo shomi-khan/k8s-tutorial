@@ -70,7 +70,7 @@ kubectl get nodes
 kubectl config use-context minikube
 ~~~
 
-কোনো tool install করা না থাকলে বা Docker/Minikube setup করতে সমস্যা হলে Chapter 00-এর [Lab Environment: Docker, Minikube ও kubectl](../00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl) section-এ installation ও setup-এর বিস্তারিত নির্দেশনা দেখো। এই chapter-এ আমরা সেই একই environment ব্যবহার করছি, নতুন কোনো Kubernetes distribution নয়।
+কোনো tool install করা না থাকলে বা Docker/Minikube setup করতে সমস্যা হলে Chapter 00-এর [Lab Environment: Docker, Minikube ও kubectl](../00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl-একসঙ্গে-কীভাবে-কাজ-করে) section-এ installation ও setup-এর বিস্তারিত নির্দেশনা দেখো। এই chapter-এ আমরা সেই একই environment ব্যবহার করছি, নতুন কোনো Kubernetes distribution নয়।
 
 ---
 
