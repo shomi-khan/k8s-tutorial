@@ -376,7 +376,6 @@ Gateway API role-oriented resource model ব্যবহার করে:
 | Gateway | Traffic entry point, listener ও allowed route policy ঘোষণা |
 | HTTPRoute | Host, path ও HTTP rule অনুযায়ী Service-এ traffic route |
 | GRPCRoute | gRPC method ও service অনুযায়ী gRPC traffic route |
-| GRPCRoute | gRPC traffic route করার rule |
 
 ~~~mermaid
 flowchart TD
