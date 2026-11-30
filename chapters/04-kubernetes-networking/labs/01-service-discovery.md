@@ -191,7 +191,7 @@ minikube service backend-nodeport -n networking-lab --url
 Command যে URL দেখাবে সেটি copy করো। অন্য terminal-এ request পাঠাও:
 
 ~~~bash
-curl http://127.0.0.1:<printed-port>
+curl <printed-url>
 ~~~
 
 কিছু driver বা operating system-এ `minikube service --url` command host-side tunnel চালু রেখে দেয়। সে ক্ষেত্রে প্রথম terminal খোলা রাখো যতক্ষণ request পরীক্ষা করছ। Linux Docker driver-এ সাধারণত আলাদা tunnel প্রয়োজন হয় না।
