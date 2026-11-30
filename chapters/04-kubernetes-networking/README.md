@@ -478,4 +478,5 @@ Kubernetes networking-কে একটিমাত্র feature হিসেব
 - [Kubernetes: Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - [Kubernetes: Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)
 - [Minikube: Traefik Ingress Controller Addon](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/)
+- [Minikube: Accessing Services](https://minikube.sigs.k8s.io/docs/handbook/accessing/)
 - [Gateway API: Introduction](https://gateway-api.sigs.k8s.io/docs/introduction/)
