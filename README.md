@@ -138,7 +138,7 @@ minikube kubectl -- get nodes
 
 তাদের সম্পর্কটি এভাবে কল্পনা করো:
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     YOU["তুমি: Terminal command"] --> K["kubectl"]
     K --> API["Kubernetes API Server"]
@@ -148,11 +148,11 @@ flowchart TD
     API --> CONTROL["Kubernetes control plane"]
     CONTROL --> WORK["Node-এর kubelet ও Container Runtime"]
     WORK --> POD["তোমার Application Pod"]
-\`\`\`
+```
 
-**একটি গুরুত্বপূর্ণ বিষয়:** Docker এখানে Minikube-এর Node container চালায়। Node-এর ভেতরে Kubernetes-এর Container Runtime (সাধারণত \`containerd\`) application container চালায়। তাই Docker-কে সরাসরি Kubernetes-এর Pod manager মনে করবে না।
+**একটি গুরুত্বপূর্ণ বিষয়:** Docker এখানে Minikube-এর Node container চালায়। Node-এর ভেতরে Kubernetes-এর Container Runtime (সাধারণত `containerd`) application container চালায়। তাই Docker-কে সরাসরি Kubernetes-এর Pod manager মনে করবে না।
 
-এই তিনটি tool কেন install করছি, একটি \`kubectl\` command দিলে কী ঘটে, এবং কোনো tool না থাকলে কী সমস্যা হবে, তার বিস্তারিত ব্যাখ্যা রয়েছে [Chapter 00-এর Lab Environment অংশে](chapters/00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl-একসঙ্গে-কীভাবে-কাজ-করে)।
+এই তিনটি tool কেন install করছি, একটি `kubectl` command দিলে কী ঘটে, এবং কোনো tool না থাকলে কী সমস্যা হবে, তার বিস্তারিত ব্যাখ্যা রয়েছে [Chapter 00-এর Lab Environment অংশে](chapters/00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl-একসঙ্গে-কীভাবে-কাজ-করে)।
 
 ---
 
