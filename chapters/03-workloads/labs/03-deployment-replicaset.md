@@ -147,7 +147,7 @@ kubectl get deployment workload-lab -o jsonpath='{.spec.template.spec.containers
 
 Rollback application data বা external side effect reverse করে না; এটি Deployment revision ফিরিয়ে দেয় এবং controller নতুন desired template reconcile করে।
 
-## 8. Failure investigation (ঐচ্ছিক)
+## 8. Status ও event investigation (ঐচ্ছিক)
 
 Deployment status এবং event observe করো:
 
