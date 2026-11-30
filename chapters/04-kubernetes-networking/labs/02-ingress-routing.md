@@ -299,16 +299,24 @@ Ingress rule Service-কে reference করে। Service EndpointSlice থে�
 
 ## 8. TLS Secret দিয়ে HTTPS পরীক্ষা করো
 
-এবার local self-signed certificate তৈরি করব। Production certificate নয়, শুধু TLS termination-এর flow শেখার জন্য।
+এবার local self-signed certificate তৈরি করব। Production certificate নয়, শুধু TLS termination-এর flow শেখার জন্য। Certificate-এ Subject Alternative Name (SAN) হিসেবে `shop.local` যোগ করব, কারণ আধুনিক TLS client hostname যাচাইয়ের সময় SAN ব্যবহার করে।
 
 ~~~bash
-openssl req -x509 -nodes -days 365   -newkey rsa:2048   -keyout shop.local.key   -out shop.local.crt   -subj "/CN=shop.local"
+openssl req -x509 -nodes -days 365 \
+  -newkey rsa:2048 \
+  -keyout shop.local.key \
+  -out shop.local.crt \
+  -subj "/CN=shop.local" \
+  -addext "subjectAltName=DNS:shop.local"
 ~~~
 
 Certificate ও private key থেকে Kubernetes TLS Secret তৈরি করো:
 
 ~~~bash
-kubectl create secret tls shop-local-tls   --cert=shop.local.crt   --key=shop.local.key   -n ingress-lab
+kubectl create secret tls shop-local-tls \
+  --cert=shop.local.crt \
+  --key=shop.local.key \
+  -n ingress-lab
 ~~~
 
 এবার Ingress manifest-এর `spec`-এর ভেতরে `rules`-এর পাশাপাশি এই TLS section যোগ করো:
@@ -330,10 +338,12 @@ kubectl describe ingress applications -n ingress-lab
 HTTPS request পরীক্ষা করো:
 
 ~~~bash
-curl -k -i --resolve "shop.local:443:$(minikube ip)" https://shop.local/
+curl --cacert shop.local.crt \
+  --resolve "shop.local:443:$(minikube ip)" \
+  -i https://shop.local/
 ~~~
 
-`-k` self-signed certificate-এর trust validation bypass করে। এটি শুধু এই local learning environment-এ ব্যবহার করো। Production client-এ certificate verify বন্ধ করা নিরাপদ নয়।
+এখানে `--cacert shop.local.crt` দিয়ে client-কে এই self-signed certificate-টিকে trusted certificate হিসেবে গ্রহণ করতে বলছি। এতে certificate-এর SAN hostname-এর সঙ্গে মেলে কি না যাচাই বন্ধ হচ্ছে না। Production environment-এ trusted CA থেকে issue করা certificate ব্যবহার করতে হবে।
 
 এই lab-এ TLS Traefik-এ terminate হচ্ছে। Traefik থেকে backend Service-এ request সাধারণত HTTP-তে যাচ্ছে। Backend পর্যন্ত encryption দরকার হলে সেটি আলাদা করে configure করতে হবে।
 
@@ -387,7 +397,7 @@ Local Minikube setup-এ Ingress status address ফাঁকা থাকতে 
 1. Ingress resource তৈরি হলেই traffic route হয় না কেন?
 2. Traefik controller এবং Ingress resource-এর কাজ কীভাবে আলাদা?
 3. একই IP ও port-এ একাধিক hostname কীভাবে আলাদা application-এ যায়?
-4. `/api` path `/` path-এর আগে match হওয়া কেন জরুরি?
+4. `/api` এবং `/` দুটোই request-এর সঙ্গে match করলে Kubernetes কীভাবে সঠিক path বেছে নেয়?
 5. TLS Secret-এ কী থাকে এবং এটি কোন component ব্যবহার করে?
 6. HTTPS controller-এ terminate হলে backend traffic স্বয়ংক্রিয়ভাবে HTTPS হয় কি?
 7. Ingress controller unavailable হলে existing Service কি cluster-এর ভেতরে কাজ করা বন্ধ করবে?
