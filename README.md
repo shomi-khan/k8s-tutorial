@@ -128,6 +128,34 @@ minikube kubectl -- get nodes
 
 তবে tutorial-এর command-গুলোতে আমরা সাধারণত `kubectl` ব্যবহার করব, তাই kubectl install করে নেওয়াই ভালো।
 
+### Docker, Minikube ও kubectl-এর পার্থক্য
+
+এই তিনটি tool একই কাজ করে না। আমরা local Kubernetes environment তৈরি করছি, তাই প্রত্যেকটির আলাদা দায়িত্ব আছে:
+
+- **Docker Engine:** Minikube-এর Docker driver-কে Kubernetes Node-এর container চালাতে সাহায্য করে।
+- **Minikube:** সেই Node-এর মধ্যে local Kubernetes cluster তৈরি, start, stop ও cleanup করে।
+- **kubectl:** Kubernetes API Server-এ request পাঠিয়ে Pod, Deployment, Node-এর মতো resource inspect ও manage করে।
+
+তাদের সম্পর্কটি এভাবে কল্পনা করো:
+
+\`\`\`mermaid
+flowchart TD
+    YOU["তুমি: Terminal command"] --> K["kubectl"]
+    K --> API["Kubernetes API Server"]
+    MINI["Minikube"] -->|"Docker driver ব্যবহার করে"| DOCKER["Docker Engine"]
+    DOCKER --> NODE["Minikube Node container"]
+    NODE --> API
+    API --> CONTROL["Kubernetes control plane"]
+    CONTROL --> WORK["Node-এর kubelet ও Container Runtime"]
+    WORK --> POD["তোমার Application Pod"]
+\`\`\`
+
+**একটি গুরুত্বপূর্ণ বিষয়:** Docker এখানে Minikube-এর Node container চালায়। Node-এর ভেতরে Kubernetes-এর Container Runtime (সাধারণত \`containerd\`) application container চালায়। তাই Docker-কে সরাসরি Kubernetes-এর Pod manager মনে করবে না।
+
+এই তিনটি tool কেন install করছি, একটি \`kubectl\` command দিলে কী ঘটে, এবং কোনো tool না থাকলে কী সমস্যা হবে, তার বিস্তারিত ব্যাখ্যা রয়েছে [Chapter 00-এর Lab Environment অংশে](chapters/00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl-একসঙ্গে-কীভাবে-কাজ-করে)।
+
+---
+
 ## Repository-এর কাঠামো
 
 Chapter ধরে ধরে tutorial বড় হবে। প্রস্তাবিত কাঠামো:
