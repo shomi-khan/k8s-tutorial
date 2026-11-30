@@ -13,7 +13,7 @@
 এই lab-এর জন্য প্রয়োজন:
 
 - Docker
-- Kind
+- Minikube
 - kubectl
 
 প্রথমে version যাচাই করো:
@@ -51,7 +51,7 @@ architecture-lab
 যদি তোমার machine-এ অন্য context active হয়ে যায়, পরের command চালানোর আগে সঠিক context select করো:
 
 ```bash
-kubectl config use-context kind-architecture-lab
+kubectl config use-context architecture-lab
 ```
 
 ## 3. Cluster ও Node inspect করো
@@ -105,7 +105,7 @@ kubectl get pods -n kube-system -o wide | grep -E 'kube-apiserver|etcd-|kube-con
 
 এই Pod-গুলো কোন Node-এ চলছে, সেটি `NODE` column-এ দেখো।
 
-Minikube-এর default single-node cluster-এ Control Plane component এবং Node-level agent একই Kind node container-এর ভিতরে থাকতে পারে। Logical role আলাদা হলেও physical machine/container আলাদা হওয়া বাধ্যতামূলক নয়।
+Minikube-এর default single-node cluster-এ Control Plane component এবং Node-level agent একই Minikube node container-এর ভিতরে থাকতে পারে। Logical role আলাদা হলেও physical machine/container আলাদা হওয়া বাধ্যতামূলক নয়।
 
 ## 5. Minikube Node container-এর ভেতরে runtime inspect করো
 
@@ -170,10 +170,10 @@ API Server-এর readiness check-এর ফলাফল দেখবে। স�
 
 নিচের প্রতিটি প্রশ্নের উত্তর command output-এর evidence দিয়ে দাও:
 
-1. তোমার Kind cluster-এ কয়টি Node আছে?
+1. তোমার Minikube cluster-এ কয়টি Node আছে?
 2. Control Plane-এর কোন component-গুলো `kube-system` namespace-এ দেখা যাচ্ছে?
 3. System Pod-গুলো কোন Node-এ চলছে?
-4. Docker-এর কাছে Kind Node কী হিসেবে দেখা যাচ্ছে?
+4. Docker-এর কাছে Minikube Node কী হিসেবে দেখা যাচ্ছে?
 5. `kubectl get pods` ও `crictl ps` কী আলাদা তথ্য দেখাচ্ছে?
 6. Node-এর Lease object-এর নাম কী?
 7. API Server readiness endpoint কী ফল দিয়েছে?
