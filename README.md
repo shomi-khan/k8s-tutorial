@@ -96,7 +96,7 @@ Cloud account বা paid infrastructure ছাড়াই যাতে experiment
 
 ### Minikube setup
 
-এই tutorial-এর সব hands-on lab-এ একই local Kubernetes environment ব্যবহার করব: **Minikube with the Docker driver**। Kind, MicroK8s, k3d বা Docker Desktop Kubernetes-এর মতো বিকল্প cluster setup এই tutorial-এর lab path-এ ব্যবহার করা হবে না।
+এই tutorial-এর সব hands-on lab-এ একই local Kubernetes environment ব্যবহার করব: **Minikube with the Docker driver**। এই tutorial-এর lab path-এ Minikube ছাড়া অন্য কোনো local Kubernetes distribution ব্যবহার করা হবে না।
 
 প্রয়োজনীয় software:
 
