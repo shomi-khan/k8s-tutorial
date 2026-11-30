@@ -15,7 +15,66 @@
 - Host-based routing, path-based routing এবং TLS termination কীভাবে কাজ করে।
 - Ingress API-এর সীমাবদ্ধতা এবং Gateway API-এর resource model কীভাবে আলাদা।
 
-## 1. Networking-এর সমস্যাটা কোথা থেকে আসে?
+## 1. Lab Environment: Docker, Minikube ও kubectl
+
+এই chapter-এর Networking lab চালাতে হলে তোমার computer-এ একটি local Kubernetes cluster দরকার। আমরা আগের chapter-গুলোর মতো এখানেও **Minikube with Docker driver** ব্যবহার করব। প্রথমবার Kubernetes শিখতে গিয়ে Docker, Minikube এবং kubectl-কে একই ধরনের tool মনে হতে পারে। কিন্তু এদের দায়িত্ব আলাদা।
+
+- **Docker Engine:** Minikube-এর Docker driver local Kubernetes Node চালানোর জন্য Docker দিয়ে একটি container তৈরি ও পরিচালনা করে। এই container-টি Kubernetes Node হিসেবে কাজ করে। Docker এখানে Kubernetes cluster বা Pod নিজে manage করছে না।
+- **Minikube:** তোমার computer-এ local Kubernetes cluster তৈরি, start, stop এবং delete করে। এই chapter-এ Minikube cluster-এর ভেতরেই Service, Ingress এবং অন্য Networking resource তৈরি করব।
+- **kubectl:** Kubernetes API Server-এর সঙ্গে কথা বলার command-line client। `kubectl get`, `kubectl apply` বা `kubectl describe` চালালে এটি API Server-এ request পাঠায়। Cluster-এর resource তৈরি বা পরিচালনার কাজ Kubernetes-এর control plane ও node component-গুলো করে, kubectl নিজে নয়।
+
+### তিনটি tool কীভাবে একসঙ্গে কাজ করে?
+
+~~~mermaid
+flowchart TB
+    YOU["তুমি / Terminal"] --> K["kubectl"]
+    K -->|"Kubernetes API request"| API["Kubernetes API Server"]
+    MINI["Minikube"] -->|"Docker driver দিয়ে Node container তৈরি করে"| DOCKER["Docker Engine"]
+    DOCKER --> NODE["Minikube Node container"]
+    NODE --- API
+    API --> CONTROL["Kubernetes control plane"]
+    CONTROL --> KUBELET["Node-এর kubelet"]
+    KUBELET --> RUNTIME["Container runtime, সাধারণত containerd"]
+    RUNTIME --> POD["তোমার application Pod"]
+~~~
+
+এখানে Docker ও Minikube মিলে local Node চালানোর ব্যবস্থা করে; আর kubectl cluster-এর API-তে command পাঠায়। Node-এর ভেতরে kubelet container runtime-এর সঙ্গে কাজ করে application Pod চালায়। তাই Docker install থাকলেই Kubernetes পাওয়া যায় না, আবার kubectl install থাকলেই cluster চালু হয়ে যায় না।
+
+### Lab শুরু করার আগে
+
+এই chapter-এর lab-গুলোর জন্য প্রয়োজন:
+
+1. Docker Engine বা Docker Desktop install করা এবং Docker daemon চালু থাকা।
+2. Minikube install করা।
+3. kubectl install করা। Minikube-এর bundled kubectl ব্যবহার করতে চাইলে standalone installation বাধ্যতামূলক নয়, তবে এই tutorial-এ command-গুলো `kubectl` ধরে লেখা।
+4. Minikube cluster চালু থাকা।
+
+প্রথমবার cluster তৈরি বা চালু করতে:
+
+~~~bash
+minikube start --driver=docker
+~~~
+
+তারপর তিনটি জিনিস যাচাই করো:
+
+~~~bash
+docker info
+minikube status
+kubectl config current-context
+kubectl get nodes
+~~~
+
+`kubectl config current-context`-এর output `minikube` হওয়া উচিত এবং `kubectl get nodes`-এ Node-এর status `Ready` দেখা উচিত। অন্য context active থাকলে:
+
+~~~bash
+kubectl config use-context minikube
+~~~
+
+কোনো tool install করা না থাকলে বা Docker/Minikube setup করতে সমস্যা হলে Chapter 00-এর [Lab Environment: Docker, Minikube ও kubectl](../00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl) section-এ installation ও setup-এর বিস্তারিত নির্দেশনা দেখো। এই chapter-এ আমরা সেই একই environment ব্যবহার করছি, নতুন কোনো Kubernetes distribution নয়।
+
+---
+
+## 2. Networking-এর সমস্যাটা কোথা থেকে আসে?
 
 ধরো, তোমার application-এর তিনটি component আছে: Frontend browser থেকে request নেয়, Backend API business logic চালায়, আর Database data সংরক্ষণ করে। Application বড় হলে এদের আলাদা workload হিসেবে চালানো স্বাভাবিক। এতে প্রত্যেকটিকে আলাদাভাবে scale, update এবং recover করা যায়।
 
