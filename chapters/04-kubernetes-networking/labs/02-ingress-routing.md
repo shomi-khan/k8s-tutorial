@@ -2,7 +2,7 @@
 
 এই lab-এ আমরা একাধিক application deploy করব এবং একটি Ingress resource দিয়ে একই Minikube cluster-এ hostname ও URL path অনুযায়ী traffic route করব। তারপর Traefik dashboard-এ তৈরি হওয়া router inspect করব এবং local TLS termination পরীক্ষা করব।
 
-এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। Minikube-এর পুরোনো `ingress` addon community ingress-nginx controller-এর ওপর নির্ভরশীল এবং বর্তমানে unmaintained। Minikube-এর documentation Traefik addon ব্যবহার করার নির্দেশনা দেয়। এটি Traefik Labs-maintained third-party addon, Minikube maintainers এটি maintain বা verify করেন না। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। `ingress` এবং `traefik` addon একই সঙ্গে চালানো যায় না, কারণ দুটোই Node-এর 80 ও 443 port bind করে।
+এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। এটি Traefik Labs-maintained third-party addon, Minikube maintainers এটি maintain বা verify করেন না। Minikube-এর documentation অনুযায়ী addon-টির জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। Legacy `ingress` addon এবং `traefik` addon একই সঙ্গে চালানো যায় না, কারণ দুটোই Node-এর 80 ও 443 port bind করে। Legacy ingress-nginx controller-টি unmaintained হওয়ায় নতুন lab-এ Traefik ব্যবহার করছি।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `ingress-lab` namespace-এর resource তৈরি ও মুছবে। Traefik addon cluster-level component, তাই cleanup-এর সময় সেটি স্বয়ংক্রিয়ভাবে disable করা হবে না। অন্য lab বা project Traefik ব্যবহার করলে সেটি বন্ধ করা যাবে না।
 
@@ -22,7 +22,19 @@ kubectl config use-context minikube
 kubectl config current-context
 ~~~
 
-Minikube version v1.39.0 বা পরবর্তী হতে হবে। পুরোনো version হলে আগে Minikube upgrade করো।\n\nআগে থেকে Minikube-এর `ingress` addon enabled আছে কি না দেখো:\n\n~~~bash\nminikube addons list | grep -E 'ingress|traefik'\n~~~\n\nযদি `ingress` addon enabled থাকে, এবং সেটি অন্য কোনো lab বা application ব্যবহার না করে, তাহলে Traefik চালু করার আগে disable করো:\n\n~~~bash\nminikube addons disable ingress\n~~~
+Minikube version v1.39.0 বা পরবর্তী হতে হবে। পুরোনো version হলে আগে Minikube upgrade করো.
+
+আগে থেকে Minikube-এর `ingress` addon enabled আছে কি না দেখো:
+
+~~~bash
+minikube addons list | grep -E 'ingress|traefik'
+~~~
+
+যদি `ingress` addon enabled থাকে, এবং সেটি অন্য কোনো lab বা application ব্যবহার না করে, তাহলে Traefik চালু করার আগে disable করো:
+
+~~~bash
+minikube addons disable ingress
+~~~
 
 ## 2. Traefik Ingress Controller চালু করো
 
@@ -246,25 +258,25 @@ Minikube Node IP বের করো:
 minikube ip
 ~~~
 
-Traefik addon Node-এর port 80 ও 443-এ request গ্রহণ করে। Host machine থেকে test করো:
+Traefik addon Node-এর port 80 ও 443-এ request গ্রহণ করে। Host machine থেকে test করো। Linux Docker driver-এ Minikube Node-এর IP সরাসরি host থেকে reachable নাও হতে পারে। সে ক্ষেত্রে `minikube tunnel` আলাদা terminal-এ চালিয়ে রাখো এবং `minikube ip` দিয়ে পাওয়া address-এ request পাঠাও; tunnel বন্ধ করলে route সরে যাবে:
 
 ~~~bash
 IP=$(minikube ip)
 
 curl -i -H "Host: shop.local" "http://$IP/"
 curl -i -H "Host: shop.local" "http://$IP/api"
+curl -i -H "Host: shop.local" "http://$IP/apix"
 curl -i -H "Host: admin.local" "http://$IP/"
 ~~~
 
 Response-এ request কোন application Pod serve করেছে তা দেখতে পাবে। `shop.local/api` এবং `shop.local/` আলাদা backend-এ যাচ্ছে কি না যাচাই করো।
 
-এখানে আমরা `/etc/hosts` edit করিনি। `curl -H "Host: ..."` দিয়ে সরাসরি HTTP Host header পাঠিয়েছি। Browser-এ hostname লিখে test করতে চাইলে local hosts file-এ hostname map করতে পারো:
+এখানে আমরা DNS বা `/etc/hosts` পরিবর্তন করিনি। `curl`-এর Host header দিয়েই virtual host পরীক্ষা করেছি। চাইলে `--resolve` ব্যবহার করে hostname-সহ request পাঠাতে পারো, তাতেও global hosts file edit করতে হবে না:
 
 ~~~bash
-echo "$(minikube ip) shop.local admin.local" | sudo tee -a /etc/hosts
+curl --resolve "shop.local:80:$IP" http://shop.local/
+curl --resolve "admin.local:80:$IP" http://admin.local/
 ~~~
-
-এই entry পরে সরিয়ে ফেলতে পারো। একই IP-তে একাধিক hostname map করা যায়।
 
 ## 7. Traefik Controller-এর routing configuration inspect করো
 
