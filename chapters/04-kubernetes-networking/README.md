@@ -94,11 +94,12 @@ Kubernetes **Service** দিয়ে এই সমস্যার সমাধা
 
 ~~~mermaid
 flowchart TD
-    CLIENT["Frontend Pod"] -->|"http://backend:8080"| SVC["Service: backend<br/>ClusterIP: stable"]
-    SVC --> EPS["EndpointSlice"]
-    EPS --> P1["Backend Pod A"]
-    EPS --> P2["Backend Pod B"]
-    EPS --> P3["Backend Pod C"]
+    CLIENT["Frontend Pod"] -->|"backend:8080"| SVC["Service: backend<br/>ClusterIP: stable"]
+    SVC --> DP["Service data plane"]
+    EPS["EndpointSlice<br/>backend endpoint information"] -. "endpoint updates" .-> DP
+    DP --> P1["Backend Pod A"]
+    DP --> P2["Backend Pod B"]
+    DP --> P3["Backend Pod C"]
 ~~~
 
 Frontend জানে শুধু `http://backend:8080`; তাকে Pod A, B বা C-এর IP জানতে হয় না। Backend Pod replace হলে controller-গুলো EndpointSlice-এর backend list update করে। Service-এর stable address অপরিবর্তিত থাকে।
@@ -140,7 +141,7 @@ sequenceDiagram
     Note over S,EP: Data plane uses the current endpoints
 ~~~
 
-Service object নিজে application process চালায় না। EndpointSlice backend-গুলোর তথ্য প্রকাশ করে। Cluster-এর data plane, যেমন kube-proxy অথবা তার replacement implementation, Service traffic সঠিক endpoint-এ পাঠাতে সাহায্য করে।
+Service object নিজে application process চালায় না। EndpointSlice backend-গুলোর তথ্য প্রকাশ করে, এটি packet চলাচলের মাঝখানে থাকা network hop নয়। Cluster-এর data plane, যেমন kube-proxy অথবা তার replacement implementation, EndpointSlice-এর endpoint তথ্য ব্যবহার করে Service traffic সঠিক Pod-এ পাঠাতে সাহায্য করে।
 
 কোনো Pod label match করলেই সেটি সবসময় traffic নেওয়ার উপযুক্ত, এমন নয়। Readiness probe configure করা থাকলে Pod Ready না হওয়া পর্যন্ত সাধারণত সেটিকে Service traffic-এর eligible endpoint হিসেবে ব্যবহার করা হয় না। Readiness probe নিয়ে Chapter 08-এ বিস্তারিত শিখব।
 
