@@ -2,7 +2,7 @@
 
 এই lab-এ আমরা একাধিক application deploy করব এবং একটি Ingress resource দিয়ে একই Minikube cluster-এ hostname ও URL path অনুযায়ী traffic route করব। তারপর Traefik dashboard-এ তৈরি হওয়া router inspect করব এবং local TLS termination পরীক্ষা করব।
 
-এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। Minikube-এর পুরোনো `ingress` addon community ingress-nginx controller-এর ওপর নির্ভরশীল, যেটি 2026 সালের মার্চ থেকে retired। Minikube-এর বর্তমান documentation Traefik addon ব্যবহার করার নির্দেশনা দেয়। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন।
+এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। Minikube-এর পুরোনো `ingress` addon community ingress-nginx controller-এর ওপর নির্ভরশীল এবং বর্তমানে unmaintained। Minikube-এর documentation Traefik addon ব্যবহার করার নির্দেশনা দেয়। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। `ingress` এবং `traefik` addon একই সঙ্গে চালানো যায় না, কারণ দুটোই Node-এর 80 ও 443 port bind করে।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `ingress-lab` namespace-এর resource তৈরি ও মুছবে। Traefik addon cluster-level component, তাই cleanup-এর সময় সেটি স্বয়ংক্রিয়ভাবে disable করা হবে না। অন্য lab বা project Traefik ব্যবহার করলে সেটি বন্ধ করা যাবে না।
 
@@ -22,7 +22,7 @@ kubectl config use-context minikube
 kubectl config current-context
 ~~~
 
-Minikube version v1.39.0 বা পরবর্তী হতে হবে। পুরোনো version হলে আগে Minikube upgrade করো।
+Minikube version v1.39.0 বা পরবর্তী হতে হবে। পুরোনো version হলে আগে Minikube upgrade করো।\n\nআগে থেকে Minikube-এর `ingress` addon enabled আছে কি না দেখো:\n\n~~~bash\nminikube addons list | grep -E 'ingress|traefik'\n~~~\n\nযদি `ingress` addon enabled থাকে, এবং সেটি অন্য কোনো lab বা application ব্যবহার না করে, তাহলে Traefik চালু করার আগে disable করো:\n\n~~~bash\nminikube addons disable ingress\n~~~
 
 ## 2. Traefik Ingress Controller চালু করো
 
