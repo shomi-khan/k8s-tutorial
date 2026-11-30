@@ -2,18 +2,26 @@
 
 এই lab-এ standalone Pod তৈরি করে object, container state, shared network namespace, restart এবং disposable identity পর্যবেক্ষণ করব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context `minikube` নিশ্চিত করো। Cleanup শুধু এই lab-এর Pod মুছবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। ভুল cluster-এ resource তৈরি এড়াতে command চালানোর আগে active context `minikube` কি না যাচাই করো। Cleanup শুধু এই lab-এর `pod-explorer` Pod মুছবে।
 
 [← Chapter 02: Pods](../README.md)
 
 ## 1. Context যাচাই
 
 ```bash
+kubectl config get-contexts
+kubectl config current-context
+```
+
+Output-এ `minikube` active context (নামের পাশে `*`) হিসেবে দেখতে হবে। অন্য context active থাকলে এবং `minikube` context তালিকায় থাকলে সেটি select করো:
+
+```bash
+kubectl config use-context minikube
 kubectl config current-context
 kubectl get nodes
 ```
 
-নিজের local lab context select করো।
+এখানে `minikube` context না থাকলে lab চালিও না। আগে Chapter 00-এর environment setup সম্পন্ন করো।
 
 ## 2. Pod manifest
 
@@ -90,15 +98,18 @@ IP নোট করো। Pod recreate হলে IP বদলাতে পার
 
 ## 6. Container restart observe করো
 
+এবার helper container-এর main process বন্ধ করব। Manifest-এ `exec sleep 3600` ব্যবহার করেছি, তাই `sleep` process-টিই container-এর PID 1। সেটিকে terminate করলে container exit করবে। Pod-এর `restartPolicy: Always` থাকায় kubelet একই Pod-এর মধ্যে helper container আবার চালু করার চেষ্টা করবে।
+
 ```bash
-kubectl exec pod-explorer -c helper -- sh -c 'exit 1' || true
+kubectl exec pod-explorer -c helper -- sh -c 'kill -KILL 1' || true
+sleep 2
 kubectl get pod pod-explorer
 kubectl get pod pod-explorer -o jsonpath='{.status.containerStatuses[*].name}' ; echo
 kubectl get pod pod-explorer -o jsonpath='{.status.containerStatuses[*].restartCount}' ; echo
 kubectl describe pod pod-explorer
 ```
 
-Helper restart হতে পারে। Restart timing/backoff-এর কারণে তাৎক্ষণিক output ভিন্ন হতে পারে। Restart count দেখো; Pod UID একই থাকার কথা।
+Restart হতে কয়েক সেকেন্ড লাগতে পারে। `restartCount` আগের চেয়ে বেড়েছে কি না দেখো। Container restart হলেও Pod object একই থাকে, তাই Pod UID বদলানোর কথা নয়।
 
 ## 7. Pod identity তুলনা
 
