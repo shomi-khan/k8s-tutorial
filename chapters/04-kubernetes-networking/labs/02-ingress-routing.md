@@ -2,7 +2,7 @@
 
 এই lab-এ আমরা একাধিক application deploy করব এবং একটি Ingress resource দিয়ে একই Minikube cluster-এ hostname ও URL path অনুযায়ী traffic route করব। তারপর Traefik dashboard-এ তৈরি হওয়া router inspect করব এবং local TLS termination পরীক্ষা করব।
 
-এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। Minikube-এর পুরোনো `ingress` addon community ingress-nginx controller-এর ওপর নির্ভরশীল এবং বর্তমানে unmaintained। Minikube-এর documentation Traefik addon ব্যবহার করার নির্দেশনা দেয়। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। `ingress` এবং `traefik` addon একই সঙ্গে চালানো যায় না, কারণ দুটোই Node-এর 80 ও 443 port bind করে।
+এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। Minikube-এর পুরোনো `ingress` addon community ingress-nginx controller-এর ওপর নির্ভরশীল এবং বর্তমানে unmaintained। Minikube-এর documentation Traefik addon ব্যবহার করার নির্দেশনা দেয়। এটি Traefik Labs-maintained third-party addon, Minikube maintainers এটি maintain বা verify করেন না। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। `ingress` এবং `traefik` addon একই সঙ্গে চালানো যায় না, কারণ দুটোই Node-এর 80 ও 443 port bind করে।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `ingress-lab` namespace-এর resource তৈরি ও মুছবে। Traefik addon cluster-level component, তাই cleanup-এর সময় সেটি স্বয়ংক্রিয়ভাবে disable করা হবে না। অন্য lab বা project Traefik ব্যবহার করলে সেটি বন্ধ করা যাবে না।
 
@@ -33,7 +33,8 @@ minikube addons enable traefik
 প্রথমবার Traefik image ও chart install হতে কয়েক মিনিট লাগতে পারে। Pod Ready হওয়া পর্যন্ত অপেক্ষা করো:
 
 ~~~bash
-kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik -w
+kubectl wait --for=condition=Ready pod -l app.kubernetes.io/name=traefik -n kube-system --timeout=180s
+kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik
 ~~~
 
 অন্য terminal-এ IngressClass দেখো:
