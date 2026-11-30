@@ -10,11 +10,9 @@
 
 ## 1. Prerequisites যাচাই
 
-এই lab-এর জন্য প্রয়োজন:
+এই lab-এ তিনটি tool তিনটি আলাদা দায়িত্ব পালন করবে। Docker daemon Minikube-এর Docker driver-কে Node container চালাতে দেবে। Minikube সেই container-এর মধ্যে local Kubernetes cluster তৈরি ও পরিচালনা করবে। আর `kubectl` Kubernetes API Server-এর সঙ্গে কথা বলে cluster-এর resource inspect করবে। Chapter 00-তে এই সম্পর্কটি diagram-সহ ব্যাখ্যা করা হয়েছে।
 
-- Docker
-- Minikube
-- kubectl
+তাই command চালানোর আগে নিশ্চিত হও, Docker daemon চালু আছে এবং Docker, Minikube ও kubectl install করা আছে।
 
 প্রথমে version যাচাই করো:
 
@@ -47,6 +45,8 @@ Expected context হবে:
 ```text
 architecture-lab
 ```
+
+এই context active না থাকলে পরের ধাপে যাওয়ার আগে অবশ্যই select করো। এতে lab-এর command default `minikube` profile বা অন্য কোনো cluster-এ চলে যাওয়ার ঝুঁকি কমবে।
 
 যদি তোমার machine-এ অন্য context active হয়ে যায়, পরের command চালানোর আগে সঠিক context select করো:
 
