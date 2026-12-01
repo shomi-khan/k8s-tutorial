@@ -15,7 +15,66 @@
 - Host-based routing, path-based routing এবং TLS termination কীভাবে কাজ করে।
 - Ingress API-এর সীমাবদ্ধতা এবং Gateway API-এর resource model কীভাবে আলাদা।
 
-## 1. Networking-এর সমস্যাটা কোথা থেকে আসে?
+## 1. Lab Environment: Docker, Minikube ও kubectl
+
+এই chapter-এর Networking lab চালাতে হলে তোমার computer-এ একটি local Kubernetes cluster দরকার। আমরা আগের chapter-গুলোর মতো এখানেও **Minikube with Docker driver** ব্যবহার করব। প্রথমবার Kubernetes শিখতে গিয়ে Docker, Minikube এবং kubectl-কে একই ধরনের tool মনে হতে পারে। কিন্তু এদের দায়িত্ব আলাদা।
+
+- **Docker Engine:** Minikube-এর Docker driver local Kubernetes Node চালানোর জন্য Docker দিয়ে একটি container তৈরি ও পরিচালনা করে। এই container-টি Kubernetes Node হিসেবে কাজ করে। Docker এখানে Kubernetes cluster বা Pod নিজে manage করছে না।
+- **Minikube:** তোমার computer-এ local Kubernetes cluster তৈরি, start, stop এবং delete করে। এই chapter-এ Minikube cluster-এর ভেতরেই Service, Ingress এবং অন্য Networking resource তৈরি করব।
+- **kubectl:** Kubernetes API Server-এর সঙ্গে কথা বলার command-line client। `kubectl get`, `kubectl apply` বা `kubectl describe` চালালে এটি API Server-এ request পাঠায়। Cluster-এর resource তৈরি বা পরিচালনার কাজ Kubernetes-এর control plane ও node component-গুলো করে, kubectl নিজে নয়।
+
+### তিনটি tool কীভাবে একসঙ্গে কাজ করে?
+
+~~~mermaid
+flowchart TB
+    YOU["তুমি / Terminal"] --> K["kubectl"]
+    K -->|"Kubernetes API request"| API["Kubernetes API Server"]
+    MINI["Minikube"] -->|"Docker driver দিয়ে Node container তৈরি করে"| DOCKER["Docker Engine"]
+    DOCKER --> NODE["Minikube Node container"]
+    NODE --- API
+    API --> CONTROL["Kubernetes control plane"]
+    CONTROL --> KUBELET["Node-এর kubelet"]
+    KUBELET --> RUNTIME["Container runtime, সাধারণত containerd"]
+    RUNTIME --> POD["তোমার application Pod"]
+~~~
+
+এখানে Docker ও Minikube মিলে local Node চালানোর ব্যবস্থা করে; আর kubectl cluster-এর API-তে command পাঠায়। Node-এর ভেতরে kubelet container runtime-এর সঙ্গে কাজ করে application Pod চালায়। তাই Docker install থাকলেই Kubernetes পাওয়া যায় না, আবার kubectl install থাকলেই cluster চালু হয়ে যায় না।
+
+### Lab শুরু করার আগে
+
+এই chapter-এর lab-গুলোর জন্য প্রয়োজন:
+
+1. Docker Engine বা Docker Desktop install করা এবং Docker daemon চালু থাকা।
+2. Minikube install করা।
+3. kubectl install করা। Minikube-এর bundled kubectl ব্যবহার করতে চাইলে standalone installation বাধ্যতামূলক নয়, তবে এই tutorial-এ command-গুলো `kubectl` ধরে লেখা।
+4. Minikube cluster চালু থাকা।
+
+প্রথমবার cluster তৈরি বা চালু করতে:
+
+~~~bash
+minikube start --driver=docker
+~~~
+
+তারপর তিনটি জিনিস যাচাই করো:
+
+~~~bash
+docker info
+minikube status
+kubectl config current-context
+kubectl get nodes
+~~~
+
+`kubectl config current-context`-এর output `minikube` হওয়া উচিত এবং `kubectl get nodes`-এ Node-এর status `Ready` দেখা উচিত। অন্য context active থাকলে:
+
+~~~bash
+kubectl config use-context minikube
+~~~
+
+কোনো tool install করা না থাকলে বা Docker/Minikube setup করতে সমস্যা হলে Chapter 00-এর [Lab Environment: Docker, Minikube ও kubectl](../00-kubernetes-foundation/README.md#lab-environment-docker-minikube-ও-kubectl-একসঙ্গে-কীভাবে-কাজ-করে) section-এ installation ও setup-এর বিস্তারিত নির্দেশনা দেখো। এই chapter-এ আমরা সেই একই environment ব্যবহার করছি, নতুন কোনো Kubernetes distribution নয়।
+
+---
+
+## 2. Networking-এর সমস্যাটা কোথা থেকে আসে?
 
 ধরো, তোমার application-এর তিনটি component আছে: Frontend browser থেকে request নেয়, Backend API business logic চালায়, আর Database data সংরক্ষণ করে। Application বড় হলে এদের আলাদা workload হিসেবে চালানো স্বাভাবিক। এতে প্রত্যেকটিকে আলাদাভাবে scale, update এবং recover করা যায়।
 
@@ -23,7 +82,7 @@
 
 সমস্যাটি তাই শুধু Pod-কে network-এ যুক্ত করা নয়। আমাদের এমন ব্যবস্থা দরকার যা Pod-গুলোর মধ্যে যোগাযোগ সম্ভব করে, Pod বদলালেও stable address দেয়, cluster-এর ভেতরে Service discover করতে সাহায্য করে এবং বাইরের traffic-কে সঠিক application-এ পৌঁছে দেয়।
 
-## 2. Kubernetes Networking-এর mental model
+## 3. Kubernetes Networking-এর mental model
 
 একটি request-এর পুরো যাত্রাকে কয়েকটি স্তরে ভাবো:
 
@@ -44,7 +103,7 @@ flowchart TD
 
 Ingress, Service এবং Pod একই জিনিসের তিনটি নাম নয়। তারা request journey-র ভিন্ন স্তরে কাজ করে।
 
-## 3. Pod Networking: Pod-গুলোর মধ্যে যোগাযোগ
+## 4. Pod Networking: Pod-গুলোর মধ্যে যোগাযোগ
 
 Kubernetes networking model-এর একটি মৌলিক প্রত্যাশা হলো, একটি Pod অন্য Pod-এর সঙ্গে যোগাযোগ করতে পারবে, এমনকি তারা আলাদা Node-এ থাকলেও। সাধারণত Pod-কে একটি cluster-routable IP দেওয়া হয়। একই Pod-এর container-গুলো network namespace share করে, তাই তারা একই Pod IP ব্যবহার করে।
 
@@ -107,7 +166,7 @@ flowchart TB
 
 Diagram-এর IP-গুলো উদাহরণ মাত্র। তোমার Minikube cluster-এ Pod CIDR ও IP আলাদা হতে পারে। Pod IP Pod-এর lifecycle-এর সঙ্গে যুক্ত। Pod recreate হলে IP বদলাতে পারে। তাই application configuration-এ Pod IP hard-code করে দেওয়া সাধারণত ভালো design নয়।
 
-## 4. Service: পরিবর্তনশীল Pod-এর সামনে স্থায়ী ঠিকানা
+## 5. Service: পরিবর্তনশীল Pod-এর সামনে স্থায়ী ঠিকানা
 
 ধরো, Backend Deployment-এর তিনটি Pod চলছে। Frontend-কে প্রতিবার নতুন Pod তৈরি হলে তার IP খুঁজে configuration update করতে হলে system fragile হয়ে যাবে।
 
@@ -167,7 +226,7 @@ Service object নিজে application process চালায় না। Endpoi
 
 কোনো Pod label match করলেই সেটি সবসময় traffic নেওয়ার উপযুক্ত, এমন নয়। Readiness probe configure করা থাকলে Pod Ready না হওয়া পর্যন্ত সাধারণত সেটিকে Service traffic-এর eligible endpoint হিসেবে ব্যবহার করা হয় না। Readiness probe নিয়ে Chapter 08-এ বিস্তারিত শিখব।
 
-## 5. Service-এর ধরন: কোন traffic কোথা থেকে আসবে?
+## 6. Service-এর ধরন: কোন traffic কোথা থেকে আসবে?
 
 Service type মূলত ঠিক করে Service-এ কোন network scope থেকে পৌঁছানো যাবে।
 
@@ -202,7 +261,7 @@ LoadBalancer type Service external load balancer provision করার জন�
 
 Minikube-এ LoadBalancer Service পরীক্ষা করতে চাইলে একটি terminal-এ `minikube tunnel` চালিয়ে রাখতে হয়। Tunnel চালু থাকা অবস্থায় অন্য terminal থেকে Service-এর `EXTERNAL-IP` দেখে সেই address-এ request পাঠানো যায়। Tunnel বন্ধ করলে তৈরি করা host route-ও সরে যায়।
 
-## 6. DNS: IP মনে না রেখে Service-এর নাম ব্যবহার
+## 7. DNS: IP মনে না রেখে Service-এর নাম ব্যবহার
 
 একটি cluster-এর মধ্যে Service তৈরি হলে Kubernetes DNS সাধারণত তার জন্য DNS record তৈরি করে। একই namespace-এর Pod সাধারণত শুধু Service name ব্যবহার করতে পারে। অন্য namespace থেকে পুরো নাম ব্যবহার করা যায়:
 
@@ -231,7 +290,7 @@ kubectl get svc kube-dns -n kube-system
 
 Cluster DNS implementation সাধারণত CoreDNS, তবে distribution অনুযায়ী deployment details ভিন্ন হতে পারে।
 
-## 7. Service-এর বাইরে HTTP traffic expose করা
+## 8. Service-এর বাইরে HTTP traffic expose করা
 
 এখন পর্যন্ত আমরা cluster-এর ভেতরের communication দেখেছি। কিন্তু browser থেকে `https://shop.example.com` request এলে সেটি কীভাবে cluster-এর ভেতরের frontend Pod-এ পৌঁছাবে?
 
@@ -245,7 +304,7 @@ Cluster DNS implementation সাধারণত CoreDNS, তবে distribution
 
 এই ধরনের HTTP/HTTPS routing-এর জন্য Kubernetes-এ Ingress API রয়েছে।
 
-## 8. Ingress: HTTP/HTTPS routing-এর নিয়ম
+## 9. Ingress: HTTP/HTTPS routing-এর নিয়ম
 
 **Ingress** হলো Kubernetes API resource, যেখানে বাইরের HTTP/HTTPS request কোন host বা path match করলে কোন Service-এ যাবে, তা declare করা হয়।
 
@@ -334,7 +393,7 @@ rules:
 
 `pathType: Prefix` path-এর prefix match করে। Kubernetes Ingress-এর `Exact` এবং `Prefix` path type-এর matching rule নির্দিষ্ট; এগুলো controller-specific regular expression নয়। একই request একাধিক rule match করলে longest matching path অগ্রাধিকার পায়; tie হলে Exact match অগ্রাধিকার পায়।
 
-## 9. TLS: HTTPS কোথায় terminate হয়?
+## 10. TLS: HTTPS কোথায় terminate হয়?
 
 HTTPS request-এ client ও server-এর মধ্যে TLS handshake হয়। Ingress Controller TLS terminate করলে browser থেকে controller পর্যন্ত connection encrypted থাকে। Controller certificate ব্যবহার করে request decrypt করে এবং backend Service-এ সাধারণত HTTP request পাঠায়, যদি আলাদা করে backend TLS configure না করা হয়।
 
@@ -360,7 +419,7 @@ spec:
 
 **Security note:** TLS Secret-এর private key sensitive credential-এর মতো সুরক্ষিত রাখতে হবে। Secret তৈরি করলেই encryption-at-rest, access control বা certificate renewal স্বয়ংক্রিয়ভাবে সমাধান হয় না।
 
-## 10. Ingress এবং Gateway API: দুটিকে এক করে ফেলো না
+## 11. Ingress এবং Gateway API: দুটিকে এক করে ফেলো না
 
 Ingress API stable এবং Kubernetes-এ থাকবে, কিন্তু এর feature development frozen। Kubernetes project-এর Ingress API সরিয়ে ফেলার পরিকল্পনা নেই; তবে নতুন feature development Gateway API-তে এগোচ্ছে। তাই existing cluster বোঝার জন্য Ingress শেখা জরুরি, একই সঙ্গে নতুন design-এর জন্য Gateway API-ও শেখা দরকার।
 
@@ -391,7 +450,7 @@ Gateway API একটি add-on API family; Gateway API resource ব্যবহ
 
 এই chapter-এ আমরা Ingress-এর standard resource model ও বাস্তব request flow হাতে-কলমে পরীক্ষা করব। Gateway API-র resource model ও Ingress-এর পার্থক্যও বুঝব। Gateway API-র production-grade implementation, policy এবং advanced traffic management-এর জন্য পরবর্তী সময়ে আলাদা advanced lab যোগ করা যেতে পারে।
 
-## 11. Hands-on Labs
+## 12. Hands-on Labs
 
 এই chapter-এর lab-গুলো Minikube-এর একই local cluster ব্যবহার করবে। Lab শুরু করার আগে:
 
@@ -415,7 +474,7 @@ Active context `minikube` হতে হবে এবং Node Ready থাকত�
 
 এই lab-এ তুমি Minikube-এর Traefik addon দিয়ে Ingress Controller চালু করবে, একাধিক Deployment ও Service তৈরি করবে, host-based ও path-based routing পরীক্ষা করবে, Traefik dashboard inspect করবে এবং TLS Secret দিয়ে local HTTPS termination দেখবে।
 
-## 12. Common misconceptions
+## 13. Common misconceptions
 
 - Pod IP পাওয়া মানেই Pod-এর IP স্থায়ী, এমন নয়।
 - Service selector Pod-এর label match করে; Deployment name দেখে Pod খুঁজে পায় না।
