@@ -18,6 +18,21 @@ kubectl get namespace control-lab
 
 Context `minikube` না হলে `kubectl config use-context minikube` করো।
 
+Namespace `control-lab` আগে থেকেই থাকলে resource inspect করো:
+
+```bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n control-lab
+```
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+```bash
+kubectl delete namespace control-lab
+kubectl wait --for=delete namespace/control-lab --timeout=60s
+```
+
+Namespace না থাকলে পরের ধাপে যাও।
+
 ## 2. Deployment apply
 
 ```bash
