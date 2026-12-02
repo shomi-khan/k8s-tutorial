@@ -187,10 +187,10 @@ Toleration taint remove করে না এবং Pod-কে ওই Node-এ sc
 affinity:
   podAntiAffinity:
     requiredDuringSchedulingIgnoredDuringExecution:
-    - labelSelector:
-        matchLabels:
-          app: menu-worker
-      topologyKey: kubernetes.io/hostname
+      - labelSelector:
+          matchLabels:
+            app: menu-worker
+        topologyKey: kubernetes.io/hostname
 ~~~
 
 এখানে একই `app: menu-worker` label-এর Pod একই hostname domain-এ থাকতে পারবে না। পর্যাপ্ত Node না থাকলে অতিরিক্ত replica Pending হতে পারে।
