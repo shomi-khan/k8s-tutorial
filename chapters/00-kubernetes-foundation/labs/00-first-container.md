@@ -127,53 +127,99 @@ docker rm -f bytebistro-web
 
 ## 8. Experiment: আগে অনুমান করো, তারপর পরীক্ষা করো
 
-প্রতিটি প্রশ্নের উত্তর আগে নিজের মতো লিখে নাও। তারপর command চালিয়ে মিলিয়ে দেখো।
+প্রতিটি প্রশ্নের উত্তর আগে নিজের মতো লিখে নাও। তারপর নিচের ধাপগুলো অনুসরণ করে command চালিয়ে মিলিয়ে দেখো। আমরা একই host port 8080 বারবার ব্যবহার করব, তাই প্রতিটি ধাপের cleanup ঠিকমতো করা জরুরি।
 
-এই section-এ প্রথম container-টি আবার চালু করব। আগের section-এ সেটি remove করা হয়েছিল, তাই experiment শুরু করার আগে নতুন করে তৈরি করা জরুরি।
+### Experiment 1 ও 2: Container বন্ধ হলে কী হয়?
 
-```bash
-docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
+প্রথমে container বন্ধ করো:
+
+~~~bash
+docker stop bytebistro-web
 docker ps --filter name=bytebistro-web
-```
+docker ps -a --filter name=bytebistro-web
+~~~
 
-প্রথম command-এ container চালু হবে। দ্বিতীয় command-এর output-এ `bytebistro-web` running অবস্থায় আছে কি না নিশ্চিত হও।
+প্রথম `docker ps`-এ container দেখা যাবে না, কারণ সেটি আর running নয়। `docker ps -a`-তে stopped container দেখা যাবে।
 
-1. `docker stop` করার পর `docker ps`-এ container দেখা যাবে? `docker ps -a`-তে কী দেখাবে?
-2. Container stop থাকলে `localhost:8080`-এ request পাঠালে কী হবে? কেন?
-3. Container remove করার পর `nginx:1.27` image কি মুছে যায়?
-4. `-p 8080:80` বাদ দিয়ে container চালালে host-এর `localhost:8080` দিয়ে NGINX-এ পৌঁছানো যাবে?
-5. প্রথম container চলমান থাকা অবস্থায় একই host port 8080-এ দ্বিতীয় container publish করতে গেলে কী হবে?
+এবার request পাঠাও:
 
-পঞ্চম experiment করতে চাইলে প্রথম container চালু থাকা অবস্থায় এই command চালাও:
+~~~bash
+curl -i --max-time 3 http://localhost:8080
+~~~
+
+Request সফল হবে না। Container-এর NGINX process বন্ধ, তাই host-এর published port দিয়ে response দেওয়ার মতো application চলছে না।
+
+একই container আবার চালু করো:
+
+~~~bash
+docker start bytebistro-web
+curl -I http://localhost:8080
+~~~
+
+NGINX ready হতে কয়েক মুহূর্ত লাগতে পারে। Request সফল হলে বুঝবে, `docker start` নতুন container তৈরি করেনি; আগের container object-টিই আবার চালু করেছে।
+
+### Experiment 3: Container remove করলে Image কি মুছে যায়?
+
+এবার container remove করো এবং image-এর তালিকা দেখো:
+
+~~~bash
+docker rm -f bytebistro-web
+docker image ls nginx
+~~~
+
+Container আর থাকবে না, কিন্তু `nginx:1.27` image local machine-এ থেকে যাবে। কারণ image ও container আলাদা resource।
+
+### Experiment 4: Port publish না করলে কী হয়?
+
+এবার host port publish না করে নতুন container চালাও:
+
+~~~bash
+docker run -d --name bytebistro-no-publish nginx:1.27
+docker ps --filter name=bytebistro-no-publish
+curl -i --max-time 3 http://localhost:8080
+~~~
+
+Container-এর ভিতরে NGINX চলছে, কিন্তু `-p` option দিইনি। তাই Docker host-এর port 8080-এ এই container-এর জন্য কোনো published port mapping তৈরি করেনি। `localhost:8080` দিয়ে এই container-এ পৌঁছানো যাবে না। (তোমার machine-এ অন্য কোনো service port 8080 ব্যবহার করলে curl-এর ফল আলাদা হতে পারে।)
+
+পরের experiment-এর আগে এই container সরিয়ে ফেলো:
+
+~~~bash
+docker rm -f bytebistro-no-publish
+~~~
+
+### Experiment 5: একই Host port দ্বিতীয়বার publish করা যায়?
+
+প্রথম container-টি আবার host port 8080-এ publish করে চালাও:
+
+~~~bash
+docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
+~~~
+
+এবার একই host port ব্যবহার করে দ্বিতীয় container চালানোর চেষ্টা করো:
 
 ~~~bash
 docker run -d --name bytebistro-web-2 -p 8080:80 nginx:1.27
 ~~~
 
-দ্বিতীয় container একই host port 8080 publish করতে চাইছে, তাই Docker port conflict-এর error দেবে। Container object তৈরি হয়ে থাকলে আগে খুঁজে দেখো:
+Docker port conflict-এর error দেবে। কারণ প্রথম container ইতিমধ্যে host-এর port 8080 publish করেছে। একই host IP ও protocol-এ একই port একই সময়ে একাধিক container-এর জন্য এভাবে bind করা যায় না।
 
-~~~bash
-docker ps -a --filter name=bytebistro-web-2
-~~~
-
-Output-এ container থাকলে remove করো:
+কোনো failed container object তৈরি হয়ে থাকলে সেটিও সরিয়ে ফেলো:
 
 ~~~bash
 docker rm -f bytebistro-web-2
 ~~~
 
-এখানে conflict container-এর ভিতরের port 80 নিয়ে নয়; একই host IP ও protocol-এ port 8080 একাধিক container একসঙ্গে bind করতে পারে না।
-
 ## 9. Cleanup যাচাই
 
-Section 8-এর experiment-এর জন্য প্রথম container-টি আবার তৈরি করা হয়েছিল। তাই lab শেষ করার আগে সেটিও remove করো:
+Experiment-এর শেষে প্রথম container-টিও remove করো:
 
 ~~~bash
 docker rm -f bytebistro-web
 docker ps -a --filter name=bytebistro-web
+docker ps -a --filter name=bytebistro-no-publish
 ~~~
 
-কোনো container result না এলে lab-এর container cleanup হয়েছে। Image রেখে দিতে পারো; disk space দরকার হলে আলাদাভাবে remove করো:
+দুই filter-এই কোনো container result না এলে lab-এর container cleanup হয়েছে। Image রেখে দিতে পারো; disk space দরকার হলে আলাদাভাবে remove করো:
 
 ~~~bash
 docker image rm nginx:1.27
