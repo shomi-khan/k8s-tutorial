@@ -4,6 +4,25 @@
 
 [← Tutorial home](../../README.md)
 
+## এই অধ্যায় পড়ার পথ
+
+এই অধ্যায়টি এমন পাঠকের জন্য, যে Kubernetes আগে শেখেনি। তাই আমরা সরাসরি Kubernetes-এর component বা YAML দিয়ে শুরু করব না। আগে বুঝব একটি সাধারণ application computer-এ কীভাবে চলে, তারপর দেখব traffic ও failure বাড়লে কী সমস্যা তৈরি হয়, এরপর container কেন কাজে আসে, এবং সবশেষে Kubernetes কীভাবে সেই container-গুলো পরিচালনা করে।
+
+**Kubernetes বা Docker-এর ধারণা আগে থেকে জানা না থাকলে, প্রথমে [Code থেকে Container: একটি Application কীভাবে চলে](./01-from-code-to-container.md) পড়ে নাও।** সেখানে Process, Operating System, Server, Dependency, Container এবং Container Image-এর ধারণাগুলো ধাপে ধাপে ব্যাখ্যা করা হয়েছে।
+
+এরপর এই chapter-টি এই ক্রমে পড়ো:
+
+1. একটি application ও server-এর পরিচিত setup
+2. Traffic, failure এবং একাধিক application copy পরিচালনার সমস্যা
+3. Container কীভাবে deployment সহজ করে, কিন্তু operations-এর সব সমস্যা সমাধান করে না
+4. Kubernetes-এর মৌলিক building block এবং desired state
+5. Application scaling বনাম infrastructure scaling
+6. Local lab environment
+
+কোনো নতুন Kubernetes term প্রথমবার এলে তার কাজ ও প্রয়োজন আগে ব্যাখ্যা করা হবে, তারপর সেই term ব্যবহার করে পরের ধারণায় যাওয়া হবে।
+
+---
+
 ## এই অধ্যায়ে কী শিখবে
 
 এই chapter শেষে তুমি:
@@ -112,9 +131,9 @@ Load balancer হয়তো unhealthy instance-এ traffic পাঠানো ব
 
 ## 3. Containers আমাদের কী সাহায্য করল?
 
-Application deploy করার আগে dependency, runtime, configuration এবং environment নিয়ে সমস্যা হয়। একটি machine-এ কাজ করা application অন্য machine-এ গিয়ে ভিন্ন version-এর library বা runtime পেয়ে ভেঙে যেতে পারে।
+আগের [পড়ার অংশে](./01-from-code-to-container.md) আমরা দেখেছি, application চালাতে code-এর পাশাপাশি language runtime, library এবং configuration-এর মতো dependency লাগে। এগুলো এক machine-এ ঠিকমতো থাকলেও অন্য machine-এ version বা setup আলাদা হলে application কাজ নাও করতে পারে।
 
-Container image application ও তার প্রয়োজনীয় runtime/dependencies-কে একটি repeatable package-এ সাজায়।
+এই সমস্যার একটি সমাধান হলো **Container Image**। এটি application চালানোর জন্য প্রয়োজনীয় filesystem, application code এবং dependency-গুলোকে একটি version করা package হিসেবে সাজায়। পরে সেই image থেকে বিভিন্ন environment-এ container চালানো যায়।
 
 ```mermaid
 flowchart TD
@@ -143,7 +162,7 @@ Container আমাদের সাহায্য করে:
 
 ## 4. Container বাড়লে নতুন সমস্যা: Operations
 
-ধরো, application-এর 8টি replica চলছে, 4টি server-এ ভাগ করা।
+ধরো, একই application-এর 8টি চলমান copy (এগুলোকে replica বলা হয়) 4টি server-এ ভাগ করে চালানো হচ্ছে।
 
 ```mermaid
 flowchart TD
@@ -172,7 +191,7 @@ Container-গুলো চালানো সম্ভব, কিন্তু �
 
 | প্রশ্ন | আমাদের কী দরকার? |
 |---|---|
-| কোন machine-এ container চালাব? | Scheduler-এর মাধ্যমে Pod placement / scheduling |
+| কোন machine-এ container চালাব? | কোন machine-এ container চলবে, সেই সিদ্ধান্ত |
 | Container crash করলে? | Health detection ও recovery |
 | Instance সংখ্যা কীভাবে বজায় রাখব? | Desired-state management |
 | নতুন version deploy করব কীভাবে? | Controlled rollout |
@@ -185,7 +204,7 @@ Container-গুলো চালানো সম্ভব, কিন্তু �
 
 এগুলো একেকটি feature নয় মাত্র। এগুলো একসঙ্গে কাজ করার মতো একটি management system-এর প্রয়োজন তৈরি করে।
 
-এখানে **scheduling** বলতে বোঝায়: কোনো নতুন Pod-কে cluster-এর কোন worker machine বা Node-এ চালানো হবে, সেই সিদ্ধান্ত। Kubernetes Scheduler বিদ্যমান Node-গুলোর capacity ও Pod-এর requirements দেখে এই সিদ্ধান্ত নেয়। Node-এ জায়গা না থাকলে Scheduler নিজে নতুন machine বানায় না; Pod Pending থাকতে পারে।
+এখানে **scheduling** বলতে সাধারণভাবে বোঝায়: কোনো application workload-কে কোন machine-এ চালানো হবে, সেই সিদ্ধান্ত। Kubernetes-এ এই সিদ্ধান্ত নেওয়ার জন্য Scheduler নামে একটি component আছে। এর কাজটি পরে Kubernetes-এর মৌলিক শব্দগুলোর সঙ্গে মিলিয়ে দেখব।
 
 ---
 
@@ -222,6 +241,26 @@ Kubernetes এই management problem-কে একটি সাধারণ API,
 ## 6. Kubernetes আসলে কী করে?
 
 Kubernetes একটি open-source platform, যা containerized application deploy, manage ও scale করতে সাহায্য করে। এর একটি মৌলিক বৈশিষ্ট্য হলো: তুমি শুধু কোনো কাজের command দাও না, বরং application-কে কোন অবস্থায় রাখতে চাও সেটিও declare করো।
+
+### Kubernetes-এর কয়েকটি শব্দ আগে চিনে নিই
+
+এখন পর্যন্ত আমরা application, process, server এবং container নিয়ে কথা বলেছি। Kubernetes এই container-গুলোকে পরিচালনা করার জন্য কিছু নির্দিষ্ট ধারণা ব্যবহার করে। এগুলো না বুঝে পরের উদাহরণে গেলে বারবার থামতে হবে, তাই আগে একটি ছোট মানচিত্র দেখে নিই।
+
+| শব্দ | সহজ অর্থ |
+|---|---|
+| **Cluster** | এক বা একাধিক machine এবং সেগুলো পরিচালনার Kubernetes software মিলে যে system তৈরি হয়। |
+| **Node** | Cluster-এর অংশ হিসেবে যুক্ত একটি machine, যেখানে application-এর workload চালানো যায়। |
+| **Pod** | Kubernetes-এ application চালানোর সবচেয়ে ছোট deployable unit। সাধারণত একটি Pod-এর ভেতরে একটি application container থাকে; বিশেষ ক্ষেত্রে একাধিক container থাকতে পারে। |
+| **Deployment** | কোন application-এর কতগুলো Pod চালু রাখতে হবে এবং কীভাবে update করতে হবে, তা declare করার Kubernetes resource। |
+| **ReplicaSet** | Deployment-এর চাহিদা অনুযায়ী নির্দিষ্ট সংখ্যক Pod চালু রাখার দায়িত্বে থাকা resource। |
+| **Scheduler** | নতুন Pod-কে কোন উপযুক্ত Node-এ চালানো হবে, সেই সিদ্ধান্ত নেয়। |
+| **kubelet** | প্রতিটি Node-এ চলা agent, যা API Server থেকে নিজের Node-এর জন্য নির্ধারিত Pod-এর নির্দেশনা পায় এবং সেগুলো চালানোর ব্যবস্থা করে। |
+| **API Server** | Kubernetes cluster-এর মূল API entry point। kubectl-সহ অন্যান্য component এর মাধ্যমে cluster-এর state পড়ে বা পরিবর্তন করে। |
+| **Container Runtime** | Node-এর software, যা container তৈরি ও চালায়। Kubernetes সাধারণত CRI-এর মাধ্যমে এর সঙ্গে যোগাযোগ করে; যেমন containerd। |
+
+এই শব্দগুলোর সম্পর্ক একবার কল্পনা করো: Cluster-এর মধ্যে কয়েকটি Node আছে। তুমি একটি Deployment দিয়ে বললে, application-এর 3টি Pod দরকার। Deployment-এর সঙ্গে থাকা ReplicaSet সেই সংখ্যা বজায় রাখে। Scheduler প্রতিটি নতুন Pod-এর জন্য Node বেছে নেয়। সেই Node-এর kubelet Container Runtime-এর সাহায্যে container চালায়।
+
+এটি শুধু প্রাথমিক মানচিত্র। Control Plane, Worker Node, API Server, Scheduler এবং kubelet কীভাবে একসঙ্গে কাজ করে, তা পরের **Chapter 01: Kubernetes Architecture**-এ বিস্তারিত শিখব।
 
 যেমন:
 
