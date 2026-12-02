@@ -130,6 +130,8 @@ kubectl get pod menu-web -n bytebistro-ch01 -o jsonpath='{.metadata.uid}{"\n"}{.
 kubectl get nodes -o wide
 ~~~
 
+প্রথম command-এ `-o yaml` পুরো Pod object YAML আকারে দেখায়। দ্বিতীয় command-এ `-o jsonpath=...` ব্যবহার করে object-এর ভেতর থেকে শুধু UID, Pod IP ও Node name বের করা হয়েছে। `{.metadata.uid}` মানে metadata-এর `uid` field; `{.status.podIP}` মানে status-এর `podIP` field। মাঝখানের `{"\n"}` প্রতিটি value-এর পরে newline যোগ করে, যাতে output আলাদা লাইনে দেখা যায়।
+
 এখানে Pod-এর UID, IP এবং কোন Node-এ schedule হয়েছে তা দেখবে।
 
 - **UID:** এই Pod object-এর unique identity। একই নামের নতুন Pod তৈরি হলেও UID আলাদা হবে।
