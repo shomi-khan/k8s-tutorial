@@ -2,7 +2,13 @@
 
 [← Chapter 13](../README.md)
 
-এই lab-এ একটি isolated Minikube profile-এ Frontend, Backend, ConfigMap, dummy Secret, PVC, Ingress ও RBAC একত্রে deploy করব। Ingress controller-এর জন্য Minikube Traefik addon ব্যবহার করব।
+## Release-day mission: ByteBistro-কে আবার request নিতে সক্ষম করো
+
+Release-এর আগে team জানে Frontend ও Backend আলাদা deploy করতে হবে, Backend Pod IP বদলাতে পারে, configuration environment অনুযায়ী বদলাবে এবং Pod replacement-এর পর data টিকে থাকতে হবে। Release-এর পর request route না হলে root cause-ও খুঁজে বের করতে হবে।
+
+প্রতিটি section একটি বাস্তব operational প্রয়োজনের সমাধান। আগে সমস্যাটি বুঝবে, তারপর Kubernetes resource তৈরি করবে, শেষে evidence দিয়ে যাচাই করবে।
+
+এই lab-এ isolated Minikube profile-এ Frontend, Backend, ConfigMap, dummy Secret, PVC, Ingress ও RBAC একত্রে deploy করব। Ingress controller-এর জন্য Minikube Traefik addon ব্যবহার করব।
 
 > **Safety:** `capstone-lab` নামে আলাদা Minikube profile ব্যবহার করব। Cleanup-এ শুধু এই profile delete হবে। এটি default `minikube` cluster পরিবর্তন করবে না। Minikube version ও driver অনুযায়ী Traefik addon availability যাচাই করো।
 
@@ -22,6 +28,10 @@ Traefik Ready হওয়া পর্যন্ত:
 kubectl get pods -n kube-system
 ```
 
+## Mission 1: Environment ও configuration-এর ভিত্তি
+
+একই image test ও production-এ চালাতে configuration আলাদা রাখতে হবে। Namespace দিয়ে capstone resource isolate করব; ConfigMap ও dummy Secret দিয়ে configuration delivery দেখব।
+
 ## 2. Namespace ও configuration
 
 ```bash
@@ -36,6 +46,10 @@ kubectl create serviceaccount backend-identity -n bytebistro
 ```
 
 এই Secret-এর value dummy। কোনো real credential ব্যবহার করবে না।
+
+## Mission 2: Backend চালাও এবং stable address দাও
+
+Backend Pod replace হলে তার IP বদলাতে পারে। তাই Frontend-কে Pod IP না দিয়ে Service-এর stable name ব্যবহার করতে হবে।
 
 ## 3. Backend workload ও Service
 
@@ -111,6 +125,10 @@ kubectl get pods,services -n bytebistro
 kubectl get endpointslices -n bytebistro
 ```
 
+## Mission 3: Frontend আলাদা workload হিসেবে চালাও
+
+Frontend ও Backend আলাদা Deployment হলে independently update ও scale করা যায়। Frontend-এর জন্যও Service তৈরি করব।
+
 ## 4. Frontend workload ও Service
 
 `frontend.yaml`:
@@ -172,6 +190,10 @@ kubectl rollout status deployment/frontend -n bytebistro
 kubectl get pods,services -n bytebistro
 ```
 
+## Mission 4: Pod replace হলেও data রাখো
+
+Pod-এর writable container filesystem স্থায়ী storage নয়। PVC-backed volume-এ proof file রেখে Pod delete/recreate করে যাচাই করব।
+
 ## 5. PVC ও persistent data
 
 ``pvc.yaml``:
@@ -231,6 +253,10 @@ kubectl wait --for=condition=Ready pod/data-writer -n bytebistro --timeout=120s
 kubectl exec data-writer -n bytebistro -- cat /data/order-proof.txt
 ```
 
+## Mission 5: Customer request-এর entry point তৈরি করো
+
+একাধিক application-এর জন্য আলাদা external entry না বানিয়ে host/path rule দিয়ে একটি ingress entry point-এ request route করব।
+
 ## 6. Ingress Resource
 
 ``bytebistro-ingress.yaml``:
@@ -280,6 +306,10 @@ curl -i --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/api
 
 যদি driver-এর কারণে host machine থেকে Minikube IP reachable না হয়, Minikube service/driver-specific access method ব্যবহার করো। Ingress controller Node/host exposure local environment-এর ওপর নির্ভর করে।
 
+## Mission 6: Backend-এর permission সীমিত রাখো
+
+Backend-এর identity থাকবে, কিন্তু সেটি শুধু প্রয়োজনীয় Pod metadata পড়তে পারবে। Secret পড়ার permission পাবে না।
+
 ## 7. Least-privilege RBAC
 
 `rbac.yaml`:
@@ -319,6 +349,10 @@ kubectl auth can-i get secrets -n bytebistro \
 ```
 
 প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। Backend-কে API access দরকার না হলে production-এ ServiceAccount token automount বন্ধ রাখার কথা বিবেচনা করো।
+
+## Mission 7: Running Pod থাকা সত্ত্বেও request ব্যর্থ হলে diagnose করো
+
+Service selector ভুল করলে Pod Running থাকলেও Service-এর endpoint হারাতে পারে। ইচ্ছাকৃত failure তৈরি করে EndpointSlice দেখে root cause খুঁজব, তারপর fix করব।
 
 ## 8. Controlled failure ও troubleshooting
 
