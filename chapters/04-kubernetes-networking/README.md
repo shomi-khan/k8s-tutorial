@@ -184,7 +184,15 @@ spec:
 - `port: 80`: client Service-এ যে port-এ connect করবে।
 - `targetPort: 8080`: selected Pod-এর যে port-এ application listen করছে।
 
-YAML-এ `spec` Service-এর networking behavior নির্ধারণ করে। `type` বলে Service কীভাবে expose হবে। `selector`-এর key-value pair Pod-এর `metadata.labels`-এর সঙ্গে মেলে; এখানে `app: backend` মানে `app=backend` label-যুক্ত Pod নির্বাচন করা। `ports` একটি list, তাই `-` দিয়ে প্রতিটি port entry শুরু হয়েছে। `port` হলো Service-এর port, `targetPort` হলো backend Pod-এর application port, আর `protocol` TCP/UDP-এর মতো transport protocol নির্দিষ্ট করে। `name` port-টিকে একটি পরিচিত নাম দেয়।
+Service manifest-এর `spec` networking behavior নির্ধারণ করে। এর field-গুলো হলো:
+
+- **`type`**: Service কীভাবে expose হবে তা নির্ধারণ করে।
+- **`selector`**: Pod-এর `metadata.labels`-এর সঙ্গে match করে। এখানে `app: backend` মানে `app=backend` label-যুক্ত Pod নির্বাচন করা।
+- **`ports`**: port entry-গুলোর list; তাই প্রতিটি entry `-` দিয়ে শুরু হয়েছে।
+- **`port`**: client যে Service port-এ connect করবে।
+- **`targetPort`**: backend Pod-এর application port, যেখানে traffic পাঠানো হবে।
+- **`protocol`**: TCP বা UDP-এর মতো transport protocol নির্দিষ্ট করে।
+- **`name`**: port entry-টিকে একটি পরিচিত নাম দেয়.
 
 Client `backend:80`-এ request পাঠায়; Pod-এ request পৌঁছায় port 8080-এ। `containerPort: 8080` লেখা থাকলেই application ওই port-এ listen করবে এমন নিশ্চয়তা নেই।
 
@@ -469,7 +477,16 @@ spec:
                   number: 80
 ```
 
-এই YAML-এ `kind: Ingress` HTTP routing rule-সহ একটি Ingress object তৈরি করে। `metadata.name` ও `metadata.namespace` object-এর পরিচয় ও অবস্থান নির্ধারণ করে। `spec.ingressClassName` বলে কোন Ingress Controller এই rule handle করবে। `rules` একটি list; প্রতিটি rule-এ `host` এবং HTTP `paths` থাকে। প্রতিটি path-এর `path` হলো URL path, `pathType` বলে কীভাবে path match হবে, আর `backend.service.name` ও `backend.service.port.number` বলে কোন Service-এ request পাঠাতে হবে। Ingress সরাসরি Pod-কে target করে না; Service-এর মাধ্যমে backend নির্বাচন করে।
+Ingress manifest-এর structure এভাবে পড়বে:
+
+- **`kind: Ingress`**: HTTP routing rule-সহ Ingress object তৈরি করে।
+- **`metadata.name` / `metadata.namespace`**: object-এর নাম ও Namespace নির্ধারণ করে।
+- **`spec.ingressClassName`**: কোন Ingress Controller rule-টি handle করবে তা জানায়।
+- **`rules`**: host ও HTTP path routing rule-এর list।
+- **`host`**: কোন hostname-এর request-এর জন্য rule প্রযোজ্য।
+- **`paths`**: URL path অনুযায়ী routing নির্ধারণ করে। `pathType` বলে path কীভাবে match হবে।
+- **`backend.service.name`** ও **`backend.service.port.number`**: request কোন Service-এর কোন port-এ পাঠাতে হবে তা বলে।
+- **মনে রাখবে**: Ingress সরাসরি Pod-কে target করে না; Service-এর মাধ্যমে backend-এ request পাঠায়.
 
 এখানে `ingressClassName` নির্দিষ্ট করে কোন IngressClass-এর Controller resource handle করবে। IngressClass cluster-scoped resource; এটি Ingress rule-কে নির্দিষ্ট controller implementation-এর সঙ্গে যুক্ত করে। এই conceptual YAML-এ `nginx` উদাহরণ হিসেবে দেওয়া হয়েছে; তোমার cluster-এ যে IngressClass আছে, সেটির নাম ব্যবহার করতে হবে। এই tutorial-এর Minikube Lab-এ Traefik ব্যবহার করছি, তাই সেখানে `ingressClassName: traefik` থাকবে। `/api` Backend-এ যায়, `/` Frontend-এ। `Prefix` matching path element অনুযায়ী হয়; `/api` rule `/apix`-কে match করে না। একই request একাধিক path rule-এর সঙ্গে match করলে সবচেয়ে দীর্ঘ matching path বেছে নেওয়া হয়। একই length হলে `Exact` match, `Prefix`-এর চেয়ে অগ্রাধিকার পায়।
 
