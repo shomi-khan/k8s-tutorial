@@ -90,7 +90,7 @@ kubectl get endpointslice -n networking-lab \
   -l kubernetes.io/service-name=backend -o yaml
 ```
 
-`endpoints.addresses` ও `conditions.ready` field লক্ষ্য করো। Service selector কোনো Pod-এর label-এর সঙ্গে match না করলে ready endpoint নাও থাকতে পারে।
+`endpoints.addresses` ও `conditions.ready` field লক্ষ্য করো। Address-এ backend Pod-এর IP থাকে; `ready` condition endpoint traffic নেওয়ার উপযুক্ত কি না জানায়। Service selector কোনো Pod-এর label-এর সঙ্গে match না করলে ready endpoint নাও থাকতে পারে। EndpointSlice endpoint-এর তথ্য রাখে, নিজে packet forward করে না।
 
 ## 5. DNS name দিয়ে request পাঠাও
 
@@ -120,7 +120,7 @@ kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
 kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
 ```
 
-Response-এ কোন Pod request serve করেছে তা দেখতে পাবে। প্রতিবার একই Pod response দেবে এমন guarantee নেই।
+Echo server response-এ কোন Pod request serve করেছে তা দেখতে পাবে। Service একাধিক eligible endpoint-এর মধ্যে request পাঠাতে পারে, কিন্তু প্রতিবার একই Pod response দেবে এমন guarantee নেই।
 
 ## 6. Pod replace হলে কী হয়?
 
@@ -151,7 +151,7 @@ kubectl get endpointslice -n networking-lab \
 kubectl get service backend -n networking-lab
 ```
 
-নতুন Pod-এর নাম ও IP বদলাতে পারে, কিন্তু Service-এর নাম ও ClusterIP একই থাকে। EndpointSlice নতুন eligible endpoint প্রকাশ করে। Client-কে Pod IP মনে রাখতে হয় না।
+নতুন Pod-এর নাম ও IP বদলাতে পারে, কিন্তু একই Service object-এর নাম ও ClusterIP অপরিবর্তিত থাকে। EndpointSlice নতুন eligible endpoint প্রকাশ করে। Client-কে Pod IP মনে রাখতে হয় না।
 
 ## 7. Cleanup
 
