@@ -149,7 +149,7 @@ kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 
 ~~~bash
 kubectl set image deployment/menu-web web=nginx:1.28 -n workload-lab
-kubectl rollout status deployment/menu-web -n workload-lab
+kubectl rollout status deployment/menu-web -n workload-lab --timeout=120s
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl rollout history deployment/menu-web -n workload-lab
 ~~~
@@ -173,7 +173,7 @@ Rolling update মানেই zero downtime guarantee নয়। Readiness probe
 
 ~~~bash
 kubectl rollout undo deployment/menu-web -n workload-lab
-kubectl rollout status deployment/menu-web -n workload-lab
+kubectl rollout status deployment/menu-web -n workload-lab --timeout=120s
 kubectl rollout history deployment/menu-web -n workload-lab
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl get deployment menu-web -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
