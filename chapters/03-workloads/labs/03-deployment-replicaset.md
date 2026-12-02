@@ -139,10 +139,16 @@ Deployment-এর `READY` column-এ `5/5` দেখলে Ctrl+C চাপো�
 
 ~~~bash
 kubectl scale deployment/menu-web --replicas=2 -n workload-lab
+kubectl get deployment -n workload-lab -w
+~~~
+
+Deployment-এর `READY` column-এ `2/2` দেখলে Ctrl+C চাপো। এরপর Pod ও ReplicaSet inspect করো:
+
+~~~bash
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 ~~~
 
-প্রতিটি command-এর আগে অনুমান করো কত Pod তৈরি বা terminate হবে। Scale command Deployment-এর desired replica count পরিবর্তন করে। Controller-এর কাজ সম্পূর্ণ হতে কিছু সময় লাগে। এটি Node বা VM-এর সংখ্যা বাড়ায় না।
+প্রতিটি ধাপে অনুমান করো কত Pod তৈরি বা terminate হবে। Scale command Deployment-এর desired replica count পরিবর্তন করে। Controller-এর কাজ সম্পূর্ণ হতে কিছু সময় লাগে। এটি Node বা VM-এর সংখ্যা বাড়ায় না।
 
 ## 6. Rolling update
 
