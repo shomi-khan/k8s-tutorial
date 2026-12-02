@@ -149,9 +149,11 @@ kubectl get services -n networking-lab
 
 ~~~bash
 kubectl delete namespace networking-lab
+kubectl wait --for=delete namespace/networking-lab --timeout=60s
+kubectl get namespace networking-lab
 ~~~
 
-Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে। যদি NodePort helper terminal এখনো চালু থাকে, সেটিও `Ctrl+C` দিয়ে বন্ধ করো। `minikube tunnel` বন্ধ আছে কি না নিশ্চিত করো।
+Delete request দেওয়ার পর Kubernetes cleanup শেষ করতে কিছু সময় নিতে পারে। `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালানোর আগে cleanup কেন আটকে আছে তা খুঁজে বের করো। Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে। যদি NodePort helper terminal এখনো চালু থাকে, সেটিও `Ctrl+C` দিয়ে বন্ধ করো। `minikube tunnel` বন্ধ আছে কি না নিশ্চিত করো।
 
 ## নিজেকে যাচাই করো
 

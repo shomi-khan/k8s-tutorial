@@ -76,7 +76,7 @@ Manifest-এ দুটি object আছে। প্রথমটি Namespace �
 
 Pod specification-এ image, label ও container port declare করা হয়েছে। Label হলো key-value metadata, যা পরে Service ও controller-কে Pod খুঁজে পেতে সাহায্য করে। এই Lab-এ label-টি inspect করব; Service-এর সঙ্গে এর ব্যবহার Chapter 04-তে শিখব।
 
-`containerPort: 80` application কোন port-এ listen করার কথা তা document করে। এটি নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access Chapter 04-তে শিখব।
+`containerPort: 80` manifest-এ ঘোষণা করে যে container-এর application port 80 ব্যবহার করার কথা। এটি NGINX-কে port 80-এ listen করায় না; NGINX image-এর নিজস্ব configuration-ই listening port নির্ধারণ করে। এই field নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access এবং Service-এর `targetPort` Chapter 04-তে শিখব।
 
 ## 4. Apply এবং observe
 
@@ -148,10 +148,11 @@ Pod IP ও stable Service discovery Chapter 04-তে বিস্তারি�
 
 ~~~bash
 kubectl delete namespace bytebistro-ch01
+kubectl wait --for=delete namespace/bytebistro-ch01 --timeout=60s
 kubectl get namespace bytebistro-ch01
 ~~~
 
-এই Namespace-এ Lab-এর বাইরে অন্য কোনো resource না থাকলেই কেবল delete করবে। Namespace delete করলে এর সব namespaced resource-ও delete হবে। দ্বিতীয় command-এ `NotFound` দেখালে Namespace delete হয়েছে।
+এই Namespace-এ Lab-এর বাইরে অন্য কোনো resource না থাকলেই কেবল delete করবে। Namespace delete করলে এর সব namespaced resource-ও delete হবে। Delete request দেওয়ার পর Kubernetes cleanup শেষ করতে কিছু সময় নিতে পারে, তাই `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালিয়ে যাওয়ার বদলে আগে cleanup কেন আটকে আছে তা খুঁজে বের করো।
 
 ## Checkpoint
 

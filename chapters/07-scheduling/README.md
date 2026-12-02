@@ -50,7 +50,7 @@ Scheduler Node-এর Allocatable budget থেকে আগে schedule হও�
 kubectl describe node <node-name>
 ~~~
 
-Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো। `Allocated resources`-এ সাধারণত Node-এ schedule হওয়া Pod-গুলোর declared request-এর যোগফল দেখানো হয়; এটি মুহূর্তের actual CPU/memory usage নয়। Actual usage দেখতে metrics-server থাকলে `kubectl top node <node-name>` ব্যবহার করতে পারো.
+Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো। `Allocated resources`-এ Node-এ schedule হওয়া Pod-গুলোর declared **Requests ও Limits-এর মোট হিসাব** দেখানো হয়; এটি মুহূর্তের actual CPU/memory usage নয়। Actual usage দেখতে metrics-server থাকলে `kubectl top node <node-name>` ব্যবহার করতে পারো। Actual usage দেখতে metrics-server থাকলে `kubectl top node <node-name>` ব্যবহার করতে পারো.
 
 ## 3. Resource Request ও Limit
 
@@ -216,7 +216,7 @@ topologySpreadConstraints:
 ~~~
 
 - `topologyKey` বলে কোন label অনুযায়ী domain ভাগ হবে, এখানে zone।
-- `maxSkew: 1` domain-গুলোর matching Pod count-এর মধ্যে সর্বোচ্চ পার্থক্য কত হতে পারবে তা নির্ধারণ করে।
+- `maxSkew: 1` eligible topology domain-গুলোর মধ্যে matching Pod count-এর imbalance কতটা হতে পারবে তা নির্ধারণ করে। সহজভাবে, Scheduler সবচেয়ে কম Pod থাকা eligible domain-এর count-এর সঙ্গে অন্য domain-এর count তুলনা করে। তাই কোন Node/zone eligible হবে, সেটিও ফলাফলে প্রভাব ফেলে।
 - `whenUnsatisfiable: DoNotSchedule` মানে balance rule পূরণ করা না গেলে Pod schedule করা হবে না।
 
 Single-node Minikube-এ multi-Node বা multi-zone spread বাস্তবে পরীক্ষা করা যাবে না। Lab-এ placement rule ও Pending reason শেখা হবে; production-এ একাধিক Node/zone দরকার।

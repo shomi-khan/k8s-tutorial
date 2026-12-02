@@ -6,7 +6,9 @@
 
 ## ByteBistro-র নতুন প্রশ্ন: Web application-এর পাশে helper চালাতে হবে
 
-ByteBistro-র menu web application এখন একটি Pod-এ চলছে। Team চাইছে এর পাশে একটি ছোট helper process চালাতে, যেটি একই Pod-এর network ব্যবহার করে web application-এর health endpoint পরীক্ষা করবে।
+ByteBistro-র menu web application এখন একটি Pod-এ চলছে। Team একটি ছোট diagnostic helper চালিয়ে দেখতে চায়, যেটি একই Pod-এর network ব্যবহার করে web application-এর endpoint-এ request পাঠাবে।
+
+একটি বিষয় শুরুতেই পরিষ্কার রাখা দরকার: application healthy কি না Kubernetes-কে জানাতে শুধু helper container বানানো সাধারণত প্রয়োজন হয় না। এর জন্য readiness ও liveness probe-এর মতো built-in ব্যবস্থা আছে; Chapter 08-এ সেগুলো শিখব। এখানে helper-এর উদ্দেশ্য health monitoring তৈরি করা নয়, বরং একই Pod-এর দুই container কীভাবে localhost দিয়ে যোগাযোগ করতে পারে, সেটি বোঝানো।
 
 Helper-টি যদি আলাদা machine বা আলাদা Pod-এ চলে, তাহলে সেটিকে web application-এর address খুঁজে নিতে হবে এবং network দিয়ে connect করতে হবে। কিন্তু helper আর web application যদি একই lifecycle-এ থাকে এবং তাদের একে অপরের সঙ্গে localhost দিয়ে কথা বলার প্রয়োজন হয়, তাহলে Kubernetes-এ কোন unit-এ রাখা উচিত?
 

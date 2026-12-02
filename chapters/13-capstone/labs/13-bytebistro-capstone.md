@@ -402,7 +402,7 @@ kubectl auth can-i get secrets -n bytebistro \
   --as=system:serviceaccount:bytebistro:backend-identity
 ```
 
-প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। `kubectl auth can-i --as` impersonation দিয়ে RBAC authorization পরীক্ষা করে; এটি Backend process থেকে বাস্তব API request নয়। এই lab-এ `automountServiceAccountToken: false`, কারণ echo-server Kubernetes API ব্যবহার করে না। Production-এ application API access প্রয়োজন হলেই কেবল প্রয়োজনীয় permission ও projected token configure করবে।
+প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। `kubectl auth can-i --as` impersonation দিয়ে RBAC authorization পরীক্ষা করে; এটি Backend process থেকে বাস্তব API request নয়। এখানে `get secrets` no মানে ServiceAccount Kubernetes API দিয়ে Secret resource read করতে পারে না। কিন্তু Backend Pod-এর environment-এ `DATABASE_PASSWORD` Secret থেকে explicitly inject করা হয়েছে, তাই application process সেই নির্দিষ্ট value ব্যবহার করতে পারে। API permission না থাকা আর Pod specification দিয়ে Secret inject না করা এক বিষয় নয়। এই lab-এ `automountServiceAccountToken: false`, কারণ echo-server Kubernetes API ব্যবহার করে না। Production-এ application API access প্রয়োজন হলেই কেবল প্রয়োজনীয় permission ও projected token configure করবে।
 
 ## Mission 7: Running Pod থাকা সত্ত্বেও request ব্যর্থ হলে diagnose করো
 

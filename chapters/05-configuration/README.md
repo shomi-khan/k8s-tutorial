@@ -89,7 +89,7 @@ Secret একটি Kubernetes resource, পূর্ণাঙ্গ secret-mana
 ### Production-এ Secret নিরাপদ রাখতে কী দরকার?
 
 - **Encryption at rest:** Cluster administrator-কে etcd-তে Secret data encryption configure করতে হবে। এটি configure না থাকলে etcd-তে Secret data unencrypted অবস্থায় সংরক্ষিত থাকতে পারে।
-- **RBAC:** কোন user বা API দিয়ে Secret পড়তে পারে এমন ServiceAccount-এর permission least privilege দিয়ে সীমিত করতে হবে। তবে Pod specification-এ Secret reference করে environment variable বা volume হিসেবে inject করতে application ServiceAccount-কে Secret read permission দেওয়ার প্রয়োজন হয় না; kubelet Secret সরবরাহ করে।
+- **RBAC:** কোন user বা API Secret সরাসরি read করতে পারবে, সেই permission least privilege দিয়ে সীমিত করতে হবে। Pod specification-এ Secret reference করে environment variable বা volume হিসেবে inject করতে application-এর ServiceAccount-কে Secret read permission দেওয়ার প্রয়োজন হয় না; kubelet Secret সরবরাহ করে। তবে একটি গুরুত্বপূর্ণ security boundary আছে: কোনো user যদি Namespace-এ Pod বা Deployment তৈরি করার permission পায়, সে নিজের Pod specification-এ সেই Namespace-এর Secret reference করে তার value workload-এর ভিতর থেকে পড়তে পারে। তাই Secret read permission-এর পাশাপাশি workload create/update করার permission-ও কেবল trusted user বা automation-কে দিতে হবে।
 - **Safe handling:** Application log, terminal output বা error message-এ Secret value print করা যাবে না।
 - **Rotation:** Password বা token পরিবর্তন হলে application কীভাবে নতুন value নেবে, তার পরিকল্পনা থাকতে হবে।
 - **External secret manager:** Production-এর প্রয়োজন অনুযায়ী cloud secret manager বা অন্য external secret-management system ব্যবহার করা যেতে পারে।
