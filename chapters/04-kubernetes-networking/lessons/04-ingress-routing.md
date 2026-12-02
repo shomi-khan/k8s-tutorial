@@ -122,7 +122,7 @@ Browser HTTPS ব্যবহার করেছে মানেই Controller �
 
 ## Ingress বনাম Gateway API
 
-Ingress API মূলত HTTP/HTTPS routing-এর abstraction; arbitrary TCP/UDP application expose করার general-purpose API নয়। এটি সহজ host/path routing দেয়, কিন্তু advanced traffic management-এর সব use case-এর জন্য যথেষ্ট expressive নয়। Gateway API-তে GatewayClass, Gateway ও HTTPRoute-এর মতো resource আছে। Ingress API frozen, কিন্তু removed নয়। এই tutorial-এ আগে Ingress-এর mental model পরিষ্কার করব, তারপর Gateway API extension হিসেবে দেখব।
+Ingress API মূলত HTTP/HTTPS routing-এর abstraction; arbitrary TCP/UDP application expose করার general-purpose API নয়। এটি সহজ host/path routing দেয়, কিন্তু advanced traffic management-এর সব use case-এর জন্য যথেষ্ট expressive নয়। Gateway API-তে GatewayClass, Gateway ও HTTPRoute-এর মতো resource আছে। Ingress API frozen, কিন্তু removed নয়। এই tutorial-এ আগে Ingress-এর mental model পরিষ্কার করব, তারপর Gateway API-এর সঙ্গে এর পার্থক্য ও Gateway API কেন আরও বিস্তৃত routing model দেয়, তা দেখব।
 
 ## নিজেকে যাচাই করো
 
