@@ -25,7 +25,7 @@ kubectl config use-context minikube
 kubectl config current-context
 ~~~
 
-Output `minikube` না হলে থামো। Node-এর STATUS `Ready` না হলে Lab শুরু কোরো না.
+Output `minikube` না হলে থামো। Node-এর STATUS `Ready` না হলে Lab শুরু কোরো না।
 
 Namespace `scheduling-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
