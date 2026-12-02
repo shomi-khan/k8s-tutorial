@@ -44,9 +44,11 @@ Kubernetes-এ **PersistentVolumeClaim (PVC)** দিয়ে application storage 
 flowchart TD
   APP["Pod"] --> M["Volume mount"]
   M --> PVC["PersistentVolumeClaim<br/>Storage request"]
-  PVC --> PV["PersistentVolume<br/>Storage resource"]
-  PV --> SC["StorageClass / Provisioner"]
-  SC --> BACK["Storage backend<br/>disk / network / cloud"]
+  PVC --> PV["PersistentVolume<br/>Bound storage resource"]
+  PV --> BACK["Storage backend<br/>disk / network / cloud"]
+  PVC -. "requests class" .-> SC["StorageClass"]
+  SC --> PROV["Provisioner"]
+  PROV -. "creates / prepares" .-> BACK
 ~~~
 
 PVC একটি Namespace-এর resource; Pod একই Namespace-এর PVC reference করে। PV cluster-scoped resource। PVC ও PV-এর capacity, access mode এবং StorageClass match হলে Kubernetes claim-টিকে PV-এর সঙ্গে bind করে। PVC-এর status `Bound` হলে claim একটি PV-এর সঙ্গে যুক্ত হয়েছে।
@@ -83,7 +85,7 @@ PVC-তে access mode দিয়ে storage কীভাবে mount করা �
 - **ReadWriteMany (RWX):** একাধিক Node থেকে read-write mount।
 - **ReadWriteOncePod (RWOP):** পুরো cluster-এ একটিমাত্র Pod read-write mount করতে পারবে; CSI driver support প্রয়োজন।
 
-Access mode storage backend-এর capability ও scheduling-এ প্রভাব ফেলে। এটি application-level file permission নয়। RWO মানে “শুধু একটি Pod” নয়; এটি মূলত Node-level mount constraint।
+Access mode storage backend-এর capability ও scheduling-এ প্রভাব ফেলে। এটি application-level file permission নয় এবং mount হওয়ার পর নিজে থেকে file write আটকায় না। RWO মানে “শুধু একটি Pod” নয়; এটি মূলত Node-level mount constraint।
 
 সব StorageClass বা provisioner সব access mode support করে না। PVC Pending থাকলে StorageClass ও provisioner-এর capability যাচাই করতে হবে।
 
