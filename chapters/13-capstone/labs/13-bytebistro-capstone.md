@@ -54,13 +54,7 @@ Traefik addon একটি third-party Ingress Controller install করে। L
 kubectl get namespace bytebistro
 ```
 
-Namespace পাওয়া গেলে তবেই resource inspect করো:
-
-```bash
-kubectl get all,configmap,secret,pvc,serviceaccount,ingress,role,rolebinding -n bytebistro
-```
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। যদি নিশ্চিত হও এগুলো শুধু আগের Capstone run-এর resource, তাহলে:
+Namespace পাওয়া গেলে থামো। এটি আগের Capstone run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না। যদি নিশ্চিত হও Namespace-টি শুধু আগের Capstone run-এর resource ধারণ করছে, তখনই cleanup করো:
 
 ```bash
 kubectl delete namespace bytebistro
@@ -157,7 +151,7 @@ spec:
 
 ```bash
 kubectl apply -f backend.yaml
-kubectl rollout status deployment/backend -n bytebistro
+kubectl rollout status deployment/backend -n bytebistro --timeout=120s
 kubectl get pods,services -n bytebistro
 kubectl get endpointslices -n bytebistro
 ```
@@ -225,7 +219,7 @@ spec:
 
 ```bash
 kubectl apply -f frontend.yaml
-kubectl rollout status deployment/frontend -n bytebistro
+kubectl rollout status deployment/frontend -n bytebistro --timeout=120s
 kubectl get pods,services -n bytebistro
 ```
 
@@ -289,6 +283,7 @@ spec:
 ```bash
 kubectl apply -f data-writer.yaml
 kubectl wait --for=condition=Ready pod/data-writer -n bytebistro --timeout=120s
+kubectl get pvc orders-data -n bytebistro
 kubectl get pod data-writer -n bytebistro -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
 kubectl exec data-writer -n bytebistro -- sh -c 'echo "capstone order proof" > /data/order-proof.txt'
 kubectl delete pod data-writer -n bytebistro
