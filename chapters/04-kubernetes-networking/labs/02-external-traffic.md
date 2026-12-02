@@ -4,7 +4,7 @@
 
 এই lab-এ ByteBistro-র Backend-কে cluster-এর বাইরে থেকে access করব। প্রথমে NodePort, তারপর `type: LoadBalancer` Service এবং Minikube tunnel পরীক্ষা করব। লক্ষ্য Kubernetes resource ও local access mechanism বোঝা, real cloud load balancer emulate করা নয়।
 
-> **Safety:** এই lab শুধু `networking-lab` namespace-এ resource তৈরি করবে। `minikube tunnel` আলাদা terminal-এ চালু থাকবে এবং শেষে বন্ধ করতে হবে। Command চালানোর আগে context `minikube` নিশ্চিত করো।
+> **Safety:** এই lab `networking-lab` Namespace-এ resource তৈরি করবে। Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর resource নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না। `minikube tunnel` আলাদা terminal-এ চালু থাকবে এবং শেষে বন্ধ করতে হবে।
 
 ## 1. Context ও Node যাচাই
 
@@ -25,13 +25,9 @@ kubectl config use-context minikube
 kubectl get namespace networking-lab
 ~~~
 
-Namespace আগে থেকেই থাকলে resource inspect করো:
+Namespace আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n networking-lab
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Networking Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ~~~bash
 kubectl delete namespace networking-lab
@@ -80,7 +76,7 @@ Command যে URL দেখায় সেটি অন্য terminal-এ curl �
 curl "PASTE_THE_URL_PRINTED_BY_MINIKUBE"
 ~~~
 
-Docker driver-এ host থেকে Node IP সরাসরি reachable না হলে `minikube service --url` host-এর জন্য access URL/tunnel তৈরি করতে পারে। কিছু OS-এ helper command terminal-এ tunnel process চালু রাখে। Request পরীক্ষা করা পর্যন্ত ওই terminal খোলা রাখবে। NodePort number অনুমান করে localhost-এ request পাঠিও না; helper যে URL দেয় সেটিই ব্যবহার করো।
+Request পরীক্ষা শেষে `minikube service --url` terminal-এ Ctrl+C চাপো, যাতে helper process বন্ধ হয়। Docker driver-এ host থেকে Node IP সরাসরি reachable না হলে `minikube service --url` host-এর জন্য access URL/tunnel তৈরি করতে পারে। কিছু OS-এ helper command terminal-এ tunnel process চালু রাখে। Request পরীক্ষা করা পর্যন্ত ওই terminal খোলা রাখবে। NodePort number অনুমান করে localhost-এ request পাঠিও না; helper যে URL দেয় সেটিই ব্যবহার করো।
 
 ## 4. LoadBalancer Service তৈরি করো
 
