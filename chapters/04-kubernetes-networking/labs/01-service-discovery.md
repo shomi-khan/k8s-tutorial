@@ -4,7 +4,7 @@
 
 এই lab-এ ByteBistro-র Backend deploy করব। তারপর Service দিয়ে stable endpoint তৈরি করব, DNS name দিয়ে request পাঠাব এবং একটি Pod delete করে দেখব Deployment replacement তৈরি করলে EndpointSlice কীভাবে update হয়।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab শুধু `networking-lab` namespace-এ resource তৈরি করবে। Cleanup-এ শুধু এই namespace delete হবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `networking-lab` Namespace-এ resource তৈরি করবে। Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর resource নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না।
 
 ## 1. Cluster context যাচাই
 
@@ -28,13 +28,9 @@ Node `Ready` না হলে lab শুরু কোরো না।
 kubectl get namespace networking-lab
 ```
 
-Namespace আগে থেকেই থাকলে resource inspect করো:
+Namespace আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-```bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n networking-lab
-```
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Networking Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ```bash
 kubectl delete namespace networking-lab
