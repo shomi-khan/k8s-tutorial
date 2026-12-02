@@ -39,7 +39,14 @@ kubectl get namespace bytebistro-ch01
 kubectl get all,configmap,secret,pvc,serviceaccount -n bytebistro-ch01
 ~~~
 
-এই Namespace-এ অন্য কাজের resource থাকলে Lab চালিও না। এটি শুধু এই Lab-এর জন্য তৈরি করা Namespace হলে আগের run-এর leftover resource cleanup করে নতুন করে শুরু করতে পারো। Namespace না থাকলে পরের ধাপে যাও।
+এই Namespace-এ অন্য কাজের resource থাকলে Lab চালিও না। যদি এটি আগের run-এর Namespace হয় এবং output-এ শুধু এই Lab-এর resource থাকে, তাহলে আগের run সরিয়ে নতুন করে শুরু করো:
+
+~~~bash
+kubectl delete namespace bytebistro-ch01
+kubectl wait --for=delete namespace/bytebistro-ch01 --timeout=60s
+~~~
+
+Namespace delete হওয়ার পর পরের ধাপে যাও। Namespace না থাকলেও সরাসরি পরের ধাপে যেতে পারো।
 
 ## 3. Manifest তৈরি
 
@@ -117,10 +124,7 @@ HTTP response পাওয়া উচিত। কাজ শেষে port-forwar
 
 ~~~bash
 kubectl get pod menu-web -n bytebistro-ch01 -o yaml
-kubectl get pod menu-web -n bytebistro-ch01 -o jsonpath='{.metadata.uid}{"
-"}{.status.podIP}{"
-"}{.spec.nodeName}{"
-"}'
+kubectl get pod menu-web -n bytebistro-ch01 -o jsonpath='{.metadata.uid}{"\\n"}{.status.podIP}{"\\n"}{.spec.nodeName}{"\\n"}'
 kubectl get nodes -o wide
 ~~~
 
