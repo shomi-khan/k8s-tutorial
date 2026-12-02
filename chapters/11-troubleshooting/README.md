@@ -50,11 +50,11 @@ kubectl logs <pod> -n <namespace>
 kubectl logs <pod> -n <namespace> --previous
 ```
 
-- **Pending:** Pod এখনো Node পায়নি, অথবা schedule হওয়ার পর image pull/volume setup-এর মতো কাজের অপেক্ষায় আছে। `kubectl get pod -o wide`-এ NODE column এবং `describe`-এর Events দেখো।
-- **ImagePullBackOff:** Kubernetes image pull করতে পারছে না। Image name/tag, registry DNS/network, private registry credential ও image existence যাচাই করো।
-- **CrashLoopBackOff:** Container বারবার exit করছে এবং restart-এর মধ্যে backoff হচ্ছে। `--previous` logs, exit code, command/args, configuration ও OOMKilled reason দেখো।
+- **Pending:** Pod এখনো Node পায়নি, অথবা schedule হওয়ার পর image pull/volume setup-এর মতো কাজের অপেক্ষায় আছে। `kubectl get pod -o wide`-এ NODE column ফাঁকা কি না দেখো। Node assign হয়ে থাকলে `describe`-এর Events দেখো।
+- **ImagePullBackOff:** এটি container-এর waiting reason; Pod phase নয়। Kubernetes image pull করতে পারছে না। Image name/tag, registry DNS/network, private registry credential ও image existence যাচাই করো।
+- **CrashLoopBackOff:** এটিও container-এর waiting reason; Pod phase নয়। Container বারবার exit করছে এবং restart-এর মধ্যে backoff হচ্ছে। `--previous` logs, exit code, command/args, configuration ও OOMKilled reason দেখো।
 - **Running but NotReady:** Process চলছে, কিন্তু readiness condition false। Probe path/port, startup, dependency ও EndpointSlice inspect করো।
-- **OOMKilled:** Container memory limit অতিক্রম করেছে বা Node memory pressure-এর কারণে kill হয়েছে কি না দেখো। Container limit, request, usage ও application memory pattern তুলনা করো।
+- **OOMKilled:** Container-এর process kernel OOM killer দ্বারা kill হয়েছে। সাধারণ কারণ container memory limit অতিক্রম করা; Node-level memory pressure-ও তদন্ত করতে হতে পারে। Container limit, request, usage, Node condition ও application memory pattern তুলনা করো।
 
 একাধিক container থাকলে `-c <container>` দাও।
 
