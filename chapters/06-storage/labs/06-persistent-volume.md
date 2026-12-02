@@ -19,13 +19,9 @@ Context `minikube` না হলে `kubectl config use-context minikube` চা
 
 `kubectl get storageclass` output-এ কোন StorageClass default, তা দেখো। Minikube installation অনুযায়ী নাম `standard` হতে পারে; অন্য নাম হলে PVC manifest-এ সেটি ব্যবহার করতে হবে।
 
-Namespace `storage-lab` আগে থেকেই থাকলে তার resource inspect করো:
+Namespace `storage-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-~~~bash
-kubectl get all,pvc,serviceaccount -n storage-lab
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ~~~bash
 kubectl delete namespace storage-lab
