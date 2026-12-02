@@ -92,28 +92,22 @@ HPA CPU utilization target 50%। Utilization container CPU request-এর ত�
 
 ## 4. Load তৈরি
 
-একটি temporary load generator Pod চালাও:
-
-```bash
-kubectl run load-generator -n production-lab \
-  --image=busybox:1.36.1 --restart=Never \
-  --command -- sh -c 'while true; do wget -q -O- http://menu-api >/dev/null; done'
-```
-
-Service তৈরি করো:
+প্রথমে Deployment-এর সামনে Service তৈরি করো:
 
 ```bash
 kubectl expose deployment menu-api --name=menu-api --port=80 -n production-lab
+kubectl get service menu-api -n production-lab
 ```
 
-Service আগে তৈরি করা হয়নি, তাই load-generator-কে delete করে পুনরায় তৈরি করো, যাতে request loop start হওয়ার সময় DNS resolution হয়:
+এবার একটি temporary load generator Pod চালাও:
 
 ```bash
-kubectl delete pod load-generator -n production-lab
 kubectl run load-generator -n production-lab \
   --image=busybox:1.36.1 --restart=Never \
   --command -- sh -c 'while true; do wget -q -O- http://menu-api >/dev/null; done'
+kubectl wait --for=condition=Ready pod/load-generator -n production-lab --timeout=90s
 ```
+
 
 HPA observe করো:
 
