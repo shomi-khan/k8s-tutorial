@@ -63,7 +63,8 @@ spec:
 ~~~bash
 kubectl apply -f pvc.yaml
 kubectl get pvc -n storage-lab
-kubectl get storageclass standard -o yaml
+SC=standard # pvc.yaml-এর storageClassName-এর সঙ্গে মিলিয়ে নাও
+kubectl get storageclass "$SC" -o yaml
 ~~~
 
 PVC `Bound` হলে সেটি একটি PV-এর সঙ্গে যুক্ত হয়েছে। তবে StorageClass-এর `volumeBindingMode` যদি `WaitForFirstConsumer` হয়, PVC ব্যবহার করবে এমন Pod schedule না হওয়া পর্যন্ত PVC `Pending` থাকা স্বাভাবিক। তাই এখনই Pending দেখে Lab বন্ধ কোরো না। `Immediate` mode হলে PVC সাধারণত Pod তৈরি হওয়ার আগেই Bound হবে.
