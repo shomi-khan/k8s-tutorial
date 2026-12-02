@@ -2,22 +2,38 @@
 
 [← Chapter 05](../README.md)
 
-এই lab-এ ByteBistro Backend-এর environment-specific setting ConfigMap থেকে এবং dummy credential Secret থেকে inject করব। এরপর ConfigMap update করে environment variable ও mounted file-এর update behavior পরীক্ষা করব।
+এই Lab-এ ByteBistro Backend-এর environment-specific setting ConfigMap থেকে এবং dummy credential Secret থেকে inject করব। এরপর ConfigMap update করে environment variable ও mounted file-এর update behavior পরীক্ষা করব।
 
-> **Safety:** সব resource `config-lab` namespace-এ থাকবে। Secret-এর value কেবল lab-এর dummy value, production credential নয়। Cleanup শুধু এই namespace delete করবে।
+> **Safety:** সব resource `config-lab` Namespace-এ থাকবে। Secret-এর value কেবল dummy lab value, production credential নয়। Cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে।
 
-## 1. Minikube context যাচাই
+## 1. Minikube context ও Namespace যাচাই
 
-```bash
+~~~bash
 kubectl config current-context
 kubectl get nodes
-```
+kubectl get namespace config-lab
+~~~
 
 Context `minikube` না হলে `kubectl config use-context minikube` চালাও। Node Ready না হলে থামো।
 
+Namespace `config-lab` আগে থেকেই থাকলে resource inspect করো:
+
+~~~bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n config-lab
+~~~
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+~~~bash
+kubectl delete namespace config-lab
+kubectl wait --for=delete namespace/config-lab --timeout=60s
+~~~
+
+Namespace না থাকলে পরের ধাপে যাও।
+
 ## 2. Namespace ও configuration তৈরি
 
-```bash
+~~~bash
 kubectl create namespace config-lab
 kubectl create configmap backend-config \
   --from-literal=APP_ENV=development \
@@ -28,20 +44,24 @@ kubectl create secret generic backend-credentials \
   --from-literal=DATABASE_USER=lab-user \
   --from-literal=DATABASE_PASSWORD=not-a-real-password \
   -n config-lab
-```
+~~~
 
-Secret-এর value output-এ print কোরো না। Metadata inspect করতে পারো:
+ConfigMap-এ non-sensitive setting রাখা হয়েছে। Secret-এ শুধু dummy username/password আছে। Secret-এর value terminal output-এ print কোরো না।
 
-```bash
+Resource-এর metadata inspect করো:
+
+~~~bash
 kubectl describe configmap backend-config -n config-lab
 kubectl describe secret backend-credentials -n config-lab
-```
+~~~
+
+`describe secret` সাধারণত Secret-এর type ও key দেখায়, value প্রকাশ করে না।
 
 ## 3. Deployment তৈরি
 
-`backend.yaml`:
+`backend.yaml` নামে file তৈরি করো:
 
-```yaml
+~~~yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -80,69 +100,88 @@ spec:
         - name: app-config
           configMap:
             name: backend-config
-```
+~~~
 
-Apply ও Ready হওয়া পর্যন্ত অপেক্ষা:
+এই Pod-এ:
+- `APP_ENV` ConfigMap থেকে environment variable হিসেবে আসবে।
+- `DATABASE_PASSWORD` Secret থেকে environment variable হিসেবে আসবে।
+- ConfigMap-এর key-গুলো `/etc/bytebistro` directory-তে file হিসেবে mount হবে।
 
-```bash
+Apply ও Ready হওয়া পর্যন্ত অপেক্ষা করো:
+
+~~~bash
 kubectl apply -f backend.yaml
 kubectl rollout status deployment/config-demo -n config-lab
 kubectl get pods -n config-lab
-```
+~~~
 
 ## 4. Environment ও mounted file inspect
 
-```bash
+~~~bash
 POD=$(kubectl get pod -n config-lab -l app=config-demo -o jsonpath='{.items[0].metadata.name}')
 kubectl exec "$POD" -n config-lab -- printenv APP_ENV
 kubectl exec "$POD" -n config-lab -- ls -la /etc/bytebistro
 kubectl exec "$POD" -n config-lab -- cat /etc/bytebistro/LOG_LEVEL
-```
+~~~
+
+প্রত্যাশিত output:
+- Environment variable হিসেবে `development`।
+- `/etc/bytebistro` directory-তে `APP_ENV` ও `LOG_LEVEL` file।
+- `LOG_LEVEL` file-এর content `debug`।
 
 Secret value print না করে শুধু variable উপস্থিত কি না পরীক্ষা করো:
 
-```bash
+~~~bash
 kubectl exec "$POD" -n config-lab -- sh -c 'test -n "$DATABASE_PASSWORD" && echo "secret is injected"'
-```
+~~~
 
 ## 5. ConfigMap update করে behavior দেখো
 
-```bash
+এবার ConfigMap-এর value বদলাও:
+
+~~~bash
 kubectl create configmap backend-config \
   --from-literal=APP_ENV=staging \
   --from-literal=LOG_LEVEL=info \
   -n config-lab --dry-run=client -o yaml | kubectl apply -f -
-```
+~~~
 
-কিছুক্ষণ পর mounted file দেখো:
+ConfigMap volume update হতে কিছু সময় লাগতে পারে। Kubelet-এর projected volume refresh হওয়ার জন্য অপেক্ষা করে mounted file আবার দেখো:
 
-```bash
+~~~bash
 kubectl exec "$POD" -n config-lab -- cat /etc/bytebistro/LOG_LEVEL
 kubectl exec "$POD" -n config-lab -- printenv APP_ENV
-```
+~~~
 
-File eventually update হতে পারে, কারণ kubelet projected volume refresh করে। Environment variable চলমান process-এর মধ্যে আগের value-ই থাকবে। এটি বদলাতে Pod recreate করো:
+Mounted file eventually `info` হতে পারে, কিন্তু environment variable এখনো `development` থাকবে। কারণ container চালু হওয়ার সময় environment variable-এর value সেট হয়েছিল। ConfigMap update চলমান process-এর environment বদলায় না।
 
-```bash
+এবার Pod recreate করো:
+
+~~~bash
 kubectl rollout restart deployment/config-demo -n config-lab
 kubectl rollout status deployment/config-demo -n config-lab
 POD=$(kubectl get pod -n config-lab -l app=config-demo -o jsonpath='{.items[0].metadata.name}')
 kubectl exec "$POD" -n config-lab -- printenv APP_ENV
-```
+~~~
+
+এবার environment variable `staging` দেখা উচিত।
 
 ## 6. Secret representation
 
-```bash
+~~~bash
 kubectl get secret backend-credentials -n config-lab -o jsonpath='{.data.DATABASE_PASSWORD}' | wc -c
-```
+~~~
 
-এটি Base64-encoded data-এর length দেখায়, secret value নয়। Base64 encryption নয়। Production-এ etcd encryption at rest, least-privilege RBAC, secret rotation এবং external secret management বিবেচনা করতে হবে।
+এটি Base64-encoded data-এর length দেখায়, Secret value নয়। Base64 encryption নয়। Production-এ etcd encryption at rest, least-privilege RBAC, secret rotation এবং external secret management বিবেচনা করতে হবে।
 
 ## 7. Cleanup
 
-```bash
+~~~bash
 kubectl delete namespace config-lab
-```
+kubectl get namespace config-lab
+~~~
+
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে। `NotFound` দেখালে Namespace delete হয়েছে।
 
 ## Checkpoint
 
