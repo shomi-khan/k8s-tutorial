@@ -8,11 +8,11 @@
 
 ধরো, ByteBistro-এর menu page-এর একটি Pod চলছে। Lunch rush-এর সময় traffic বেড়ে গেল। একটি Pod-এর capacity যথেষ্ট হচ্ছে না, তাই team একই application-এর কয়েকটি copy চালাতে চায়।
 
-আরেকটি সমস্যা দেখা দিল: Pod crash করে delete হয়ে গেলে Chapter 02-তে দেখা standalone Pod নিজে থেকে replacement তৈরি করে না। Engineer-কে বারবার হাতে Pod তৈরি করতে হলে সেটি নির্ভরযোগ্য deployment পদ্ধতি হবে না।
+আরেকটি সমস্যা দেখা দিল: Pod object delete হয়ে গেলে Chapter 02-তে দেখা standalone Pod নিজে থেকে replacement তৈরি করে না। Engineer-কে বারবার হাতে Pod তৈরি করতে হলে সেটি নির্ভরযোগ্য deployment পদ্ধতি হবে না।
 
 আমাদের এমন ব্যবস্থা দরকার, যাকে বলব:
 
-> “এই application-এর তিনটি Pod সবসময় চালু ও available রাখার চেষ্টা করো। কোনোটি হারিয়ে গেলে replacement তৈরি করো।”
+> “এই application-এর তিনটি Pod বজায় রাখার চেষ্টা করো। কোনো Pod হারিয়ে গেলে replacement তৈরি করো।”
 
 এই কাজের জন্য Kubernetes-এ ReplicaSet ও Deployment আছে।
 
@@ -20,7 +20,7 @@
 
 একটি **replica** হলো একই workload-এর একটি Pod copy। আমরা যদি তিনটি replica চাই, তাহলে desired state-এ তিনটি Pod চাওয়ার কথা জানাই।
 
-তবে একটি বিষয় মনে রাখতে হবে: **তিনটি replica চাওয়া মানেই তিনটি Pod সবসময় Running বা Ready থাকবে, এমন নিশ্চয়তা নয়।** Node-এর capacity শেষ হলে, image pull ব্যর্থ হলে বা application crash করলে actual healthy Pod-এর সংখ্যা কম হতে পারে। Kubernetes desired count-এর সঙ্গে actual count মেলানোর চেষ্টা করবে।
+তবে একটি বিষয় মনে রাখতে হবে: **তিনটি replica চাওয়া মানেই তিনটি Pod সবসময় Running বা Ready থাকবে, এমন নিশ্চয়তা নয়।** ReplicaSet মূলত matching Pod-এর সংখ্যা desired count-এর সঙ্গে মেলানোর চেষ্টা করে। Pod object delete হলে বা Pod terminal state-এ গেলে replacement তৈরি হতে পারে। কিন্তু কোনো Pod তৈরি হওয়ার পর image pull ব্যর্থ হলে, Node-এর capacity না থাকলে বা application readiness fail করলে Pod object থাকতে পারে, অথচ সেটি Ready নাও হতে পারে। ReplicaSet নিজে application-এর bug ঠিক করে না।
 
 ~~~mermaid
 flowchart TD
@@ -241,7 +241,7 @@ Lab-এ:
 
 [Chapter 04: Kubernetes Networking](../04-kubernetes-networking/README.md)
 
-এখন ByteBistro-এর একাধিক Pod চলছে। কিন্তু Pod-এর IP পরিবর্তন হতে পারে এবং User-দের প্রতিটি Pod-এর address জানা উচিত নয়। পরের অধ্যায়ে Service কীভাবে stable access দেয়, তা শিখব।
+এখন ByteBistro-এর একাধিক Pod চলছে। ReplicaSet Pod-এর সংখ্যা বজায় রাখে, কিন্তু কোন Pod-এ request পাঠাতে হবে বা Pod-এর IP বদলালে stable address কীভাবে পাওয়া যাবে, সেটি তার কাজ নয়। পরের অধ্যায়ে Service কীভাবে stable access ও traffic routing-এর ভিত্তি দেয়, তা শিখব।
 
 ## Further Reading
 
