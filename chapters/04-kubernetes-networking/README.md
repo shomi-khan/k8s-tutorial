@@ -23,6 +23,8 @@ ByteBistro-র application এখন Kubernetes-এ চলছে। Backend-এ�
 | [Lab 04.2: NodePort ও LoadBalancer](labs/02-external-traffic.md) | NodePort access এবং Minikube tunnel |
 | [Lab 04.3: Ingress Routing](labs/03-ingress-routing.md) | Traefik, host/path routing ও TLS termination |
 
+NetworkPolicy-এর ধারণা ও manifest Lesson 01-এ আছে, তবে এই তিনটি default Minikube lab-এ policy enforce করে পরীক্ষা করা হচ্ছে না। কারণ NetworkPolicy enforcement CNI plugin-এর support-এর ওপর নির্ভর করে; সব default local network setup এটি enforce করে না। বাস্তবে পরীক্ষা করতে হলে NetworkPolicy support করে এমন CNI-সহ dedicated cluster ব্যবহার করো।
+
 সব lab-এ **Minikube with Docker driver** ব্যবহার করা হবে। Lab শুরুর আগে active context যাচাই করো:
 
 ```bash
