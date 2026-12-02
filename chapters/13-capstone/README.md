@@ -4,7 +4,7 @@
 
 ## Incident: নতুন release-এর পর ByteBistro-তে order নেওয়া যাচ্ছে না
 
-ByteBistro নতুন release-এর rehearsal করছে। বাস্তব Frontend বা order-processing Backend নয়, আমরা দুটি আলাদা demo workload দিয়ে Frontend ও Backend-এর network role simulate করব। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
+ByteBistro নতুন release-এর rehearsal করছে। এই capstone-এ বাস্তব Frontend বা order-processing Backend তৈরি করব না। তার বদলে দুটি আলাদা demo workload ব্যবহার করে Frontend ও Backend-এর network role simulate করব। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
 
 - Frontend কীভাবে Backend খুঁজে পাবে, যখন Pod IP বদলে যেতে পারে?
 - Application configuration কীভাবে image rebuild না করে বদলানো যাবে?
