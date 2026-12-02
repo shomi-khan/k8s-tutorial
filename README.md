@@ -52,7 +52,7 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 | 10 | Kubernetes ভেতরে কীভাবে desired state বজায় রাখে | [Control Plane](chapters/10-control-plane/README.md): API Server, etcd, controllers, reconciliation ও watch |
 | 11 | সমস্যা হলে evidence দিয়ে খুঁজে বের করা | [Troubleshooting](chapters/11-troubleshooting/README.md): Events, logs, metrics ও request-path diagnosis |
 | 12 | Production-এ reliability ও operational trade-off | [Production Operations](chapters/12-production/README.md): HPA, PDB, rollout safety, observability ও backup |
-| 13 | সব concept একত্রে প্রয়োগ | [ByteBistro Capstone](chapters/13-capstone/README.md): Full-stack deployment, configuration, storage, security ও troubleshooting |
+| 13 | সব concept একত্রে প্রয়োগ | [ByteBistro Capstone](chapters/13-capstone/README.md): Application stack simulation, configuration, storage, security ও troubleshooting |
 
 প্রতিটি chapter-এর মধ্যে সংশ্লিষ্ট hands-on lab-এর link আছে। Chapter-এর ক্রমে এগোলে নতুন ধারণা আগের অধ্যায়ের ওপর দাঁড়াবে; প্রয়োজন হলে নির্দিষ্ট lab-এ সরাসরি ফিরে আসতে পারবে।
 
@@ -60,7 +60,7 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 
 Tutorial-এর hands-on lab-গুলোতে আলাদা ByteBistro application image build বা খুঁজতে হবে না। Application workload-এর জন্য আমরা `traefik/whoami:v1.11.0` ব্যবহার করব। এটি ছোট HTTP server; request পাঠালে response-এ request ও container-এর তথ্য দেখায়। তাই Pod, Deployment, replica, Service, load balancing, Ingress ও troubleshooting-এর experiment করা যায়।
 
-কিছু lab-এ `busybox` বা `curlimages/curl`-এর মতো helper image থাকতে পারে। সেগুলো application নয়; DNS lookup, HTTP request, shell command বা storage test-এর মতো নির্দিষ্ট lab utility হিসেবে ব্যবহৃত হয়।
+কিছু lab-এ `busybox` বা `curlimages/curl`-এর মতো helper image থাকতে পারে। সেগুলো application নয়; DNS lookup, HTTP request, shell command বা storage test-এর মতো নির্দিষ্ট lab utility হিসেবে ব্যবহৃত হয়। HPA lab-এ CPU load তৈরি করার জন্য আলাদা `registry.k8s.io/hpa-example` test image ব্যবহার করা হয়েছে; এটি ByteBistro application নয়, HPA demonstration-এর জন্য বিশেষভাবে তৈরি।
 
 ## Learning environment
 
@@ -129,7 +129,6 @@ k8s-tutorial/
     ├── 02-pods/
     ├── 03-workloads/
     ├── 04-kubernetes-networking/
-    │   └── lessons/
     ├── 05-configuration/
     ├── 06-storage/
     ├── 07-scheduling/
@@ -141,7 +140,7 @@ k8s-tutorial/
     └── 13-capstone/
 ```
 
-প্রতিটি chapter-এর README-তে মূল পাঠ, সংশ্লিষ্ট lab-এর link, checkpoint ও next-chapter navigation থাকবে। Chapter 04-এ networking-এর আলাদা lesson folder রয়েছে।
+প্রতিটি chapter-এর README-তে মূল পাঠ, সংশ্লিষ্ট lab-এর link, checkpoint ও next-chapter navigation থাকবে। Chapter 04-এর চারটি networking lesson-ও অন্য chapter-এর মতো একই README-তে ধারাবাহিকভাবে সাজানো হয়েছে। পুরোনো lesson path-গুলো থেকে মূল পাঠের সংশ্লিষ্ট অংশে যাওয়া যাবে।
 
 ## শেখার workflow
 
