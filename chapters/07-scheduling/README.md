@@ -50,7 +50,7 @@ Scheduler সাধারণত Pod-এর resource request-কে Node-এর A
 kubectl describe node <node-name>
 ~~~
 
-Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো।
+Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো। `Allocated resources`-এ সাধারণত Node-এ schedule হওয়া Pod-গুলোর declared request-এর যোগফল দেখানো হয়; এটি মুহূর্তের actual CPU/memory usage নয়। Actual usage দেখতে metrics-server থাকলে `kubectl top node <node-name>` ব্যবহার করতে পারো.
 
 ## 3. Resource Request ও Limit
 
