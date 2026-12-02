@@ -1,76 +1,95 @@
 # Chapter 03: ByteBistro-এর একাধিক Application Copy
 
-> ByteBistro-এর menu page এখন Kubernetes-এ চলছে। কিন্তু একটি Pod দিয়ে production traffic সামলানো যাবে না। Pod বন্ধ হলে replacement কে তৈরি করবে? নতুন version release হলে কীভাবে update হবে?
+> ByteBistro-এর menu page এখন একটি Pod-এ চলছে। কিন্তু একটি Pod দিয়ে production traffic সামলানো যাবে না। Pod হারিয়ে গেলে replacement কে তৈরি করবে? নতুন version release হলে কীভাবে update হবে?
 
 [← Tutorial home](../../README.md) · [← Chapter 02](../02-pods/README.md)
 
-## 1. একটি Pod যথেষ্ট নয়
+## ByteBistro-র ঘটনা: একটি Pod আর যথেষ্ট নয়
 
-ধরো, ByteBistro-এর menu page-এর একটি Pod চলছে। হঠাৎ সেটি crash করল। Standalone Pod-এর container restart হতে পারে, কিন্তু Pod object delete হয়ে গেলে Kubernetes নিজে থেকে আরেকটি Pod তৈরি করবে না।
+ধরো, ByteBistro-এর menu page-এর একটি Pod চলছে। Lunch rush-এর সময় traffic বেড়ে গেল। একটি Pod-এর capacity যথেষ্ট হচ্ছে না, তাই team একই application-এর কয়েকটি copy চালাতে চায়।
 
-আরেকটি সমস্যা হলো capacity। User বেড়ে গেলে একই application-এর একাধিক copy চালানো দরকার হতে পারে। হাতে হাতে Pod তৈরি করলে count ধরে রাখা, failure সামলানো এবং version update করা কঠিন।
+আরেকটি সমস্যা দেখা দিল: Pod crash করে delete হয়ে গেলে Chapter 02-তে দেখা standalone Pod নিজে থেকে replacement তৈরি করে না। Engineer-কে বারবার হাতে Pod তৈরি করতে হলে সেটি নির্ভরযোগ্য deployment পদ্ধতি হবে না।
 
-আমাদের এমন একটি resource দরকার, যাকে বলব: “এই application-এর তিনটি copy সবসময় চালু রাখার চেষ্টা করো।”
+আমাদের এমন ব্যবস্থা দরকার, যাকে বলব:
 
-## 2. Desired replicas: আমরা কী চাই?
+> “এই application-এর তিনটি Pod সবসময় চালু ও available রাখার চেষ্টা করো। কোনোটি হারিয়ে গেলে replacement তৈরি করো।”
 
-Kubernetes-এ **replica** বলতে একই workload-এর একটি running copy বোঝানো হয়। আমরা যদি তিনটি replica চাই, সেটি desired state-এ ঘোষণা করব।
+এই কাজের জন্য Kubernetes-এ ReplicaSet ও Deployment আছে।
 
-```mermaid
+## 1. Replica বলতে কী বোঝায়?
+
+একটি **replica** হলো একই workload-এর একটি Pod copy। আমরা যদি তিনটি replica চাই, তাহলে desired state-এ তিনটি Pod চাওয়ার কথা জানাই।
+
+তবে একটি বিষয় মনে রাখতে হবে: **তিনটি replica চাওয়া মানেই তিনটি Pod সবসময় Running বা Ready থাকবে, এমন নিশ্চয়তা নয়।** Node-এর capacity শেষ হলে, image pull ব্যর্থ হলে বা application crash করলে actual healthy Pod-এর সংখ্যা কম হতে পারে। Kubernetes desired count-এর সঙ্গে actual count মেলানোর চেষ্টা করবে।
+
+~~~mermaid
 flowchart TD
-  D[Desired: 3 replicas] --> C[Controller observes actual state]
-  C -->|2 exist| A[Create one replacement]
-  C -->|4 exist| R[Remove one excess]
-  A --> O[Observe again]
+  D["Desired: 3 Pod replicas"] --> C["Controller observes actual state"]
+  C -->|"Only 2 Pods exist"| A["Create one replacement"]
+  C -->|"4 Pods exist"| R["Remove one excess Pod"]
+  A --> O["Observe again"]
   R --> O
   O --> C
-```
+~~~
 
-এই বারবার desired state ও actual state মিলিয়ে দেখার প্রক্রিয়াকে **Reconciliation** বলা হয়। Controller একবার command চালিয়ে শেষ করে না; সে continuously observe করে এবং প্রয়োজনীয় action নেয়।
+Desired state ও actual state-এর পার্থক্য বারবার পর্যবেক্ষণ করে কমানোর প্রক্রিয়াকে **Reconciliation** বলা হয়। Controller API object observe করে, প্রয়োজনীয় action নেয়, তারপর আবার state পরীক্ষা করে। এটি একবারের command নয়; cluster-এর state বদলাতে থাকলে controller আবার কাজ করে।
 
-## 3. ReplicaSet: replica সংখ্যা বজায় রাখা
+## 2. ReplicaSet: Pod-এর সংখ্যা বজায় রাখা
 
-**ReplicaSet** selector দিয়ে নিজের Pod শনাক্ত করে এবং নির্দিষ্ট replica count বজায় রাখার চেষ্টা করে।
+**ReplicaSet** হলো এমন একটি Kubernetes resource, যার controller selector দিয়ে matching Pod খুঁজে desired replica count বজায় রাখার চেষ্টা করে।
 
 এর তিনটি গুরুত্বপূর্ণ অংশ:
 
 | Field | কাজ |
 |---|---|
-| `replicas` | কতটি Pod চাই |
-| `selector` | কোন Pod-গুলো এই ReplicaSet-এর অধীনে |
+| `replicas` | কতটি Pod replica চাই |
+| `selector` | কোন label-যুক্ত Pod এই ReplicaSet-এর অধীনে থাকবে |
 | `template` | নতুন Pod তৈরি করার blueprint |
 
-```mermaid
+~~~mermaid
 flowchart TD
-  RS[ReplicaSet: 3 desired] --> P1[Pod 1]
-  RS --> P2[Pod 2]
-  RS --> P3[Pod 3]
-  P2 -. deleted .-> GAP[Only 2 remain]
-  RS --> NEW[Create replacement]
-  NEW --> P4[New Pod]
-```
+  RS["ReplicaSet: 3 desired"] --> P1["Pod 1"]
+  RS --> P2["Pod 2"]
+  RS --> P3["Pod 3"]
+  P2 -. "deleted" .-> GAP["Only 2 Pods remain"]
+  RS --> NEW["Create replacement Pod"]
+  NEW --> P4["New Pod"]
+~~~
 
-ReplicaSet-এর selector অবশ্যই Pod template-এর label-এর সঙ্গে match করতে হবে। Selector ভুল হলে কাঙ্ক্ষিত Pod manage হবে না। Label দিয়ে Kubernetes resource-কে চিহ্নিত ও group করা যায়।
+ReplicaSet-এর selector অবশ্যই Pod template-এর label-এর সঙ্গে match করতে হবে। Selector `app: menu-web` হলে template-এর Pod-এও একই label থাকতে হবে। Selector ভুল হলে ReplicaSet নিজের Pod ঠিকভাবে identify করতে পারবে না।
 
-## 4. Deployment: application পরিচালনার সহজ interface
+ReplicaSet-এর controller শুধু Pod তৈরি করে না; desired count-এর চেয়ে বেশি matching Pod থাকলে অতিরিক্ত Pod কমানোর চেষ্টাও করে। তবে সাধারণ application development-এ আমরা সচরাচর সরাসরি ReplicaSet তৈরি করি না। Deployment ব্যবহার করি, কারণ application version update ও rollback-এর workflow-ও দরকার।
+
+## 3. Deployment: application পরিচালনার উচ্চস্তরের resource
 
 ReplicaSet replica count বজায় রাখে। কিন্তু application-এর নতুন version release, rollout history এবং rollback-এর জন্য আরও উচ্চস্তরের resource দরকার।
 
-**Deployment** হলো stateless application workload manage করার সাধারণ Kubernetes resource। Deployment নিজে Pod সরাসরি চালায় না; এটি ReplicaSet তৈরি ও পরিচালনা করে। ReplicaSet Pod তৈরি ও replica count বজায় রাখে।
+**Deployment** হলো stateless application workload manage করার সাধারণ Kubernetes resource। Deployment controller ReplicaSet তৈরি ও পরিচালনা করে। ReplicaSet controller Pod তৈরি করে এবং replica count বজায় রাখে।
 
-```mermaid
+~~~mermaid
 flowchart TD
-  D[Deployment: menu-web] --> RS[ReplicaSet]
-  RS --> P1[Pod 1]
-  RS --> P2[Pod 2]
-  RS --> P3[Pod 3]
-```
+  D["Deployment: menu-web"] --> RS["ReplicaSet"]
+  RS --> P1["Pod 1"]
+  RS --> P2["Pod 2"]
+  RS --> P3["Pod 3"]
+~~~
 
-সাধারণত আমরা Deployment manage করব। Deployment-এর তৈরি ReplicaSet ও Pod সরাসরি edit করে desired state পরিবর্তনের চেষ্টা করব না।
+এই দুই স্তরের কারণ হলো দায়িত্ব ভাগ করা:
 
-## 5. Deployment manifest পড়ি
+- Deployment controller application-এর Pod template ও rollout revision দেখে ReplicaSet পরিচালনা করে।
+- ReplicaSet controller matching Pod-এর সংখ্যা desired replica count-এর সঙ্গে মেলায়।
 
-```yaml
+সাধারণত আমরা Deployment manage করব। Deployment-এর তৈরি ReplicaSet ও Pod সরাসরি edit করে desired state পরিবর্তনের চেষ্টা করব না; Deployment manifest-এ পরিবর্তন করাই সঠিক পদ্ধতি।
+
+### Deployment কি সব ধরনের application-এর জন্য?
+
+Deployment সাধারণত এমন stateless application-এর জন্য উপযুক্ত, যেখানে একটি Pod হারিয়ে গেলে অন্য একটি Pod একই কাজ শুরু করতে পারে। যেমন menu API বা frontend web server।
+
+কিন্তু database-এর মতো workload-এর ক্ষেত্রে replica-গুলোর stable identity, ordered startup বা নির্দিষ্ট persistent storage দরকার হতে পারে। সেগুলোর জন্য StatefulSet-এর মতো resource আছে। এই tutorial-এর বর্তমান learning path-এ আমরা Deployment-এর stateless workload behavior শিখছি।
+
+## 4. Deployment manifest পড়ি
+
+~~~yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -93,21 +112,26 @@ spec:
           image: nginx:1.27
           ports:
             - containerPort: 80
-```
+~~~
 
 এখানে:
+
+- `apiVersion: apps/v1` Deployment resource-এর API group/version।
+- `kind: Deployment` বলে আমরা Deployment object তৈরি করছি।
+- `metadata`-তে Deployment-এর নাম, Namespace ও label আছে।
 - `replicas: 3` হলো কাঙ্ক্ষিত Pod সংখ্যা।
-- `selector` বলে Deployment কোন Pod-গুলো manage করবে।
+- `selector` বলে Deployment কোন Pod-গুলোকে নিজের workload হিসেবে চিহ্নিত করবে।
 - `template` হলো নতুন Pod তৈরির blueprint।
 - Template-এর labels selector-এর সঙ্গে match করতে হবে।
+- Template-এর `spec`-এ Pod-এর container ও image নির্দিষ্ট করা হয়।
 
-এই manifest apply করলে Deployment একটি ReplicaSet তৈরি করবে; ReplicaSet তিনটি Pod তৈরি করার চেষ্টা করবে।
+এই manifest apply করলে Deployment controller একটি ReplicaSet তৈরি ও manage করবে; ReplicaSet controller তিনটি Pod তৈরি করার চেষ্টা করবে।
 
-## 6. Pod হারিয়ে গেলে কী ঘটে?
+## 5. Pod হারিয়ে গেলে কী ঘটে?
 
-Deployment-managed Pod delete করলে ReplicaSet controller desired count-এর তুলনায় কম Pod দেখতে পায়। সে replacement Pod তৈরি করে। নতুন Pod-এর নাম ও IP আগের Pod-এর মতো হবে না।
+Deployment-managed Pod delete করলে ReplicaSet controller actual Pod count কমে যেতে দেখে। Desired count তিনটি কিন্তু actual count দুটি হলে সে replacement Pod তৈরি করে। নতুন Pod-এর নাম ও UID আগের Pod-এর মতো হবে না। Pod IP-ও বদলাতে পারে।
 
-```mermaid
+~~~mermaid
 sequenceDiagram
   participant You
   participant API as API Server
@@ -115,82 +139,95 @@ sequenceDiagram
   participant S as Scheduler
   participant K as kubelet
   You->>API: Delete one Pod
-  RS->>API: Observe replicas below desired
+  RS->>API: Observe only 2 Pods for desired 3
   RS->>API: Create replacement Pod
-  S->>API: Assign Node
-  K->>API: Start container
-  K->>API: Report status
-```
+  S->>API: Bind replacement to a Node
+  K->>API: Observe assigned Pod
+  K->>K: Start container
+  K->>API: Report Pod status
+~~~
 
-এটিকে self-healing behavior বলা হয়। তবে Kubernetes replacement তৈরি করার চেষ্টা করে, application-এর bug বা database failure ঠিক করে না। Image pull error বা Node capacity shortage থাকলে replacement Pod Ready নাও হতে পারে।
+এটিকে **self-healing behavior** বলা হয়। তবে Kubernetes replacement Pod তৈরি করার চেষ্টা করে, application-এর bug বা database failure নিজে থেকে ঠিক করে না। Image pull error বা Node capacity shortage থাকলে replacement Pod Pending বা NotReady অবস্থায় থাকতে পারে।
 
-## 7. Scale: তিনটি থেকে পাঁচটি replica
+## 6. Scale: তিনটি থেকে পাঁচটি replica
 
-Traffic বাড়লে Deployment-এর replica count বাড়াতে পারি:
+Traffic বাড়লে Deployment-এর desired replica count বাড়াতে পারি:
 
-```bash
+~~~bash
 kubectl scale deployment/menu-web --replicas=5 -n bytebistro
 kubectl get deployment,replicaset,pods -n bytebistro
-```
+~~~
 
-এখানে পাঁচটি replica চাওয়া হয়েছে। কিন্তু Node-এ পর্যাপ্ত CPU/memory না থাকলে সব Pod schedule নাও হতে পারে। Replica count বাড়ানো মানেই নতুন VM বা Node তৈরি হওয়া নয়। Infrastructure scaling আলাদা mechanism; সেটি পরে শিখব।
+এখানে পাঁচটি replica চাওয়া হয়েছে। Deployment controller নতুন desired count দেখে ReplicaSet-এর replica count পরিবর্তন করে; ReplicaSet controller অতিরিক্ত Pod তৈরি করে।
 
-## 8. Rolling update: নতুন version ধীরে release
+Node-এ পর্যাপ্ত CPU/memory না থাকলে সব Pod schedule নাও হতে পারে। Replica count বাড়ানো মানেই নতুন VM বা Node তৈরি হওয়া নয়। Infrastructure scaling আলাদা mechanism; সেটি পরে শিখব।
 
-ByteBistro-এর নতুন release এসেছে। সব Pod একসঙ্গে বন্ধ করে নতুন version চালালে downtime হতে পারে। Deployment rolling update-এর মাধ্যমে পুরোনো Pod ধীরে ধীরে বদলে নতুন Pod চালু করতে পারে।
+## 7. Rolling update: নতুন version ধীরে release
 
-```mermaid
+ByteBistro-এর নতুন release এসেছে। সব Pod একসঙ্গে বন্ধ করে নতুন version চালালে downtime হতে পারে। Deployment-এর **RollingUpdate** strategy পুরোনো Pod ধাপে ধাপে কমিয়ে নতুন Pod চালু করতে পারে।
+
+~~~mermaid
 flowchart TD
-  A[Deployment v1: 3 Pods] --> B[New ReplicaSet v2]
-  B --> C[Create new Pod]
-  C --> D[Wait for availability]
-  D --> E[Reduce old ReplicaSet]
-  E --> F[Rollout complete]
-```
+  A["Deployment v1: 3 Pods"] --> B["Create ReplicaSet v2"]
+  B --> C["Start new Pod"]
+  C --> D["Wait until Pod is available"]
+  D --> E["Scale down old ReplicaSet"]
+  E --> F["Repeat until rollout completes"]
+~~~
+
+Rolling update কতগুলো অতিরিক্ত Pod তৈরি করতে পারবে এবং কতগুলো Pod unavailable হতে পারবে, তা দুটি setting দিয়ে নিয়ন্ত্রণ করা যায়:
+
+- **maxSurge:** Desired replica count-এর বাইরে rollout চলাকালে সর্বোচ্চ কতটি অতিরিক্ত Pod তৈরি করা যাবে।
+- **maxUnavailable:** Rollout চলাকালে desired replica count-এর তুলনায় সর্বোচ্চ কতটি Pod unavailable থাকতে পারবে।
+
+যেমন তিনটি replica-র Deployment-এ `maxSurge: 1` ও `maxUnavailable: 0` হলে rollout-এর সময় একটি অতিরিক্ত Pod তৈরি করা যাবে, কিন্তু Deployment ইচ্ছাকৃতভাবে available Pod-এর সংখ্যা তিনের নিচে নামাবে না। নতুন Pod available না হলে rollout আটকে থাকতে পারে। এর জন্য Node-এ অতিরিক্ত resource capacity-ও দরকার।
 
 Image update করতে:
 
-```bash
+~~~bash
 kubectl set image deployment/menu-web web=nginx:1.27-alpine -n bytebistro
 kubectl rollout status deployment/menu-web -n bytebistro
-```
+~~~
 
-Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, resource capacity ও dependency-এর অবস্থা গুরুত্বপূর্ণ। Readiness probe পরে আলাদা অধ্যায়ে বিস্তারিত শিখব।
+Pod template-এ image-এর মতো কোনো field পরিবর্তন হলে Deployment নতুন ReplicaSet তৈরি করে। শুধু `replicas` count পরিবর্তন করলে নতুন version তৈরি হয় না।
 
-## 9. Rollback: আগের version-এ ফিরে যাওয়া
+Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, resource capacity ও dependency-এর অবস্থা গুরুত্বপূর্ণ। Readiness probe না থাকলে Kubernetes সাধারণত container running হলেই সেটিকে ready হিসেবে বিবেচনা করতে পারে; application সত্যিই request serve করার মতো প্রস্তুত কি না, সেটি আলাদাভাবে যাচাই নাও হতে পারে। Readiness probe Chapter 08-এ শিখব।
+
+## 8. Rollback: আগের version-এ ফিরে যাওয়া
 
 নতুন release সমস্যা তৈরি করলে Deployment-এর আগের revision-এ ফিরে যেতে পারি:
 
-```bash
+~~~bash
 kubectl rollout history deployment/menu-web -n bytebistro
 kubectl rollout undo deployment/menu-web -n bytebistro
 kubectl rollout status deployment/menu-web -n bytebistro
-```
+~~~
 
-Rollback Deployment-এর Pod template আগের revision-এ ফেরায়। Database migration বা external side effect নিজে থেকে reverse করে না।
+Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। যেমন আগের image version আবার চালু হতে পারে। কিন্তু Database migration, external API call বা application-এর তৈরি করা data নিজে থেকে reverse হয় না। তাই application rollback করলেই পুরো system আগের অবস্থায় ফিরে যাবে, এমন ধরে নেওয়া যাবে না।
 
-## 10. Lab: ByteBistro-এর workload resilient করো
+## 9. Lab: ByteBistro-এর workload resilient করো
 
 [Lab 03: Deployment, scaling, self-healing ও rollout](labs/03-deployment-replicaset.md)
 
 Lab-এ:
-1. Namespace-এ Deployment তৈরি করবে।
-2. Deployment, ReplicaSet ও Pod-এর সম্পর্ক দেখবে।
+1. আলাদা Namespace-এ Deployment তৈরি করবে।
+2. Deployment, ReplicaSet ও Pod-এর ownership relationship দেখবে।
 3. একটি Pod delete করে replacement observe করবে।
 4. Replica count বাড়াবে ও কমাবে।
-5. Image update করে rollout দেখবে।
-6. Rollback করে আগের revision-এ ফিরবে।
+5. Image update করে rolling rollout দেখবে।
+6. Rollback করে আগের image version ফিরেছে কি না যাচাই করবে।
 
 ## Checkpoint
 
-1. Standalone Pod delete হলে replacement নিশ্চিত নয় কেন?
+1. Replica বলতে কী বোঝায়? Desired replica count কি Ready Pod-এর নিশ্চয়তা দেয়?
 2. ReplicaSet-এর দায়িত্ব কী?
 3. Deployment কেন ReplicaSet ব্যবহার করে?
 4. Selector ও Pod template label-এর মধ্যে সম্পর্ক কী?
 5. Desired replicas 3 হলেও Ready Pod কম থাকতে পারে কেন?
 6. Scaling application replica বাড়ায়, Node নয়। কেন?
-7. Rolling update কীভাবে কাজ করে?
-8. Rollback কী ফিরিয়ে আনে, আর কী ফিরিয়ে আনে না?
+7. `maxSurge` ও `maxUnavailable` rollout-এ কী নিয়ন্ত্রণ করে?
+8. Readiness probe ছাড়া rolling update-এর কী সীমাবদ্ধতা থাকে?
+9. Rollback কী ফিরিয়ে আনে, আর কী ফিরিয়ে আনে না?
 
 ## Key Takeaways
 
@@ -204,7 +241,7 @@ Lab-এ:
 
 [Chapter 04: Kubernetes Networking](../04-kubernetes-networking/README.md)
 
-এখন একাধিক Pod চলছে। কিন্তু Pod-এর IP পরিবর্তন হতে পারে এবং User-দের প্রতিটি Pod-এর address জানা উচিত নয়। পরের অধ্যায়ে Service কীভাবে stable access দেয়, তা শিখব।
+এখন ByteBistro-এর একাধিক Pod চলছে। কিন্তু Pod-এর IP পরিবর্তন হতে পারে এবং User-দের প্রতিটি Pod-এর address জানা উচিত নয়। পরের অধ্যায়ে Service কীভাবে stable access দেয়, তা শিখব।
 
 ## Further Reading
 
