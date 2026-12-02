@@ -2,13 +2,14 @@
 
 এই lab-এ Deployment তৈরি করে Deployment → ReplicaSet → Pod relationship observe করব। তারপর Pod delete, scale, image update ও rollback করে controller behavior দেখব।
 
-**Safety:** কেবল নিজের local Minikube cluster-এ চালাও। ভুল cluster-এ resource তৈরি এড়াতে active context যাচাই করো। Cleanup শুধু এই lab-এর `workload-lab` Deployment মুছবে।
+**Safety:** কেবল নিজের local Minikube cluster-এ চালাও। এই lab `workload-lab` নামে আলাদা namespace তৈরি করবে, যাতে অন্য workload-এর সঙ্গে নাম বা selector collision না হয়। Cleanup শুধু এই namespace এবং এর ভেতরের resource মুছবে।
 
 [← Chapter 03: Workloads](../README.md)
 
 ## 1. Context ও cluster যাচাই
 
 ```bash
+minikube status -p minikube
 kubectl config get-contexts
 kubectl config current-context
 ```
@@ -21,7 +22,7 @@ kubectl config current-context
 kubectl get nodes
 ```
 
-`minikube` context না থাকলে lab চালিও না। আগে Chapter 00-এর environment setup সম্পন্ন করো।
+`minikube` context না থাকলে বা Minikube cluster চালু না থাকলে lab চালিও না। `kubectl get nodes`-এ Node `Ready` কি না দেখো। আগে Chapter 00-এর environment setup সম্পন্ন করো।
 
 ## 2. Deployment manifest তৈরি
 
@@ -31,6 +32,11 @@ Lab-এর directory-তে একটি file তৈরি করো:
 
 ```bash
 cat > workload-lab.yaml <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: workload-lab
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -71,24 +77,24 @@ Manifest review করে তারপর Apply এবং observe:
 
 ```bash
 kubectl apply -f workload-lab.yaml
-kubectl rollout status deployment/workload-lab
-kubectl get deployment,rs,pods -l app=workload-lab -o wide
+kubectl rollout status deployment/workload-lab -n workload-lab -n workload-lab
+kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab -o wide
 ```
 
-একটি Deployment, একটি ReplicaSet ও তিনটি Pod দেখতে পাওয়ার কথা। Resource ready হতে সময় লাগতে পারে।
+একটি Namespace, একটি Deployment, একটি ReplicaSet ও তিনটি Pod দেখতে পাওয়ার কথা। Resource ready হতে সময় লাগতে পারে। Namespace আলাদা রাখায় cleanup অন্য workload-কে প্রভাবিত করবে না।
 
 ## 3. Ownership ও template inspect করো
 
 ```bash
-kubectl describe deployment workload-lab
-kubectl get rs -l app=workload-lab
-kubectl get pods -l app=workload-lab --show-labels
+kubectl describe deployment workload-lab -n workload-lab
+kubectl get rs -n workload-lab -l app=workload-lab
+kubectl get pods -n workload-lab -l app=workload-lab --show-labels
 ```
 
 Pod owner reference এবং ReplicaSet-এর label/template-এর relationship inspect করতে:
 
 ```bash
-kubectl get pods -l app=workload-lab -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].name}{" uid="}{.metadata.uid}{"\n"}{end}'
+kubectl get pods -n workload-lab -l app=workload-lab -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].name}{" uid="}{.metadata.uid}{"\n"}{end}'
 ```
 
 প্রতিটি Pod কোন ReplicaSet-এর owned, এবং Pod নামগুলো কেন একই prefix-এর, তা explain করার চেষ্টা করো।
@@ -104,8 +110,8 @@ kubectl get pods -l app=workload-lab
 একটি Pod delete করো (নিচের command-এ actual Pod name বসাও)। নিশ্চিত হও নামটি `workload-lab` label-এর Pod থেকেই নেওয়া:
 
 ```bash
-kubectl delete pod <pod-name>
-kubectl get pods -l app=workload-lab -w
+kubectl delete pod <pod-name> -n workload-lab
+kubectl get pods -n workload-lab -l app=workload-lab -w
 ```
 
 Watch শেষ করতে Ctrl+C চাপো। নতুন Pod আসতে পারে, তার UID/name পুরোনো Pod-এর থেকে আলাদা হবে। Deployment/ReplicaSet desired count পূরণের চেষ্টা করছে।
@@ -113,9 +119,9 @@ Watch শেষ করতে Ctrl+C চাপো। নতুন Pod আসত�
 ## 5. Scale up ও down
 
 ```bash
-kubectl scale deployment/workload-lab --replicas=5
-kubectl get deployment,rs,pods -l app=workload-lab
-kubectl scale deployment/workload-lab --replicas=2
+kubectl scale deployment/workload-lab --replicas=5 -n workload-lab
+kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab
+kubectl scale deployment/workload-lab --replicas=2 -n workload-lab
 kubectl get deployment,rs,pods -l app=workload-lab
 ```
 
@@ -126,14 +132,15 @@ kubectl get deployment,rs,pods -l app=workload-lab
 Image version পরিবর্তন করো:
 
 ```bash
-kubectl set image deployment/workload-lab web=nginx:1.28
+kubectl set image deployment/workload-lab web=nginx:1.28 -n workload-lab
 kubectl rollout status deployment/workload-lab
 kubectl get deployment,rs,pods -l app=workload-lab
-kubectl rollout history deployment/workload-lab
+kubectl rollout history deployment/workload-lab -n workload-lab
 ```
 
 Observe করো:
 - নতুন ReplicaSet তৈরি হয়েছে কি?
+- নতুন Pod Ready না হওয়া পর্যন্ত rollout কেন এগোতে নাও পারে? এই Deployment-এ readiness probe না থাকার সীমাবদ্ধতা কী?
 - পুরোনো ও নতুন ReplicaSet কিছু সময় একসঙ্গে ছিল কি?
 - নতুন Pod ready হওয়া এবং পুরোনো Pod কমানোর ক্রম কী?
 - Rollout শেষে কত replica আছে?
@@ -141,7 +148,7 @@ Observe করো:
 ## 7. Rollback
 
 ```bash
-kubectl rollout undo deployment/workload-lab
+kubectl rollout undo deployment/workload-lab -n workload-lab
 kubectl rollout status deployment/workload-lab
 kubectl rollout history deployment/workload-lab
 kubectl get deployment,rs,pods -l app=workload-lab
@@ -150,7 +157,7 @@ kubectl get deployment,rs,pods -l app=workload-lab
 Rollback-এর পর Deployment template কোন image version-এ আছে তা inspect করো:
 
 ```bash
-kubectl get deployment workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+kubectl get deployment workload-lab -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 ```
 
 Rollback application data বা external side effect reverse করে না; এটি Deployment revision ফিরিয়ে দেয় এবং controller নতুন desired template reconcile করে।
@@ -161,7 +168,7 @@ Deployment status এবং event observe করো:
 
 ```bash
 kubectl describe deployment workload-lab
-kubectl get events --sort-by=.metadata.creationTimestamp
+kubectl get events -n workload-lab --sort-by=.metadata.creationTimestamp
 ```
 
 কোন Pod Pending/NotReady হলে তার describe output-এ event খুঁজে দেখো। Cluster resource কম থাকলে experiment-টি skip করতে পারো। এই lab-এর resource request ছোট রাখা হয়েছে, কিন্তু cluster capacity environment অনুযায়ী আলাদা।
@@ -169,10 +176,10 @@ kubectl get events --sort-by=.metadata.creationTimestamp
 ## 9. Cleanup
 
 ```bash
-kubectl delete deployment workload-lab
+kubectl delete namespace workload-lab
 ```
 
-Deployment delete হলে তার managed ReplicaSet ও Pods cascading deletion-এ delete হওয়ার কথা। Verify:
+Namespace delete হলে এর Deployment, managed ReplicaSet ও Pods-সহ namespaced resource cascading deletion-এ delete হবে। Verify:
 
 ```bash
 kubectl get deployment,rs,pods -l app=workload-lab
