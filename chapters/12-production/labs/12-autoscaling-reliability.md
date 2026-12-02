@@ -168,7 +168,6 @@ PDB-এর status-এ `currentHealthy`, `desiredHealthy` ও `disruptionsAllowed
 
 PDB Eviction API ব্যবহার করা voluntary disruption-এ প্রযোজ্য; `kubectl drain` এটির সঙ্গে কাজ করে। সরাসরি `kubectl delete pod` PDB দ্বারা সাধারণত আটকায় না, এবং Deployment rolling update PDB নয়, নিজস্ব rollout strategy দিয়ে নিয়ন্ত্রিত হয়। PDB involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে, তাই এখানে drain experiment চালাব না.
 
-PDB voluntary disruption/eviction-এ প্রযোজ্য। এটি involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে।
 
 ## 6. Observe ও cleanup
 
