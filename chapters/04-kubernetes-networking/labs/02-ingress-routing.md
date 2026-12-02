@@ -255,7 +255,7 @@ Minikube Node IP বের করো:
 minikube ip -p ingress-lab
 ~~~
 
-Traefik addon Node-এর port 80 ও 443-এ `hostPort` দিয়ে request গ্রহণ করে। Minikube-এর Traefik addon documentation অনুযায়ী Node IP ব্যবহার করেই application access করা যায়। Host machine থেকে test করো:
+Traefik addon Node-এর port 80 ও 443-এ `hostPort` দিয়ে request গ্রহণ করে। Minikube-এর Traefik addon documentation অনুযায়ী Node IP ব্যবহার করেই application access করা যায়। Docker driver-এর Linux host-এ Node IP সাধারণত সরাসরি reachable; অন্য OS/driver-এ route আলাদা হতে পারে। Host machine থেকে test করো:
 
 ~~~bash
 IP=$(minikube ip -p ingress-lab)
@@ -266,7 +266,7 @@ curl -i -H "Host: shop.local" "http://$IP/apix"
 curl -i -H "Host: admin.local" "http://$IP/"
 ~~~
 
-Response-এ request কোন application Pod serve করেছে তা দেখতে পাবে। `shop.local/api` backend Service-এ যাবে, `shop.local/` frontend Service-এ যাবে। `shop.local/apix`-ও frontend-এ যাওয়ার কথা, কারণ Kubernetes-এর `Prefix` path matching arbitrary string prefix নয়, path element অনুযায়ী হয়।
+Response-এ request কোন application Pod serve করেছে তা দেখতে পাবে। `shop.local/api` backend Service-এ যাবে, `shop.local/` frontend Service-এ যাবে। `shop.local/apix` frontend-এ যাওয়ার কথা, কারণ Kubernetes-এর `Prefix` path matching arbitrary string prefix নয়, path element অনুযায়ী হয়: `/api` path `/apix`-এর prefix match করে না।
 
 এখানে আমরা DNS বা `/etc/hosts` পরিবর্তন করিনি। `curl`-এর Host header দিয়েই virtual host পরীক্ষা করেছি। চাইলে `--resolve` ব্যবহার করে hostname-সহ request পাঠাতে পারো, তাতেও global hosts file edit করতে হবে না:
 
@@ -342,7 +342,7 @@ curl --cacert shop.local.crt \
 
 এখানে `--cacert shop.local.crt` দিয়ে client-কে এই self-signed certificate-টিকে trusted certificate হিসেবে গ্রহণ করতে বলছি। এতে certificate-এর SAN hostname-এর সঙ্গে মেলে কি না যাচাই বন্ধ হচ্ছে না। Production environment-এ trusted CA থেকে issue করা certificate ব্যবহার করতে হবে।
 
-এই lab-এ TLS Traefik-এ terminate হচ্ছে। Traefik থেকে backend Service-এ request সাধারণত HTTP-তে যাচ্ছে। Backend পর্যন্ত encryption দরকার হলে সেটি আলাদা করে configure করতে হবে।
+এই lab-এ TLS Traefik-এ terminate হচ্ছে। Traefik থেকে backend Service-এ request সাধারণত HTTP-তে যাচ্ছে। Backend পর্যন্ত encryption দরকার হলে সেটি আলাদা করে configure করতে হবে। TLS Secret-টি `ingress-lab` namespace-এ Ingress-এর একই namespace-এ তৈরি হয়েছে, কারণ Ingress cross-namespace Secret reference করতে পারে না।
 
 ## 9. Cleanup
 
@@ -351,9 +351,11 @@ curl --cacert shop.local.crt \
 ~~~bash
 rm -f shop.local.key shop.local.crt
 minikube delete -p ingress-lab
+kubectl config use-context minikube
+kubectl config current-context
 ~~~
 
-এটি default `minikube` profile বা অন্য Minikube profile মুছবে না। চাইলে delete করার আগে `kubectl delete namespace ingress-lab` চালিয়ে namespaced application resource আলাদাভাবে remove করতে পারো, তবে profile delete করলে সেটি প্রয়োজন নেই।
+এটি default `minikube` profile বা অন্য Minikube profile মুছবে না। Profile delete করার পর `kubectl` context `ingress-lab`-কে refer করতে পারে, যদিও cluster আর নেই। তাই শেষে default `minikube` context-এ ফিরে যাচ্ছি।
 
 ## Troubleshooting
 
