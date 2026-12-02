@@ -2,7 +2,7 @@
 
 [← Chapter 09](../README.md)
 
-এই lab-এ namespace-scoped QA reader identity তৈরি করব। Role-এর permission কী allow করে এবং কী allow করে না, তা `kubectl auth can-i` দিয়ে যাচাই করব। এরপর ServiceAccount-কে শুধু Pod list permission দেব।
+এই Lab-এ একটি Namespace-এর মধ্যে QA reader-এর permission তৈরি করব। `kubectl auth can-i` command দিয়ে পরীক্ষা করব, Role কোন কাজের অনুমতি দেয় আর কোন কাজের অনুমতি দেয় না। এরপর একটি ServiceAccount-কে শুধু Pod list করার permission দেব।
 
 > **Safety:** সব namespaced resource `rbac-lab` namespace-এ। ClusterRoleBinding তৈরি করা হবে না। Lab user identity হলো Kubernetes authorization check-এর test subject; এটি বাস্তব login credential তৈরি করে না।
 
@@ -14,7 +14,7 @@ kubectl get nodes
 kubectl get namespace rbac-lab
 ```
 
-Context `minikube` না হলে আগে `kubectl config use-context minikube` করো।
+Current context `minikube` না হলে `kubectl config use-context minikube` চালাও। এরপর `kubectl config current-context` দিয়ে যাচাই করো এবং Node-এর status `Ready` কি না দেখো।
 
 Namespace `rbac-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না।
 
@@ -82,7 +82,7 @@ kubectl auth can-i get secrets -n rbac-lab --as=qa-engineer
 kubectl auth can-i list pods -n default --as=qa-engineer
 ```
 
-প্রথম দুইটি yes হওয়া উচিত। Delete, Secret read এবং অন্য Namespace-এর Pod list no হবে। `qa-engineer` এখানে RoleBinding-এর subject identity; এটি real login user নয়। `--as` impersonation ব্যবহার করে API Server-কে ওই identity হিসেবে authorization পরীক্ষা করতে বলা হচ্ছে। এর জন্য current identity-এর impersonate permission থাকতে হবে; Minikube-এর admin context-এ সাধারণত এটি থাকে।
+প্রথম দুটি command-এর output `yes` হওয়ার কথা। Pod delete, Secret read এবং অন্য Namespace-এর Pod list করার ক্ষেত্রে output `no` হওয়া উচিত। এখানে `qa-engineer` হলো RoleBinding-এর subject identity, কোনো বাস্তব login account নয়। `--as` flag দিয়ে impersonation করা হচ্ছে, অর্থাৎ API Server-কে বলা হচ্ছে যেন permission check-টি ওই identity-এর হয়ে করে। এর জন্য current identity-এর impersonate permission থাকতে হবে; Minikube-এর admin context-এ সাধারণত এটি থাকে।
 
 ## 4. ServiceAccount ও সীমিত permission
 
@@ -142,7 +142,7 @@ kubectl auth can-i list pods -n rbac-lab --as=system:serviceaccount:rbac-lab:ord
 kubectl auth can-i get secrets -n rbac-lab --as=system:serviceaccount:rbac-lab:order-reader
 ```
 
-ServiceAccount identity-এর Pod list permission yes এবং Secret read permission no হওয়া উচিত। এটি impersonation-based RBAC check; বাস্তব Pod থেকে API request পাঠানো নয়। `automountServiceAccountToken: false` Pod-এ token auto-mount বন্ধ করে। তাই RBAC permission থাকলেও token ছাড়া application API request authenticate করতে পারবে না। Workload-এর API access প্রয়োজন হলে supported projected token configure করতে হবে।
+ServiceAccount identity-এর জন্য Pod list permission `yes` এবং Secret read permission `no` হওয়ার কথা। মনে রেখো, এটি impersonation ব্যবহার করে authorization পরীক্ষা করছে। Pod-এর ভেতর থেকে বাস্তবে API request পাঠাচ্ছে না। `automountServiceAccountToken: false` Pod-এ token auto-mount বন্ধ করে। তাই RBAC permission থাকলেও token ছাড়া application API request authenticate করতে পারবে না। Workload-এর API access প্রয়োজন হলে supported projected token configure করতে হবে।
 
 ## 5. Cleanup
 
@@ -152,7 +152,7 @@ kubectl wait --for=delete namespace/rbac-lab --timeout=60s
 kubectl get namespace rbac-lab
 ```
 
-Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
+Namespace delete করার আগে নিশ্চিত হও, এর মধ্যে এই Lab ছাড়া অন্য কোনো প্রয়োজনীয় resource নেই।
 
 ## Checkpoint
 
