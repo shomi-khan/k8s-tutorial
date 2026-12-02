@@ -11,10 +11,25 @@
 ```bash
 kubectl config current-context
 kubectl get nodes
-kubectl create namespace rbac-lab
+kubectl get namespace rbac-lab
 ```
 
 Context `minikube` না হলে আগে `kubectl config use-context minikube` করো।
+
+Namespace `rbac-lab` আগে থেকেই থাকলে resource inspect করো:
+
+```bash
+kubectl get all,configmap,secret,pvc,serviceaccount,roles,rolebindings -n rbac-lab
+```
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+```bash
+kubectl delete namespace rbac-lab
+kubectl wait --for=delete namespace/rbac-lab --timeout=60s
+```
+
+Namespace না থাকলে পরের ধাপে যাও।
 
 ## 2. Role ও RoleBinding তৈরি
 
@@ -65,7 +80,7 @@ kubectl auth can-i get secrets -n rbac-lab --as=qa-engineer
 kubectl auth can-i list pods -n default --as=qa-engineer
 ```
 
-প্রথম দুইটি yes হওয়া উচিত। Delete, Secret read এবং অন্য namespace-এর Pod list no হবে। Impersonation-এর জন্য তোমার current identity-এর impersonate permission থাকতে হবে; Minikube-এর admin context-এ সাধারণত এটি থাকে।
+প্রথম দুইটি yes হওয়া উচিত। Delete, Secret read এবং অন্য Namespace-এর Pod list no হবে। `qa-engineer` এখানে RoleBinding-এর subject identity; এটি real login user নয়। `--as` impersonation ব্যবহার করে API Server-কে ওই identity হিসেবে authorization পরীক্ষা করতে বলা হচ্ছে। এর জন্য current identity-এর impersonate permission থাকতে হবে; Minikube-এর admin context-এ সাধারণত এটি থাকে।
 
 ## 4. ServiceAccount ও সীমিত permission
 
@@ -110,13 +125,16 @@ kubectl auth can-i list pods -n rbac-lab --as=system:serviceaccount:rbac-lab:ord
 kubectl auth can-i get secrets -n rbac-lab --as=system:serviceaccount:rbac-lab:order-reader
 ```
 
-Pod reader identity Pod list করতে পারবে, Secret read করতে পারবে না। `automountServiceAccountToken: false` Pod-এ token auto-mount বন্ধ করে; workload-এর API access প্রয়োজন হলে projected token explicitly configure করতে হবে।
+ServiceAccount identity-এর Pod list permission yes এবং Secret read permission no হওয়া উচিত। এটি impersonation-based RBAC check; বাস্তব Pod থেকে API request পাঠানো নয়। `automountServiceAccountToken: false` Pod-এ token auto-mount বন্ধ করে। তাই RBAC permission থাকলেও token ছাড়া application API request authenticate করতে পারবে না। Workload-এর API access প্রয়োজন হলে supported projected token configure করতে হবে।
 
 ## 5. Cleanup
 
 ```bash
 kubectl delete namespace rbac-lab
+kubectl get namespace rbac-lab
 ```
+
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
 
 ## Checkpoint
 
