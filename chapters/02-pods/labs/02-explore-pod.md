@@ -125,7 +125,7 @@ Phase `Running` হলেই Ready condition True হবে, এমন নয়।
 kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/
 ~~~
 
-whoami server welcome HTML পাওয়া উচিত। Helper container-এর `127.0.0.1` একই Pod-এর network namespace ব্যবহার করছে। তাই সেটি web container-এর port 80-এ পৌঁছাতে পারছে।
+whoami server-এর plain-text HTTP response পাওয়া উচিত। Response-এ request ও container-এর তথ্য দেখতে পাবে। Helper container-এর `127.0.0.1` একই Pod-এর network namespace ব্যবহার করছে। তাই সেটি web container-এর port 80-এ পৌঁছাতে পারছে।
 
 এখানে দুই container আলাদা Pod-এ থাকলে তাদের localhost আলাদা হতো। তখন localhost দিয়ে একে অপরকে পাওয়া যেত না।
 
