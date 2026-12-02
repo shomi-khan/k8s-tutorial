@@ -17,7 +17,7 @@ kubectl describe node
 Node-এর Conditions, Capacity, Allocatable ও Non-terminated Pods অংশ দেখো।
 
 - **Capacity:** Node-এর মোট resource capacity।
-- **Allocatable:** Kubernetes workload-কে দেওয়ার জন্য Node-এ available resource। সব capacity workload-কে দেওয়া যায় না; system component-এর জন্যও resource লাগে।
+- **Allocatable:** system reservation বাদ দেওয়ার পর Kubernetes workload-এর Pod-গুলোর জন্য সর্বোচ্চ যে resource budget বরাদ্দ করা যায়। এটি এই মুহূর্তে কত resource ফাঁকা আছে, তা বোঝায় না।
 - **Conditions:** Node Ready কি না এবং disk/memory pressure-এর মতো অবস্থা।
 
 Node `Ready` মানে Node Kubernetes-এর কাছে usable; এটি প্রতিটি application healthy, এমন নিশ্চয়তা নয়।
@@ -57,8 +57,8 @@ flowchart TB
 
 ~~~bash
 docker ps
-minikube ssh -- crictl pods
-minikube ssh -- crictl ps
+minikube ssh -- sudo crictl pods
+minikube ssh -- sudo crictl ps
 kubectl get pods -A -o wide
 ~~~
 
