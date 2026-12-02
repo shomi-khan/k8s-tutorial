@@ -37,6 +37,8 @@ flowchart TD
   P --> DB[("Database")]
 ~~~
 
+Database হলো এমন একটি system যেখানে application প্রয়োজনীয় data সংরক্ষণ করে। ByteBistro-র Backend menu ও order-এর তথ্য পড়তে বা লিখতে Database-এর সঙ্গে যোগাযোগ করে। Diagram-এ Database আলাদা দেখানো হয়েছে, কারণ Backend process আর data store একই জিনিস নয়।
+
 Virtual Machine (VM) হলো software দিয়ে তৈরি একটি আলাদা computer environment। এর নিজের Operating System থাকতে পারে। ByteBistro-র Backend process সেই Operating System-এর উপর চলে।
 
 এখন পর্যন্ত সব ঠিক আছে। কিন্তু কয়েক মাস পর customer বাড়তে শুরু করল।
