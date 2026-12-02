@@ -140,7 +140,7 @@ spec:
 ```bash
 kubectl apply -f app-identity.yaml
 kubectl wait --for=condition=Ready pod/identity-check -n rbac-lab --timeout=120s
-kubectl get pod identity-check -n rbac-lab -o jsonpath='{.spec.serviceAccountName}{"\\n"}'
+kubectl get pod identity-check -n rbac-lab -o jsonpath='{.spec.serviceAccountName}'
 kubectl exec identity-check -n rbac-lab -- sh -c 'if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "token mounted"; else echo "token not mounted"; fi'
 kubectl auth can-i list pods -n rbac-lab --as=system:serviceaccount:rbac-lab:order-reader
 kubectl auth can-i get secrets -n rbac-lab --as=system:serviceaccount:rbac-lab:order-reader
