@@ -2,27 +2,36 @@
 
 [← Tutorial home](../../README.md) · [← Chapter 04: Networking](../04-kubernetes-networking/README.md)
 
-ByteBistro এখন cluster-এর ভেতরে চলছে এবং User-রা Service দিয়ে application-এ পৌঁছাতে পারছে। এবার নতুন release এল। Development environment-এ Backend database-এর address এক রকম, staging-এ আরেক রকম, production-এ অন্য রকম। প্রতিটি environment-এর জন্য image rebuild করতে চাই না। আবার database password application image বা Git repository-তে রাখাও নিরাপদ নয়।
+ByteBistro এখন Kubernetes-এ চলছে। Frontend Service দিয়ে Backend-এ request পাঠাতে পারছে। এবার নতুন release এল। Development environment-এ Backend-এর database address এক রকম, staging-এ আরেক রকম, production-এ অন্য রকম।
 
-এই chapter-এ শিখব application image থেকে configuration আলাদা রাখতে Kubernetes কী দেয়।
+প্রতিটি environment-এর জন্য আলাদা image বানাতে চাই না। আবার database password application image বা Git repository-তে রাখাও নিরাপদ নয়।
 
-## 1. Configuration কেন আলাদা?
+তাহলে একই application image-কে environment অনুযায়ী আলাদা configuration কীভাবে দেব?
 
-একই application binary বিভিন্ন environment-এ চলতে পারে, কিন্তু environment অনুযায়ী কিছু value বদলায়:
+Kubernetes-এ এর জন্য **ConfigMap** এবং **Secret** আছে।
 
-- Database host ও port
-- Feature flag
-- Log level
-- External API endpoint
-- Credential ও token
+## 1. Application configuration image থেকে আলাদা কেন?
 
-এই value-গুলো code-এর মধ্যে hard-code করলে environment বদলাতে code rebuild বা edit করতে হয়। Configuration আলাদা রাখলে একই image বিভিন্ন environment-এ deploy করা যায়।
+একটি application-এর code বা binary সাধারণত সব environment-এ একই থাকতে পারে। কিন্তু application কোন database-এ connect করবে, কতটা detail log করবে, কোন feature চালু থাকবে, এসব environment অনুযায়ী বদলাতে পারে।
+
+যেমন:
+
+| Setting | Development | Production |
+|---|---|---|
+| `APP_ENV` | development | production |
+| `LOG_LEVEL` | debug | warn |
+| `DATABASE_HOST` | local database | production database |
+| `DATABASE_PASSWORD` | dummy password | production credential |
+
+এই value-গুলো code-এর মধ্যে hard-code করলে environment বদলানোর জন্য code edit বা rebuild করতে হতে পারে। Configuration আলাদা রাখলে একই image বিভিন্ন environment-এ deploy করা যায়।
+
+Configuration-এর সব value কিন্তু একই ধরনের নয়। Log level বা database hostname sensitive নয়; password বা API token sensitive। এই পার্থক্য থেকেই ConfigMap ও Secret-এর প্রয়োজন।
 
 ## 2. ConfigMap: sensitive নয় এমন configuration
 
-**ConfigMap** key-value configuration সংরক্ষণের Kubernetes resource। এটি Secret নয়। উদাহরণ:
+**ConfigMap** হলো Kubernetes API resource, যেখানে non-sensitive configuration key-value আকারে রাখা যায়। যেমন:
 
-```yaml
+~~~yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -31,32 +40,35 @@ metadata:
 data:
   APP_ENV: "production"
   LOG_LEVEL: "info"
-  DATABASE_HOST: "postgres.bytebistro.svc"
+  DATABASE_HOST: "postgres.bytebistro.svc.cluster.local"
   app.yaml: |
     menu:
       currency: BDT
       allow_guest_checkout: false
-```
+~~~
 
-ConfigMap-এর value container-এ environment variable হিসেবে বা file হিসেবে mount করা যায়।
+এখানে `data`-তে সাধারণ text value রাখা হয়েছে। `app.yaml` একটি file-এর content হিসেবে সংরক্ষিত। ConfigMap-এ password, API token বা private key রাখা উচিত নয়।
 
-```mermaid
+ConfigMap-এর value Pod-এ দুইভাবে পৌঁছাতে পারে:
+
+1. Environment variable হিসেবে।
+2. Container-এর filesystem-এ file হিসেবে mount করে।
+
+~~~mermaid
 flowchart LR
   CM["ConfigMap"] --> ENV["Environment variables"]
   CM --> FILE["Mounted configuration files"]
   ENV --> APP["Backend process"]
   FILE --> APP
-```
+~~~
 
-Environment variable process start হওয়ার সময় environment-এর অংশ হয়। ConfigMap update করলেই চলমান process-এর environment variable বদলে যায় না। নতুন Pod তৈরি বা restart লাগতে পারে।
-
-Volume হিসেবে mount করা ConfigMap file kubelet-এর মাধ্যমে eventually update হতে পারে। Application-কে file আবার read করতে জানতে হবে। `subPath` দিয়ে mount করলে automatic update হয় না।
+Environment variable application process শুরু হওয়ার সময় তার environment-এর অংশ হয়। Mounted file application filesystem-এ পাওয়া যায়, তাই application চাইলে file আবার পড়ে configuration reload করতে পারে।
 
 ## 3. Secret: sensitive configuration
 
 Password, API token বা private key-এর মতো data-এর জন্য Kubernetes **Secret** resource দেয়।
 
-```yaml
+~~~yaml
 apiVersion: v1
 kind: Secret
 metadata:
@@ -66,22 +78,31 @@ type: Opaque
 stringData:
   DATABASE_USER: "bytebistro_app"
   DATABASE_PASSWORD: "local-lab-only"
-```
+~~~
 
-Secret manifest-এ `stringData` ব্যবহার করলে plain text input API Server-এ পাঠানোর সময় `data` representation-এ convert হয়। Secret-এর `data` field-এ Base64 encoding দেখা যায়, কিন্তু **Base64 encryption নয়**।
+এখানে `stringData` ব্যবহার করেছি, যাতে manifest-এ plain text value লেখা যায়। API Server এটি Secret-এর `data` representation-এ convert করে। Secret-এর `data` field-এ value Base64 encoded আকারে দেখা যায়।
 
-Secret ব্যবহার করলেই data স্বয়ংক্রিয়ভাবে সব জায়গায় encrypted হয়ে যায় না। Production cluster-এ:
-- etcd encryption at rest configure করা দরকার।
-- RBAC দিয়ে Secret read permission সীমিত করতে হবে।
-- Application log বা command output-এ secret print করা যাবে না।
-- External secret manager integration বিবেচনা করতে হবে।
-- Secret repository-তে commit করা যাবে না।
+কিন্তু **Base64 encryption নয়**। এটি reversible encoding; যার কাছে encoded value আছে, সে সহজেই original value বের করতে পারে। তাই Base64 দেখে Secret নিরাপদ মনে করা যাবে না।
+
+Secret একটি Kubernetes resource, পূর্ণাঙ্গ secret-management system নয়। Secret তৈরি করলেই data স্বয়ংক্রিয়ভাবে encrypted হয়ে যায় না বা কে পড়তে পারবে তা সীমিত হয়ে যায় না।
+
+### Production-এ Secret নিরাপদ রাখতে কী দরকার?
+
+- **Encryption at rest:** Cluster administrator-কে etcd-তে Secret data encryption configure করতে হবে। এটি configure না থাকলে etcd-তে Secret data unencrypted অবস্থায় সংরক্ষিত থাকতে পারে।
+- **RBAC:** কোন user বা ServiceAccount Secret read করতে পারবে, তা least-privilege permission দিয়ে সীমিত করতে হবে।
+- **Safe handling:** Application log, terminal output বা error message-এ Secret value print করা যাবে না।
+- **Rotation:** Password বা token পরিবর্তন হলে application কীভাবে নতুন value নেবে, তার পরিকল্পনা থাকতে হবে।
+- **External secret manager:** Production-এর প্রয়োজন অনুযায়ী cloud secret manager বা অন্য external secret-management system ব্যবহার করা যেতে পারে।
+
+Secret-এর value Git repository-তে commit কোরো না। Manifest-এ `stringData` লিখলেও সেটি plain text, তাই version control-এ রাখলে credential ফাঁস হতে পারে।
 
 ## 4. Pod-এ configuration পৌঁছায় কীভাবে?
 
-Environment variable:
+ConfigMap বা Secret নিজে application-এর environment পরিবর্তন করে না। Pod specification-এ reference করলে kubelet container তৈরি করার সময় সেই value সরবরাহ করে।
 
-```yaml
+### Environment variable হিসেবে
+
+~~~yaml
 env:
   - name: LOG_LEVEL
     valueFrom:
@@ -93,56 +114,71 @@ env:
       secretKeyRef:
         name: backend-credentials
         key: DATABASE_PASSWORD
-```
+~~~
 
-File mount:
+এখানে `LOG_LEVEL` ConfigMap থেকে এবং `DATABASE_PASSWORD` Secret থেকে নেওয়া হচ্ছে। Resource দুটো Pod-এর একই Namespace-এ থাকতে হবে। অন্য Namespace-এর ConfigMap বা Secret-কে এই reference দিয়ে ব্যবহার করা যায় না।
 
-```yaml
-volumes:
-  - name: app-config
-    configMap:
-      name: backend-config
-containers:
-  - name: backend
-    volumeMounts:
-      - name: app-config
-        mountPath: /etc/bytebistro
-        readOnly: true
-```
+### File হিসেবে mount করা
 
-একটি Pod template-এর মধ্যে ConfigMap ও Secret reference করা হয়। Resource-গুলো Pod-এর একই namespace-এ থাকতে হবে।
+~~~yaml
+spec:
+  containers:
+    - name: backend
+      image: bytebistro/backend:1.0
+      volumeMounts:
+        - name: app-config
+          mountPath: /etc/bytebistro
+          readOnly: true
+  volumes:
+    - name: app-config
+      configMap:
+        name: backend-config
+~~~
 
-## 5. Update semantics বুঝে নাও
+এখানে ConfigMap-এর প্রতিটি key সাধারণত mount directory-তে একটি file হিসেবে পাওয়া যায়। যেমন `LOG_LEVEL` key থাকলে `/etc/bytebistro/LOG_LEVEL` file পাওয়া যাবে। File mount করার জন্য Pod-এ volume declare করতে হয় এবং container-এ `volumeMounts` দিয়ে সেটি attach করতে হয়।
 
-| Delivery method | Resource update হলে কী হয় |
+Secret-ও volume হিসেবে mount করা যায়। এতে credential environment variable-এর বদলে file হিসেবে application-কে দেওয়া সম্ভব।
+
+## 5. Configuration update করলে কী হয়?
+
+এখানে একটি গুরুত্বপূর্ণ পার্থক্য আছে। ConfigMap বা Secret update করলেই চলমান process-এর environment variable নিজে থেকে বদলায় না। কারণ container start হওয়ার সময় environment variable তৈরি হয়।
+
+Volume হিসেবে mount করা ConfigMap বা Secret file kubelet-এর মাধ্যমে কিছু সময় পরে update হতে পারে। কিন্তু application-কে file আবার read করতে জানতে হবে। Application যদি একবার startup-এ file পড়ে value memory-তে রেখে দেয়, তাহলে file update হলেও application-এর ব্যবহৃত value বদলাবে না।
+
+আর `subPath` দিয়ে ConfigMap বা Secret file mount করলে running container-এ projected file automatic update হয় না।
+
+| Delivery method | ConfigMap/Secret update হলে কী হয় |
 |---|---|
 | Environment variable | চলমান process-এর env বদলায় না; Pod recreate/restart দরকার |
-| ConfigMap/Secret volume | kubelet eventually file update করে; app-কে reread করতে হবে |
-| Volume with `subPath` | running container-এ automatic projected update হয় না |
+| Volume mount | Kubelet eventually file update করতে পারে; application-কে file reread করতে হবে |
+| Volume mount with `subPath` | Running container-এ automatic projected update হয় না |
 
-Configuration change-এর পরে application reload করতে পারবে কি না, সেটি application design-এর বিষয়। Kubernetes শুধু configuration সরবরাহ করে।
+Configuration update-এর পরে application reload করতে পারবে কি না, সেটি application design-এর বিষয়। Kubernetes configuration সরবরাহ করে; application-এর internal state নিজে থেকে reload করে না।
 
 ## 6. ByteBistro-র সিদ্ধান্ত
 
-- Non-sensitive setting: ConfigMap।
-- Credential: Secret।
-- Environment-specific configuration: Deployment template-এ reference।
-- Secret access: least privilege RBAC।
-- Production secret lifecycle: external secret management ও rotation plan।
+ByteBistro-র Backend-এর জন্য আমরা এভাবে সিদ্ধান্ত নেব:
 
-## Lab 05: ConfigMap ও Secret ব্যবহার
+- Non-sensitive setting যেমন log level ও database hostname: ConfigMap।
+- Password ও token: Secret।
+- Environment-specific configuration: Deployment Pod template-এ reference।
+- Secret access: least-privilege RBAC।
+- Production secret lifecycle: encryption at rest, rotation এবং প্রয়োজন অনুযায়ী external secret manager।
+
+## 7. Lab: ConfigMap ও Secret ব্যবহার
 
 [Lab 05: Application configuration inject করো](labs/05-configmap-secret.md)
 
-Lab-এ একটি Deployment-এ ConfigMap environment variable, ConfigMap file এবং Secret environment variable ব্যবহার করবে। তারপর ConfigMap update করে environment variable ও mounted file-এর আচরণ তুলনা করবে।
+Lab-এ একটি Deployment-এ ConfigMap environment variable, ConfigMap file এবং dummy Secret environment variable ব্যবহার করবে। তারপর ConfigMap update করে environment variable ও mounted file-এর আচরণ তুলনা করবে।
 
 ## Checkpoint
 
 1. ConfigMap ও Secret-এর উদ্দেশ্য কী?
 2. Base64 encoding কেন encryption নয়?
 3. ConfigMap environment variable update করলে চলমান process কেন value বদলায় না?
-4. Volume-mounted ConfigMap file update হলে application কেন নিজে থেকে নতুন configuration নাও নিতে পারে?
-5. Secret নিরাপদ রাখতে RBAC ও etcd encryption কেন গুরুত্বপূর্ণ?
+4. Volume-mounted ConfigMap file update হলেও application কেন নিজে থেকে নতুন configuration নাও নিতে পারে?
+5. ConfigMap ও Secret একই Namespace-এ রাখতে হয় কেন?
+6. Secret নিরাপদ রাখতে RBAC ও etcd encryption কেন গুরুত্বপূর্ণ?
 
 ## Next Chapter
 
