@@ -135,7 +135,7 @@ Metrics-server না থাকলে `kubectl top` কাজ করবে ন�
 
 - **Logs:** Application বা component কী ঘটেছে তা লিখেছে। CrashLoopBackOff-এ current container-এর বদলে আগের crashed instance-এর output দরকার হলে `--previous` ব্যবহার করো।
 - **Events:** Kubernetes resource lifecycle-এ scheduling, image pull, probe failure বা volume attach-এর মতো ঘটনা দেখায়। Events short-lived; সব ঘটনা চিরকাল থাকে না।
-- **Metrics:** সময়ের সঙ্গে CPU/memory usage, request rate, latency বা error rate-এর trend দেখায়। একটি মুহূর্তের snapshot দিয়ে trend বোঝা যায় না।
+- **Metrics:** সময়ের সঙ্গে CPU/memory usage, request rate, latency বা error rate-এর trend দেখায়। `kubectl top` মূলত CPU ও memory resource metrics দেখায়; request rate বা latency দেখতে application instrumentation ও monitoring system দরকার। একটি মুহূর্তের snapshot দিয়ে trend বোঝা যায় না।
 - **Traces:** একটি request একাধিক service পেরিয়ে কোথায় সময় নিচ্ছে, তা দেখতে distributed tracing দরকার হতে পারে; এই tutorial-এর lab-এ tracing setup করা হয়নি.
 
 একটি log line পুরো system-এর health প্রমাণ করে না। Timestamp ও correlation ID দিয়ে request trace করতে পারলে diagnosis সহজ হয়।
