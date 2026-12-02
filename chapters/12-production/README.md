@@ -4,7 +4,7 @@
 
 ByteBistro-র traffic শুধু বাড়ছে না, traffic-এর pattern-ও বদলাচ্ছে। Lunch time-এ request বেড়ে যায়, রাতে কমে। নতুন release deploy করতে হবে, কিন্তু customer order যেন মাঝপথে হারিয়ে না যায়। একটি Pod বা Node failure হলেও পুরো service বন্ধ হওয়া চলবে না।
 
-Production readiness মানে অনেক YAML যোগ করা নয়। এটি capacity, availability, deployment safety, observability, backup এবং incident response-এর মধ্যে trade-off বোঝা।
+Production readiness মানে শুধু অনেক YAML লেখা নয়। Capacity, availability, safe deployment, observability, backup এবং incident response-এর মধ্যে কী trade-off আছে, তা বুঝে সিদ্ধান্ত নেওয়াই আসল কাজ।
 
 ## 1. Reliability-এর লক্ষ্য কী?
 
@@ -15,9 +15,9 @@ Production readiness মানে অনেক YAML যোগ করা নয়�
 - Data loss-এর সর্বোচ্চ সীমা কত?
 - Incident হলে recovery time কত?
 
-**SLI (Service Level Indicator)** হলো reliability মাপার metric, যেমন successful request ratio বা latency percentile। **SLO (Service Level Objective)** হলো সেই metric-এর target। **SLA** হলো customer-এর সঙ্গে service commitment, অনেক সময় contractual consequence-সহ।
+**SLI (Service Level Indicator)** হলো service-এর reliability মাপার metric, যেমন successful request-এর অনুপাত বা latency percentile। **SLO (Service Level Objective)** হলো সেই metric-এর নির্ধারিত target। **SLA (Service Level Agreement)** হলো customer-এর সঙ্গে করা service commitment; এতে target পূরণ না হলে contractual consequence-ও থাকতে পারে।
 
-উদাহরণ: ByteBistro ঠিক করল, এক মাসে successful request ratio কমপক্ষে 99.9% রাখতে হবে। এটি SLO; successful request ratio হলো SLI। Target-এর বাইরে যতটুকু failure অনুমোদিত, সেটিই error budget। Error budget শেষ হয়ে গেলে নতুন feature release-এর চেয়ে reliability improvement-কে অগ্রাধিকার দেওয়া যুক্তিযুক্ত হতে পারে। SLA-তে একই target customer-এর সঙ্গে contractual commitment হতে পারে, যেখানে breach হলে নির্দিষ্ট consequence থাকে।
+উদাহরণ: ByteBistro ঠিক করল, এক মাসে successful request ratio কমপক্ষে 99.9% রাখতে হবে। এটি SLO; successful request ratio হলো SLI। SLO অনুযায়ী যতটুকু failure গ্রহণযোগ্য, সেটিই **error budget**। Error budget শেষ হয়ে গেলে নতুন feature release-এর চেয়ে reliability improvement-কে অগ্রাধিকার দেওয়া যুক্তিযুক্ত হতে পারে। SLA-তে একই target customer-এর সঙ্গে contractual commitment হতে পারে, যেখানে breach হলে নির্দিষ্ট consequence থাকে।
 
 Availability শুধু Pod count নয়। Database, DNS, Load Balancer, network, external dependency এবং application correctness সবই end-to-end reliability-তে প্রভাব ফেলে।
 
@@ -35,7 +35,7 @@ flowchart TD
   C --> P3["Pod 3"]
 ```
 
-Diagram-টি ধারণাগত। এখানে প্রতিটি zone আলাদা failure domain। Node failure হলে অন্য Node-এর replica traffic নিতে পারে; পুরো zone failure হলেও অন্য zone-এর replica service চালু রাখতে সাহায্য করে। তবে database, storage, network ও external dependency-ও failure domain জুড়ে resilient হতে হবে। Single-node Minikube-এ Node বা zone redundancy পরীক্ষা করা সম্ভব নয়।
+Diagram-টি ধারণা বোঝানোর জন্য। এখানে প্রতিটি zone একটি আলাদা failure domain। একটি Node নষ্ট হলে অন্য Node-এর replica traffic নিতে পারে। এমনকি একটি zone পুরোপুরি unavailable হলেও অন্য zone-এর replica service চালু রাখতে সাহায্য করতে পারে। তবে database, storage, network এবং external dependency-গুলোকেও failure domain জুড়ে resilient হতে হবে। Single-node Minikube-এ Node বা zone redundancy পরীক্ষা করা সম্ভব নয়।
 
 ## 3. Resource planning
 
@@ -47,11 +47,11 @@ Requests Scheduler-কে placement decision নিতে সাহায্য 
 - CPU limit খুব tight হলে throttling latency বাড়াতে পারে।
 - Node allocatable capacity, system daemon ও burst headroom বিবেচনা করো।
 
-শুধু average usage দেখে sizing কোরো না। Peak, startup, batch job ও failover scenario বিবেচনা করো।
+শুধু average resource usage দেখে capacity নির্ধারণ কোরো না। Peak traffic, application startup, batch job এবং failover-এর সময় কত resource লাগবে, সেটিও বিবেচনা করো।
 
 ## 4. Horizontal Pod Autoscaler
 
-**HPA** metric অনুযায়ী Deployment/StatefulSet-এর replica count adjust করতে পারে। CPU utilization-based HPA-এর জন্য সাধারণত container CPU request প্রয়োজন, কারণ utilization request-এর তুলনায় হিসাব করা হয়।
+**HPA (Horizontal Pod Autoscaler)** metric-এর ভিত্তিতে Deployment বা StatefulSet-এর replica count বাড়াতে বা কমাতে পারে। CPU utilization দিয়ে scale করতে চাইলে সাধারণত container-এর CPU request দিতে হয়, কারণ utilization এই request-এর তুলনায় হিসাব করা হয়।
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -75,11 +75,11 @@ spec:
           averageUtilization: 60
 ```
 
-HPA controller current metric ও target metric তুলনা করে desired replica count হিসাব করে। একটি metric-এর সহজ mental model:
+HPA controller বর্তমান metric এবং target metric তুলনা করে কতটি replica দরকার, তা হিসাব করে। একটি metric-এর ক্ষেত্রে সহজ হিসাবটি হলো:
 
 **desired replicas = ceil(current replicas × current metric / target metric)**
 
-তারপর ফল minReplicas ও maxReplicas-এর মধ্যে সীমাবদ্ধ হয়। যেমন 2টি replica-তে average CPU utilization 80%, আর target 50% হলে হিসাব দাঁড়ায় ceil(2 × 80 / 50) = 4 replica। একাধিক metric থাকলে HPA প্রতিটির desired count হিসাব করে এবং সাধারণত সবচেয়ে বড় count বেছে নেয়।
+এরপর হিসাব করা replica count-কে `minReplicas` এবং `maxReplicas`-এর সীমার মধ্যে রাখা হয়। যেমন 2টি replica-তে average CPU utilization 80%, আর target 50% হলে হিসাব দাঁড়ায় ceil(2 × 80 / 50) = 4 replica। একাধিক metric থাকলে HPA প্রতিটির desired count হিসাব করে এবং সাধারণত সবচেয়ে বড় count বেছে নেয়।
 
 CPU utilization হলো container-এর actual CPU usage, তার CPU request-এর তুলনায় percentage। তাই CPU utilization-based HPA-এর জন্য CPU request দরকার। Request না থাকলে utilization হিসাব করা যায় না। HPA Resource metrics ছাড়াও custom বা external metric ব্যবহার করতে পারে; এই example CPU metric ব্যবহার করছে।
 
@@ -102,15 +102,15 @@ spec:
       app: menu-api
 ```
 
-PDB মূলত Eviction API দিয়ে হওয়া voluntary disruption নিয়ন্ত্রণ করে; যেমন `kubectl drain` Node maintenance-এর সময় Pod evict করতে গেলে PDB বিবেচনা করা হয়। `minAvailable` বা `maxUnavailable` দিয়ে কত Pod available থাকতে হবে তা নির্ধারণ করা যায়; একটি PDB-তে দুটো একসঙ্গে ব্যবহার করা যায় না।
+PDB মূলত Eviction API ব্যবহার করে করা voluntary disruption-এর সময় বিবেচিত হয়। যেমন Node maintenance-এর জন্য `kubectl drain` চালালে Pod evict করার আগে PDB-এর শর্ত দেখা হয়। `minAvailable` বা `maxUnavailable` দিয়ে কত Pod available থাকতে হবে তা নির্ধারণ করা যায়; একটি PDB-তে দুটো একসঙ্গে ব্যবহার করা যায় না।
 
-PDB involuntary failure আটকায় না। Node হঠাৎ crash করলে PDB Pod বাঁচাতে পারবে না। সরাসরি `kubectl delete pod` করলেও PDB সাধারণত সেটি আটকায় না। Deployment-এর rolling update নিজের `maxSurge` ও `maxUnavailable` strategy দিয়ে নিয়ন্ত্রিত হয়; PDB সেই rollout strategy-এর বিকল্প নয়। PDB ভুলভাবে strict হলে drain আটকে যেতে পারে।
+PDB অনিচ্ছাকৃত failure আটকাতে পারে না। Node হঠাৎ crash করলে PDB সেই Node-এর Pod বাঁচাতে পারবে না। সরাসরি `kubectl delete pod` করলেও PDB সাধারণত সেটি আটকায় না। Deployment-এর rolling update নিজের `maxSurge` ও `maxUnavailable` strategy দিয়ে নিয়ন্ত্রিত হয়; PDB সেই rollout strategy-এর বিকল্প নয়। PDB ভুলভাবে strict হলে drain আটকে যেতে পারে।
 
 ## 6. Graceful termination ও rollout
 
-Pod delete বা rollout হলে Kubernetes Pod-কে Terminating state-এ নেয়। একই সময়ে EndpointSlice-এ Pod-টির endpoint terminating হিসেবে চিহ্নিত হয় এবং সাধারণত নতুন traffic-এর জন্য আর ready থাকে না। এই update ও traffic routing-এর পরিবর্তন সব component-এ এক মুহূর্তে সম্পন্ন হয় না। Configured `preStop` hook চলতে পারে; এরপর container-এর PID 1 process-কে SIGTERM পাঠানো হয়। `terminationGracePeriodSeconds` শেষ হওয়ার আগে application exit না করলে kubelet SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds, এবং `preStop` hook-এর সময়ও এই grace period-এর মধ্যেই গণনা হয়।
+Pod delete বা rollout হলে Kubernetes Pod-টিকে `Terminating` অবস্থায় নেয়। একই সময়ে EndpointSlice-এ endpoint-টি terminating হিসেবে চিহ্নিত হয় এবং সাধারণত নতুন traffic নেওয়ার জন্য আর ready থাকে না। এই update ও traffic routing-এর পরিবর্তন সব component-এ এক মুহূর্তে সম্পন্ন হয় না। Configure করা থাকলে `preStop` hook চলে। এরপর container-এর PID 1 process-এ `SIGTERM` পাঠানো হয়। `terminationGracePeriodSeconds` শেষ হওয়ার আগে application exit না করলে kubelet SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds, এবং `preStop` hook-এর সময়ও এই grace period-এর মধ্যেই গণনা হয়।
 
-Graceful shutdown-এর সময় application-কে:
+Graceful shutdown-এর সময় application-এর উচিত:
 1. নতুন request গ্রহণ বন্ধ করতে হবে।
 2. চলমান request শেষ করার সুযোগ দিতে হবে।
 3. প্রয়োজনীয় cleanup করতে হবে।
@@ -118,7 +118,7 @@ Graceful shutdown-এর সময় application-কে:
 
 Readiness probe ও lifecycle hook graceful shutdown-এর অংশ হতে পারে। Deployment strategy-তে `maxSurge`, `maxUnavailable` এবং readiness configuration release behavior নিয়ন্ত্রণে সাহায্য করে।
 
-**Rolling update** সবসময় zero downtime guarantee করে না। Backward-compatible API/schema change, database migration sequencing, connection draining এবং client retry behavior গুরুত্বপূর্ণ।
+**Rolling update** সবসময় zero downtime নিশ্চিত করে না। Backward-compatible API/schema change, database migration sequencing, connection draining এবং client retry behavior গুরুত্বপূর্ণ।
 
 ## 7. Observability: system কী করছে?
 
@@ -127,11 +127,11 @@ Readiness probe ও lifecycle hook graceful shutdown-এর অংশ হতে 
 - **Logs:** application/component কী ঘটনার কথা বলেছে।
 - **Traces:** একটি request একাধিক service পেরিয়ে কোথায় সময় ব্যয় করেছে।
 
-Kubernetes core metrics ও event দেয়, কিন্তু production observability-এর জন্য Prometheus, Grafana, OpenTelemetry বা managed platform ব্যবহার করা হতে পারে। Tool install করাই observability নয়; actionable dashboard, alert ও runbook দরকার।
+Kubernetes কিছু core metric ও Event দেয়। Production observability-এর জন্য Prometheus, Grafana, OpenTelemetry বা managed platform-এর মতো tool ব্যবহার করা যেতে পারে। Tool install করাই observability নয়; actionable dashboard, alert ও runbook দরকার।
 
 ## 8. Backup ও disaster recovery
 
-PVC থাকলেই backup হয় না। Persistent storage disk loss, accidental deletion, ransomware বা logical corruption থেকে data নিজে রক্ষা করে না।
+PVC থাকলেই data backup হয়ে যায় না। Persistent storage নিজে থেকে disk failure, ভুল করে delete করা, ransomware বা logical corruption থেকে data রক্ষা করতে পারে না।
 
 ধরো ByteBistro-র RPO 15 মিনিট এবং RTO 1 ঘণ্টা। এর অর্থ incident হলে সর্বোচ্চ 15 মিনিটের data loss গ্রহণযোগ্য, আর service 1 ঘণ্টার মধ্যে ফিরিয়ে আনতে হবে। Backup frequency, point-in-time recovery এবং restore procedure এই objective পূরণ করতে হবে।
 
