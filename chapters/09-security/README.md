@@ -29,7 +29,7 @@ Kubernetes-এ human User সাধারণত আলাদা Kubernetes resou
 RBAC-এ চারটি resource গুরুত্বপূর্ণ:
 
 - **Role:** একটি namespace-এর মধ্যে permission rule।
-- **ClusterRole:** cluster-wide বা reusable permission rule।
+- **ClusterRole:** reusable permission rule; এতে namespaced resource (যেমন Pod) অথবা cluster-scoped resource (যেমন Node)-এর rule থাকতে পারে।
 - **RoleBinding:** namespace-এর Role বা ClusterRole নির্দিষ্ট subject-কে bind করে।
 - **ClusterRoleBinding:** ClusterRole-কে cluster-wide subject-এর সঙ্গে bind করে।
 
