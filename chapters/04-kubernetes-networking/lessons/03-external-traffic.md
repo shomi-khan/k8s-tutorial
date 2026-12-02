@@ -33,6 +33,8 @@ spec:
       nodePort: 30080
 ```
 
+এই manifest-এ `port: 80` হলো Service-এর port, `targetPort: 8080` হলো backend Pod-এর application port এবং `nodePort: 30080` হলো প্রতিটি Node-এর address-এ expose করা port। `nodePort` না দিলে Kubernetes configured range থেকে একটি port allocate করতে পারে।
+
 Node-এর reachable IP-তে port 30080 দিয়ে request পাঠানো যায়। মনে রেখো, NodePort **public IP তৈরি করে না** এবং নতুন VM-ও provision করে না। Node-এর IP client-এর network থেকে reachable হতে হবে এবং firewall/security group-এ ওই port-এর traffic allow থাকতে হবে। Node-এর শুধু private IP থাকলে বা firewall port block করলে Internet-এর user NodePort থাকা সত্ত্বেও access করতে পারবে না।
 
 NodePort নিজে HTTP reverse proxy নয়; এটি Service-এ external access-এর mechanism। Public DNS, TLS policy, health-based routing বা host/path routing NodePort একা দেয় না।
