@@ -67,7 +67,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: nginx:1.27
+          image: traefik/whoami:v1.10.3
           ports:
             - containerPort: 80
           resources:
@@ -152,10 +152,10 @@ kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 
 ## 6. Rolling update
 
-এখন ByteBistro নতুন NGINX version release করবে:
+এখন ByteBistro নতুন whoami server version release করবে:
 
 ~~~bash
-kubectl set image deployment/menu-web web=nginx:1.28 -n workload-lab
+kubectl set image deployment/menu-web web=traefik/whoami:v1.11.0 -n workload-lab
 kubectl rollout status deployment/menu-web -n workload-lab --timeout=120s
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl rollout history deployment/menu-web -n workload-lab
@@ -174,7 +174,7 @@ Rolling update মানেই zero downtime guarantee নয়। Readiness probe
 
 ## 7. Rollback
 
-এই Lab-এ `nginx:1.28` image valid, তাই rollout সফল হওয়ার পর আমরা ইচ্ছাকৃতভাবে আগের revision-এ ফিরে যাওয়ার সিদ্ধান্ত simulate করব। বাস্তবে নতুন version failure করলে একই rollback command ব্যবহার করা যায়। Image pull failure ও rollout stuck হওয়ার diagnosis Chapter 11-এ শিখব।
+এই Lab-এ `traefik/whoami:v1.11.0` image valid, তাই rollout সফল হওয়ার পর আমরা ইচ্ছাকৃতভাবে আগের revision-এ ফিরে যাওয়ার সিদ্ধান্ত simulate করব। বাস্তবে নতুন version failure করলে একই rollback command ব্যবহার করা যায়। Image pull failure ও rollout stuck হওয়ার diagnosis Chapter 11-এ শিখব।
 
 আগের Deployment revision-এ ফিরে যাও:
 
@@ -186,7 +186,7 @@ kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl get deployment menu-web -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 ~~~
 
-শেষ command-এ আগের image version `nginx:1.27` দেখা উচিত। Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। এটি application data, database migration বা external side effect reverse করে না।
+শেষ command-এ আগের image version `traefik/whoami:v1.10.3` দেখা উচিত। Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। এটি application data, database migration বা external side effect reverse করে না।
 
 ## 8. Event investigation
 

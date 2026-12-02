@@ -8,7 +8,7 @@ ByteBistro-র Backend এখন Deployment দিয়ে চলছে। নত�
 
 ## 1. Container filesystem কেন যথেষ্ট নয়?
 
-Container-এর writable layer নির্দিষ্ট container instance-এর সঙ্গে যুক্ত। Kubernetes container instance replace করে নতুন instance চালালে সেটি image-এর filesystem থেকে শুরু করে; আগের instance-এর writable layer-এর file নতুন instance-এ নির্ভরযোগ্যভাবে পাওয়া যায় না। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখলে তা নিরাপদ নয়। Chapter 00-এর Docker Lab-এ `docker stop` করে একই container object `docker start` করেছিলে, তাই তার writable layer অক্ষত ছিল। Kubernetes kubelet container restart করলে নতুন container instance তৈরি হতে পারে; তাই Kubernetes workload-এ writable layer-কে persistent storage ধরে নেওয়া যাবে না.
+Container-এর writable layer নির্দিষ্ট container instance-এর সঙ্গে যুক্ত। Kubernetes container instance replace করে নতুন instance চালালে সেটি image-এর filesystem থেকে শুরু করে; আগের instance-এর writable layer-এর file নতুন instance-এ নির্ভরযোগ্যভাবে পাওয়া যায় না। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখা নিরাপদ নয়। Chapter 00-এর Docker Lab-এ `docker stop` করে একই container object `docker start` করেছিলে, তাই তার writable layer অক্ষত ছিল। কিন্তু Kubernetes-এ kubelet container restart করলে নতুন container instance তৈরি হতে পারে। তাই Kubernetes workload-এর writable layer-কে persistent storage ধরে নেওয়া যাবে না।
 
 একই Pod-এর container-গুলোর মধ্যে temporary data ভাগ করতে `emptyDir` ব্যবহার করা যায়। Pod তৈরি হলে emptyDir volume তৈরি হয়। Pod-এর container restart হলেও data থাকে, কিন্তু Pod object delete হলে emptyDir-ও delete হয়।
 
@@ -51,7 +51,7 @@ flowchart TD
   PROV -. "creates / prepares" .-> BACK
 ~~~
 
-PVC একটি Namespace-এর resource; Pod একই Namespace-এর PVC reference করে। PV cluster-scoped resource। PVC ও PV-এর capacity, access mode এবং StorageClass match হলে Kubernetes claim-টিকে PV-এর সঙ্গে bind করে। PVC-এর status `Bound` হলে claim একটি PV-এর সঙ্গে যুক্ত হয়েছে।
+PVC একটি Namespace-এর resource, তাই Pod-কে একই Namespace-এর PVC reference করতে হয়। PV cluster-scoped resource। PVC ও PV-এর capacity, access mode এবং StorageClass-এর শর্ত মিললে Kubernetes claim-টিকে PV-এর সঙ্গে bind করে। PVC-এর status `Bound` হলে claim একটি PV-এর সঙ্গে যুক্ত হয়েছে।
 
 ## 4. Dynamic provisioning: প্রয়োজন হলে storage তৈরি
 

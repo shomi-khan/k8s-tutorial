@@ -38,7 +38,7 @@ Namespace না থাকলে Backend deploy করো:
 
 ~~~bash
 kubectl create namespace networking-lab --dry-run=client -o yaml | kubectl apply -f -
-kubectl create deployment backend --image=kicbase/echo-server:1.0 -n networking-lab
+kubectl create deployment backend --image=traefik/whoami:v1.11.0 -n networking-lab
 kubectl scale deployment/backend --replicas=2 -n networking-lab
 kubectl rollout status deployment/backend -n networking-lab --timeout=120s
 kubectl get pods -o wide -n networking-lab
@@ -51,7 +51,7 @@ kubectl expose deployment backend \
   --name=backend-nodeport \
   --type=NodePort \
   --port=80 \
-  --target-port=8080 \
+  --target-port=80 \
   -n networking-lab
 ~~~
 
@@ -85,7 +85,7 @@ kubectl expose deployment backend \
   --name=backend-public \
   --type=LoadBalancer \
   --port=80 \
-  --target-port=8080 \
+  --target-port=80 \
   -n networking-lab
 
 kubectl get service backend-public -n networking-lab

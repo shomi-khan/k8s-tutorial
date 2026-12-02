@@ -16,7 +16,7 @@ Helper-টি যদি আলাদা machine বা আলাদা Pod-এ �
 
 ## 1. Container থাকলে Pod কেন?
 
-Chapter 01-এ আমরা একটি NGINX container-কে Pod-এর মধ্যে চালিয়েছি। প্রশ্ন হলো, Kubernetes সরাসরি container-কে deployable unit বানাল না কেন?
+Chapter 01-এ আমরা একটি whoami server container-কে Pod-এর মধ্যে চালিয়েছি। প্রশ্ন হলো, Kubernetes সরাসরি container-কে deployable unit বানাল না কেন?
 
 একটি container application process ও তার filesystem/runtime environment দেয়। কিন্তু বাস্তব application-এ কখনো একাধিক closely related process একসঙ্গে কাজ করে। তাদের একই network identity, shared file বা lifecycle boundary দরকার হতে পারে।
 
@@ -32,7 +32,7 @@ Pod-এর গুরুত্বপূর্ণ বৈশিষ্ট্য:
 
 সাধারণ application-এর ক্ষেত্রে একটি Pod-এ একটি container রাখাই সবচেয়ে প্রচলিত। একাধিক container তখনই রাখব, যখন তাদের একই lifecycle ও network/storage context share করার বাস্তব প্রয়োজন আছে।
 
-একটি গুরুত্বপূর্ণ সীমা মনে রাখো: একই Pod-এর container-গুলো একই network namespace share করলেও তাদের root filesystem আলাদা থাকে। একটি container-এর file অন্য container থেকে সরাসরি দেখা যায় না; file share করতে volume declare করে দুই container-এ mount করতে হয়। Container-গুলো একই Pod-এ থাকলেও তাদের process আলাদা container-এর ভিতরে চলে।
+একটি গুরুত্বপূর্ণ সীমা মনে রাখো: একই Pod-এর container-গুলো একই network namespace share করলেও প্রত্যেকটির root filesystem আলাদা। তাই একটি container-এর file অন্য container থেকে সরাসরি দেখা যায় না। File share করতে Pod-এ volume declare করে প্রয়োজনীয় container-গুলোতে mount করতে হয়। একই Pod-এ থাকলেও প্রতিটি container-এর process নিজ নিজ container environment-এ চলে।
 
 ## 2. Pod-এর mental model
 
@@ -50,7 +50,7 @@ flowchart TD
 
 Pod কোনো Virtual Machine নয়। Pod-এর container-গুলো Node-এর Operating System kernel share করে। তবে Kubernetes container runtime-এর মাধ্যমে Pod-এর জন্য আলাদা network namespace এবং প্রয়োজনীয় isolation তৈরি হয়। Chapter 01-এ VM ও container-এর kernel sharing-এর ধারণা দেখেছ।
 
-একটি Pod সাধারণত একটি Node-এ চলে। Pod-কে অন্য Node-এ সরিয়ে না নিয়ে একই Pod object-এর container restart হতে পারে। কিন্তু Pod delete করে নতুন Pod তৈরি করলে সেটি নতুন identity-র object।
+একটি Pod সবসময় একটি Node-এই চলে। Container restart হলে Pod object একই থাকতে পারে; কিন্তু Pod delete করে নতুন Pod তৈরি হলে সেটি নতুন object, যার UID আলাদা। নতুন Pod অন্য Node-এ schedule-ও হতে পারে।
 
 ## 3. Pod object: metadata, spec, status
 
@@ -71,7 +71,7 @@ metadata:
 spec:
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       ports:
         - name: http
           containerPort: 80
@@ -79,7 +79,7 @@ spec:
 
 এখানে `metadata.name` Pod-এর নাম, `namespace` resource-টিকে আলাদা group-এ রাখে এবং `labels` key-value metadata দেয়। `spec.containers` বলে কোন image থেকে container চালাতে হবে।
 
-`spec` হলো desired configuration; `status` হলো observed information। যেমন তুমি `spec`-এ NGINX image চেয়েছ, কিন্তু image pull ব্যর্থ হলে `status`-এ container এখনো চালু হয়নি দেখা যাবে। Status হাতে edit করে application চালু করা যায় না।
+`spec` হলো desired configuration; `status` হলো observed information। যেমন তুমি `spec`-এ whoami server image চেয়েছ, কিন্তু image pull ব্যর্থ হলে `status`-এ container এখনো চালু হয়নি দেখা যাবে। Status হাতে edit করে application চালু করা যায় না।
 
 ## 4. Pod তৈরি হলে কী ঘটে?
 
@@ -129,10 +129,10 @@ spec:
       emptyDir: {}
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       volumeMounts:
         - name: shared-data
-          mountPath: /usr/share/nginx/html/shared
+          mountPath: /shared
     - name: helper
       image: busybox:1.36.1
       command: ["sh", "-c", "sleep 3600"]
@@ -141,7 +141,7 @@ spec:
           mountPath: /data
 ~~~
 
-এখন web container-এর `/usr/share/nginx/html/shared` এবং helper container-এর `/data` একই volume-এর আলাদা mount path। `emptyDir` Pod-এর সঙ্গে তৈরি হয়; container restart হলেও থাকে, কিন্তু Pod delete হলে মুছে যায়। Persistent storage-এর জন্য PVC লাগে, যা Chapter 06-এ শিখব।
+এখন web container-এর `/shared` এবং helper container-এর `/data` একই volume-এর আলাদা mount path। এই উদাহরণে whoami server ওই directory-র file serve করে না; mount দেখানোর জন্য path ব্যবহার করা হয়েছে। `emptyDir` Pod-এর সঙ্গে তৈরি হয়; container restart হলেও থাকে, কিন্তু Pod delete হলে মুছে যায়। Persistent storage-এর জন্য PVC লাগে, যা Chapter 06-এ শিখব।
 
 ## 6. Multi-container Pod কখন ব্যবহার করব?
 

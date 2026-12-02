@@ -13,7 +13,7 @@ Docker-কে শুধু একটি command হিসেবে ভাবল�
 - **Docker Client:** তুমি terminal-এ যে `docker` command লেখো, সেটি client।
 - **Docker Engine / daemon:** Background-এ চলা service, যেটি image download, container create, start, stop ও remove করার কাজ করে।
 
-Client daemon-এর কাছে request পাঠায়। তাই Docker daemon চালু না থাকলে client command থাকলেও container চালানো যাবে না।
+Docker Client command-কে Docker daemon-এর কাছে পাঠায়। তাই Docker daemon চালু না থাকলে `docker` command থাকলেও container create বা start করা যাবে না।
 
 ~~~mermaid
 flowchart LR
@@ -37,11 +37,11 @@ docker info
 
 ## 3. একটি image download করো
 
-আমরা NGINX ব্যবহার করব। এটি একটি web server, তাই HTTP response দিয়ে container চলছে কি না দেখা যাবে।
+আমরা whoami server ব্যবহার করব। এটি একটি web server, তাই HTTP response দিয়ে container চলছে কি না দেখা যাবে।
 
 ~~~bash
-docker pull nginx:1.27
-docker image ls nginx
+docker pull traefik/whoami:v1.11.0
+docker image ls traefik/whoami
 ~~~
 
 Image হলো container তৈরির read-only template/package। Image নিজে চলমান process নয়। `docker pull` registry থেকে image local machine-এ download করে।
@@ -49,19 +49,19 @@ Image হলো container তৈরির read-only template/package। Image �
 ## 4. Image থেকে container চালাও
 
 ~~~bash
-docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
+docker run -d --name whoami-web -p 8080:80 traefik/whoami:v1.11.0
 docker ps
 ~~~
 
 এই command-এ:
 
-- `docker run` image থেকে container তৈরি করে এবং চালু করে।
+- `docker run` image থেকে container তৈরি করে এবং সেটি start করে।
 - `-d` container-কে background-এ চালায়।
-- `--name bytebistro-web` container-কে সহজে চেনার নাম দেয়।
+- `--name whoami-web` container-কে সহজে চেনার নাম দেয়।
 - `-p 8080:80` host-এর port 8080-কে container-এর port 80-এর সঙ্গে publish/map করে।
-- `nginx:1.27` হলো ব্যবহৃত image ও tag।
+- `traefik/whoami:v1.11.0` হলো ব্যবহৃত image ও tag।
 
-NGINX container-এর ভিতরে port 80-এ listen করছে। Host-এর port 8080-এ request এলে Docker সেটি container-এর port 80-এ পাঠায়।
+whoami server container-এর ভিতরে port 80-এ listen করছে। Host-এর port 8080-এ request এলে Docker সেটি container-এর port 80-এ পাঠায়।
 
 এবার host machine থেকে request পাঠাও:
 
@@ -69,7 +69,7 @@ NGINX container-এর ভিতরে port 80-এ listen করছে। Host-�
 curl -i http://localhost:8080
 ~~~
 
-NGINX-এর HTTP response ও HTML পাওয়া উচিত। Browser-এ `http://localhost:8080` খুললেও default welcome page দেখতে পারো। `curl` install না থাকলে browser দিয়েই পরীক্ষা করো।
+whoami server-এর HTTP response-এ request ও container-এর তথ্য পাওয়া উচিত। Browser-এ `http://localhost:8080` খুললেও request ও container information দেখতে পারো। `curl` install না থাকলে browser দিয়েই পরীক্ষা করো।
 
 ## 5. Host port আর container port
 
@@ -77,27 +77,27 @@ NGINX-এর HTTP response ও HTML পাওয়া উচিত। Browser-এ 
 flowchart LR
   U["Browser / curl"] -->|"localhost:8080"| H["Host machine"]
   H -->|"Published port mapping"| C["Container port 80"]
-  C --> N["NGINX process"]
+  C --> N["whoami server process"]
 ~~~
 
-এখানে 8080 হলো host-এর port, 80 হলো container-এর ভিতরে NGINX যে port-এ listen করছে। দুই port একই হওয়া বাধ্যতামূলক নয়।
+এখানে 8080 হলো host-এর port, 80 হলো container-এর ভিতরে whoami server যে port-এ listen করছে। দুই port একই হওয়া বাধ্যতামূলক নয়।
 
-`-p 8080:80` বাদ দিলে container তবুও চালু হতে পারে এবং NGINX container-এর port 80-এ listen করবে। কিন্তু Docker host-এর port 8080-এ mapping তৈরি হবে না। তাই এই lab-এর `localhost:8080` address দিয়ে service-এ পৌঁছানো যাবে না।
+`-p 8080:80` বাদ দিলে container তবুও চালু হতে পারে এবং whoami server container-এর port 80-এ listen করবে। কিন্তু Docker host-এর port 8080-এ mapping তৈরি হবে না। তাই এই lab-এর `localhost:8080` address দিয়ে service-এ পৌঁছানো যাবে না।
 
 ## 6. Container-এর ভিতরে কী চলছে দেখো
 
 ~~~bash
-docker inspect bytebistro-web
-docker logs bytebistro-web
-docker exec bytebistro-web nginx -v
-docker top bytebistro-web
+docker inspect whoami-web
+docker logs whoami-web
+docker inspect --format '{{.Config.Image}}' whoami-web
+docker top whoami-web
 ~~~
 
 প্রতিটি command আলাদা তথ্য দেয়:
 
-- `docker inspect` container-এর detailed configuration ও runtime metadata দেখায়। Output অনেক বড় হতে পারে; প্রয়োজনীয় field পরে `--format` দিয়ে বেছে দেখা যায়।
-- `docker logs` container-এর process-এর stdout/stderr output দেখায়।
-- `docker exec` চলমান container-এর ভিতরে নতুন command চালায়। এখানে NGINX-এর version দেখছি।
+- `docker inspect` container-এর detailed configuration ও runtime metadata দেখায়। Output অনেক বড় হতে পারে; তাই `--format` দিয়ে প্রয়োজনীয় field বেছে নেওয়া যায়।
+- `docker logs` container-এর main process-এর stdout/stderr output দেখায়। whoami server সাধারণত request-এর তথ্য HTTP response-এ দেয়, তাই log ফাঁকা থাকলেও server ঠিকমতো চলতে পারে।
+- `docker inspect --format '{{.Config.Image}}' whoami-web` শুধু container-টি কোন image দিয়ে তৈরি হয়েছে, সেটি দেখায়। whoami image-টি minimal; এতে shell বা সাধারণ Linux command নাও থাকতে পারে। তাই এই Lab-এ container-এর ভিতরে shell খুলব না।
 - `docker top` container-এর process list দেখায়।
 
 Container পূর্ণ Virtual Machine নয়। এটি host-এর kernel share করে, তবে process, filesystem ও network isolation পায়। Container-এর filesystem-এ লিখলেই data স্থায়ী storage-এ নিরাপদে সংরক্ষিত হয় না। Container remove করলে তার writable layer-ও মুছে যায়। Persistent data রাখার উপায় Chapter 06-এ শিখব।
@@ -105,11 +105,11 @@ Container পূর্ণ Virtual Machine নয়। এটি host-এর kernel
 ## 7. Stop, start, remove
 
 ~~~bash
-docker stop bytebistro-web
-docker ps -a --filter name=bytebistro-web
-docker start bytebistro-web
+docker stop whoami-web
+docker ps -a --filter name=whoami-web
+docker start whoami-web
 curl -I http://localhost:8080
-docker rm -f bytebistro-web
+docker rm -f whoami-web
 ~~~
 
 - `docker stop` container-এর main process বন্ধ করে। Container object কিন্তু থেকে যায়।
@@ -120,8 +120,8 @@ docker rm -f bytebistro-web
   curl -i --max-time 3 http://localhost:8080
   ```
 
-  Request সফল হবে না, কারণ container-এর NGINX process তখন চলছে না। Published port mapping থাকলেই বন্ধ application response দিতে পারে না।
-- `docker start` একই container object আবার চালু করে। Container-এর writable layer-এ আগে করা পরিবর্তন stop/start-এর পরও থাকে। NGINX ready হতে কয়েক মুহূর্ত লাগতে পারে; request খুব তাড়াতাড়ি পাঠালে retry করো।
+  Request সফল হবে না, কারণ container-এর whoami server process তখন চলছে না। Published port mapping থাকলেই বন্ধ application response দিতে পারে না।
+- `docker start` একই container object আবার চালু করে। Container-এর writable layer-এ আগে করা পরিবর্তন stop/start-এর পরও থাকে। whoami server ready হতে কয়েক মুহূর্ত লাগতে পারে; request খুব তাড়াতাড়ি পাঠালে retry করো।
 - `docker rm -f` container stop করে remove করে। Container remove হলে তার writable layer-ও মুছে যায়।
 - Container remove করলেও image থেকে যায়। Image আলাদা resource।
 
@@ -129,21 +129,21 @@ docker rm -f bytebistro-web
 
 প্রতিটি প্রশ্নের উত্তর আগে নিজের মতো লিখে নাও। তারপর নিচের ধাপগুলো অনুসরণ করে command চালিয়ে মিলিয়ে দেখো। আমরা একই host port 8080 বারবার ব্যবহার করব, তাই প্রতিটি ধাপের cleanup ঠিকমতো করা জরুরি।
 
-### Experiment 1 ও 2: Container বন্ধ হলে কী হয়?
+### Experiment 1: Container বন্ধ করলে কী হয়?
 
 Section 7-এ lifecycle দেখার পর আমরা container-টি remove করেছি। তাই এই experiment-এর শুরুতে একই image থেকে container-টি আবার তৈরি করো:
 
 ~~~bash
-docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
-docker ps --filter name=bytebistro-web
+docker run -d --name whoami-web -p 8080:80 traefik/whoami:v1.11.0
+docker ps --filter name=whoami-web
 ~~~
 
 Container running দেখা গেলে এবার সেটি বন্ধ করো:
 
 ~~~bash
-docker stop bytebistro-web
-docker ps --filter name=bytebistro-web
-docker ps -a --filter name=bytebistro-web
+docker stop whoami-web
+docker ps --filter name=whoami-web
+docker ps -a --filter name=whoami-web
 ~~~
 
 প্রথম `docker ps`-এ container দেখা যাবে না, কারণ সেটি আর running নয়। `docker ps -a`-তে stopped container দেখা যাবে।
@@ -154,44 +154,51 @@ docker ps -a --filter name=bytebistro-web
 curl -i --max-time 3 http://localhost:8080
 ~~~
 
-Request সফল হবে না। Container-এর NGINX process বন্ধ, তাই host-এর published port দিয়ে response দেওয়ার মতো application চলছে না।
+Request সফল হবে না। Container-এর whoami server process বন্ধ, তাই host-এর published port দিয়ে response দেওয়ার মতো application চলছে না।
+
+### Experiment 2: একই Container আবার চালু করলে কী হয়?
 
 একই container আবার চালু করো:
 
 ~~~bash
-docker start bytebistro-web
+docker start whoami-web
+~~~
+
+`docker start` সফল হলেও server process request নেওয়ার জন্য প্রস্তুত হতে কয়েক মুহূর্ত লাগতে পারে। তাই সঙ্গে সঙ্গে request ব্যর্থ হলে একটু অপেক্ষা করে আবার চেষ্টা করো:
+
+~~~bash
 curl -I http://localhost:8080
 ~~~
 
-NGINX ready হতে কয়েক মুহূর্ত লাগতে পারে। Request সফল হলে বুঝবে, `docker start` নতুন container তৈরি করেনি; আগের container object-টিই আবার চালু করেছে।
+HTTP response পেলে বুঝবে, `docker start` নতুন container তৈরি করেনি; আগের container object-টিই আবার চালু করেছে।
 
 ### Experiment 3: Container remove করলে Image কি মুছে যায়?
 
 এবার container remove করো এবং image-এর তালিকা দেখো:
 
 ~~~bash
-docker rm -f bytebistro-web
-docker image ls nginx
+docker rm -f whoami-web
+docker image ls traefik/whoami
 ~~~
 
-Container আর থাকবে না, কিন্তু `nginx:1.27` image local machine-এ থেকে যাবে। কারণ image ও container আলাদা resource।
+Container আর থাকবে না, কিন্তু `traefik/whoami:v1.11.0` image local machine-এ থেকে যাবে। কারণ image ও container আলাদা resource।
 
 ### Experiment 4: Port publish না করলে কী হয়?
 
 এবার host port publish না করে নতুন container চালাও:
 
 ~~~bash
-docker run -d --name bytebistro-no-publish nginx:1.27
-docker ps --filter name=bytebistro-no-publish
+docker run -d --name whoami-no-publish traefik/whoami:v1.11.0
+docker ps --filter name=whoami-no-publish
 curl -i --max-time 3 http://localhost:8080
 ~~~
 
-Container-এর ভিতরে NGINX চলছে, কিন্তু `-p` option দিইনি। তাই Docker host-এর port 8080-এ এই container-এর জন্য কোনো published port mapping তৈরি করেনি। `localhost:8080` দিয়ে এই container-এ পৌঁছানো যাবে না। (তোমার machine-এ অন্য কোনো service port 8080 ব্যবহার করলে curl-এর ফল আলাদা হতে পারে।)
+Container-এর ভিতরে whoami server চলছে, কিন্তু `-p` option দিইনি। তাই Docker host-এর port 8080-এ এই container-এর জন্য কোনো published port mapping তৈরি করেনি। `localhost:8080` দিয়ে এই container-এ পৌঁছানো যাবে না। (তোমার machine-এ অন্য কোনো service port 8080 ব্যবহার করলে curl-এর ফল আলাদা হতে পারে।)
 
 পরের experiment-এর আগে এই container সরিয়ে ফেলো:
 
 ~~~bash
-docker rm -f bytebistro-no-publish
+docker rm -f whoami-no-publish
 ~~~
 
 ### Experiment 5: একই Host port দ্বিতীয়বার publish করা যায়?
@@ -199,13 +206,13 @@ docker rm -f bytebistro-no-publish
 প্রথম container-টি আবার host port 8080-এ publish করে চালাও:
 
 ~~~bash
-docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
+docker run -d --name whoami-web -p 8080:80 traefik/whoami:v1.11.0
 ~~~
 
 এবার একই host port ব্যবহার করে দ্বিতীয় container চালানোর চেষ্টা করো:
 
 ~~~bash
-docker run -d --name bytebistro-web-2 -p 8080:80 nginx:1.27
+docker run -d --name whoami-web-2 -p 8080:80 traefik/whoami:v1.11.0
 ~~~
 
 Docker port conflict-এর error দেবে। কারণ প্রথম container ইতিমধ্যে host-এর port 8080 publish করেছে। একই host IP ও protocol-এ একই port একই সময়ে একাধিক container-এর জন্য এভাবে bind করা যায় না।
@@ -213,7 +220,7 @@ Docker port conflict-এর error দেবে। কারণ প্রথম c
 কোনো failed container object তৈরি হয়ে থাকলে সেটিও সরিয়ে ফেলো:
 
 ~~~bash
-docker rm -f bytebistro-web-2
+docker rm -f whoami-web-2
 ~~~
 
 ## 9. Cleanup যাচাই
@@ -221,15 +228,15 @@ docker rm -f bytebistro-web-2
 Experiment-এর শেষে প্রথম container-টিও remove করো:
 
 ~~~bash
-docker rm -f bytebistro-web
-docker ps -a --filter name=bytebistro-web
-docker ps -a --filter name=bytebistro-no-publish
+docker rm -f whoami-web
+docker ps -a --filter name=whoami-web
+docker ps -a --filter name=whoami-no-publish
 ~~~
 
 দুই filter-এই কোনো container result না এলে lab-এর container cleanup হয়েছে। Image রেখে দিতে পারো; disk space দরকার হলে আলাদাভাবে remove করো:
 
 ~~~bash
-docker image rm nginx:1.27
+docker image rm traefik/whoami:v1.11.0
 ~~~
 
 Image remove করতে গেলে অন্য কোনো container সেটি ব্যবহার করছে কি না Docker জানাবে। প্রয়োজন না থাকলেই কেবল image remove করো।

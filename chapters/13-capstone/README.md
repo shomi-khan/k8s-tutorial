@@ -4,7 +4,7 @@
 
 ## Incident: নতুন release-এর পর ByteBistro-তে order নেওয়া যাচ্ছে না
 
-ByteBistro নতুন release দিতে যাচ্ছে। Frontend customer-এর request নেবে, Backend menu ও order API চালাবে। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
+ByteBistro নতুন release-এর rehearsal করছে। এই capstone-এ বাস্তব Frontend বা order-processing Backend তৈরি করব না। তার বদলে দুটি আলাদা demo workload ব্যবহার করে Frontend ও Backend-এর network role simulate করব। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
 
 - Frontend কীভাবে Backend খুঁজে পাবে, যখন Pod IP বদলে যেতে পারে?
 - Application configuration কীভাবে image rebuild না করে বদলানো যাবে?
@@ -46,7 +46,7 @@ flowchart TD
 
 Architecture-টি learning-এর জন্য সরল করা। Local Minikube-এ Traefik Controller Node/host-এর HTTP entry point-এ expose হবে; বাস্তব cloud-এ সেটি সাধারণত NodePort বা LoadBalancer Service এবং cloud integration দিয়ে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
 
-এই capstone-এ Backend হলো echo server, Frontend হলো default NGINX static page, আর data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend-এ route হবে, কিন্তু NGINX page নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; echo-server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
+এই capstone-এ Frontend ও Backend দুটোই `traefik/whoami` image চালাবে। আলাদা Deployment ও Service থাকার কারণে তাদের network identity ও routing আলাদা করে পরীক্ষা করা যাবে, কিন্তু তারা বাস্তব business logic বা পরস্পরের API call implement করে না। Data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend Service-এ route হবে, কিন্তু Frontend demo endpoint নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; whoami server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
 
 ## 3. Mission 1: Frontend ও Backend আলাদা workload
 
@@ -76,7 +76,7 @@ Architecture-টি learning-এর জন্য সরল করা। Local Mi
 
 **সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
 
-**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর echo-server নিজে Kubernetes API call করবে না।
+**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর whoami server নিজে Kubernetes API call করবে না।
 
 ## 8. Mission 6: Request failure diagnose করা
 
@@ -86,7 +86,7 @@ Architecture-টি learning-এর জন্য সরল করা। Local Mi
 
 ## 9. Lab 13: ByteBistro release deploy ও troubleshoot
 
-[Lab 13: Full-stack capstone](labs/13-bytebistro-capstone.md)
+[Lab 13: Kubernetes application stack capstone](labs/13-bytebistro-capstone.md)
 
 Lab-এ isolated Minikube profile ব্যবহার করে mission-গুলো একে একে সম্পন্ন করবে। প্রতিটি ধাপে আগে failure scenario পড়বে, তারপর resource তৈরি করবে, behavior observe করবে এবং evidence দিয়ে যাচাই করবে।
 

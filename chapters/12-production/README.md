@@ -83,7 +83,7 @@ HPA controller current metric ও target metric তুলনা করে desire
 
 CPU utilization হলো container-এর actual CPU usage, তার CPU request-এর তুলনায় percentage। তাই CPU utilization-based HPA-এর জন্য CPU request দরকার। Request না থাকলে utilization হিসাব করা যায় না। HPA Resource metrics ছাড়াও custom বা external metric ব্যবহার করতে পারে; এই example CPU metric ব্যবহার করছে।
 
-HPA replica count পরিবর্তন করে, কিন্তু Node capacity তৈরি করে না। Cluster autoscaler বা managed node autoscaling আলাদা infrastructure-level mechanism। Metric source unavailable হলে HPA সঠিকভাবে scale decision নিতে পারে না.
+HPA replica count পরিবর্তন করে, কিন্তু Node capacity তৈরি করে না। Cluster autoscaler বা managed node autoscaling আলাদা infrastructure-level mechanism। Metric source unavailable হলে HPA সঠিকভাবে scale decision নিতে পারে না।
 
 ## 5. PodDisruptionBudget
 
@@ -108,13 +108,13 @@ PDB involuntary failure আটকায় না। Node হঠাৎ crash কর
 
 ## 6. Graceful termination ও rollout
 
-Pod delete বা rollout হলে Kubernetes Pod-কে Terminating state-এ নেয়। সাধারণ flow-তে Pod-কে Service traffic থেকে সরানোর প্রক্রিয়া শুরু হয়, configured preStop hook চলতে পারে, তারপর container-এর PID 1 process-কে SIGTERM পাঠানো হয়। terminationGracePeriodSeconds-এর মধ্যে application exit না করলে kubelet শেষে SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds; preStop hook-ও এই সময়ের মধ্যে গণনা হয়.
+Pod delete বা rollout হলে Kubernetes Pod-কে Terminating state-এ নেয়। একই সময়ে EndpointSlice-এ Pod-টির endpoint terminating হিসেবে চিহ্নিত হয় এবং সাধারণত নতুন traffic-এর জন্য আর ready থাকে না। এই update ও traffic routing-এর পরিবর্তন সব component-এ এক মুহূর্তে সম্পন্ন হয় না। Configured `preStop` hook চলতে পারে; এরপর container-এর PID 1 process-কে SIGTERM পাঠানো হয়। `terminationGracePeriodSeconds` শেষ হওয়ার আগে application exit না করলে kubelet SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds, এবং `preStop` hook-এর সময়ও এই grace period-এর মধ্যেই গণনা হয়।
 
-Application-কে:
+Graceful shutdown-এর সময় application-কে:
 1. নতুন request গ্রহণ বন্ধ করতে হবে।
 2. চলমান request শেষ করার সুযোগ দিতে হবে।
 3. প্রয়োজনীয় cleanup করতে হবে।
-4. Grace period-এর মধ্যে exit করতে হবে।
+4. নির্ধারিত grace period শেষ হওয়ার আগেই exit করতে হবে।
 
 Readiness probe ও lifecycle hook graceful shutdown-এর অংশ হতে পারে। Deployment strategy-তে `maxSurge`, `maxUnavailable` এবং readiness configuration release behavior নিয়ন্ত্রণে সাহায্য করে।
 

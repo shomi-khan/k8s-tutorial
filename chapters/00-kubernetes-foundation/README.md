@@ -45,7 +45,7 @@ Virtual Machine (VM) হলো software দিয়ে তৈরি একটি �
 
 ### ঘটনা ১: Server ধীর হয়ে যাচ্ছে
 
-একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য resource bottleneck হতে পারে। Backend যখন Database-এ কাজ করতে চায়, তখন তাকে connection ব্যবহার করতে হয়; connection সীমিত বা ধীর হলে request অপেক্ষা করতে পারে। নির্দিষ্ট সময়ের মধ্যে response না এলে client timeout দেখাতে পারে। ফলে response ধীর হয়, request timeout হয়, কখনো application process crash করে।
+একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য কোনো resource bottleneck হয়ে উঠতে পারে। Backend-কে Database-এর সঙ্গে কাজ করতে connection ব্যবহার করতে হয়। Connection সীমিত হলে request-কে অপেক্ষা করতে হয়; Database ধীর হলেও একই সমস্যা দেখা দিতে পারে। নির্দিষ্ট সময়ের মধ্যে response না পেলে client timeout দেখায়। আর resource pressure খুব বেড়ে গেলে Operating System application process-টিকে terminate-ও করতে পারে।
 
 যদি Backend machine-এর CPU বা memory-ই bottleneck হয়, তাহলে আরও CPU ও memory-সহ বড় machine নেওয়া একটি উপায়। একে **Vertical Scaling** বা **Scale Up** বলে। তবে bottleneck যদি Database-এর connection limit বা query performance হয়, শুধু Backend machine বড় করলে সেটি ঠিক হবে না। কোন resource আটকে আছে, আগে evidence দিয়ে সেটি বুঝতে হবে।
 
@@ -87,7 +87,7 @@ flowchart TD
 
 ধরো, developer-এর computer-এ application ঠিক চলছে, কিন্তু production server-এ গিয়ে library version বা runtime আলাদা হওয়ায় ব্যর্থ হলো।
 
-এই ধরনের environment difference কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment-এ এক বা একাধিক process চালানোর runtime instance। এর সঙ্গে application-এর প্রয়োজনীয় filesystem এবং নির্দিষ্ট network configuration-ও যুক্ত থাকে। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভিতরে একাধিক process চলতে পারে।
+এই ধরনের environment difference কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment-এ এক বা একাধিক process চালানোর runtime instance। এর filesystem সাধারণত Container Image-এর file এবং runtime-এ তৈরি writable layer দিয়ে গঠিত হয়। Container runtime আলাদাভাবে network configuration ও isolation তৈরি করে। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে প্রয়োজনে এর ভেতরে একাধিক process-ও চলতে পারে।
 
 ~~~mermaid
 flowchart LR

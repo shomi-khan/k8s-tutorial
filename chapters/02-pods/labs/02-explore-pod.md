@@ -1,6 +1,6 @@
 # Lab 02: Pod-এর network, lifecycle ও identity
 
-এই Lab-এ ByteBistro-র জন্য একটি standalone Pod তৈরি করব। Pod-এ থাকবে NGINX web container এবং একটি helper container। Helper-এর localhost request দিয়ে shared network namespace পরীক্ষা করব। এরপর container restart ও Pod replacement-এর পার্থক্য দেখব।
+এই Lab-এ ByteBistro-র জন্য একটি standalone Pod তৈরি করব। Pod-এ থাকবে whoami server web container এবং একটি helper container। Helper-এর localhost request দিয়ে shared network namespace পরীক্ষা করব। এরপর container restart ও Pod replacement-এর পার্থক্য দেখব।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context যাচাই না করে command চালিও না। এই Lab-এর Namespace হলো `pod-lab`; Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর Pod নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না।
 
@@ -54,7 +54,7 @@ spec:
   restartPolicy: Always
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       ports:
         - containerPort: 80
       resources:
@@ -79,7 +79,7 @@ EOF
 
 Manifest-এ প্রথমে Namespace এবং পরে Pod declare করা হয়েছে। Pod-এ দুটি container আছে:
 
-- `web`: NGINX চালায় এবং port 80-এ listen করে।
+- `web`: whoami server চালায় এবং port 80-এ listen করে।
 - `helper`: আপাতত sleep process চালিয়ে সচল থাকে। পরে এই container থেকে localhost request পাঠাব।
 
 দুই container-এর resource request ও limit আলাদা করে declare করা হয়েছে। Kubernetes scheduling-এর সময় Pod-এর সব container-এর request একত্রে বিবেচনা করে। যেমন web container-এর CPU request 100m এবং helper-এর 50m, তাই Pod-এর মোট CPU request 150m। `100m` মানে 0.1 CPU core; `64Mi` মানে 64 mebibytes memory। Request actual usage নয়। Limit হলো container-এর resource usage-এর upper bound।
@@ -125,7 +125,7 @@ Phase `Running` হলেই Ready condition True হবে, এমন নয়।
 kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/
 ~~~
 
-NGINX welcome HTML পাওয়া উচিত। Helper container-এর `127.0.0.1` একই Pod-এর network namespace ব্যবহার করছে। তাই সেটি web container-এর port 80-এ পৌঁছাতে পারছে।
+whoami server-এর plain-text HTTP response পাওয়া উচিত। Response-এ request ও container-এর তথ্য দেখতে পাবে। Helper container-এর `127.0.0.1` একই Pod-এর network namespace ব্যবহার করছে। তাই সেটি web container-এর port 80-এ পৌঁছাতে পারছে।
 
 এখানে দুই container আলাদা Pod-এ থাকলে তাদের localhost আলাদা হতো। তখন localhost দিয়ে একে অপরকে পাওয়া যেত না।
 

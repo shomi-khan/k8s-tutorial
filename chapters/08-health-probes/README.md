@@ -64,7 +64,7 @@ Kubernetes কয়েক ধরনের probe mechanism দেয়:
 - **HTTP GET:** নির্দিষ্ট path-এ request পাঠায়। HTTP response status 200–399 হলে success।
 - **TCP Socket:** নির্দিষ্ট port-এ connection establish করতে পারলে success।
 - **Exec:** Container-এর ভিতরে command চালায়; exit code 0 হলে success।
-- **gRPC:** gRPC health checking protocol ব্যবহার করে application-এর health status পরীক্ষা করে।
+- **gRPC:** gRPC হলো Remote Procedure Call (RPC)-ভিত্তিক communication framework। gRPC probe application-এর নির্ধারিত health-check service-কে জিজ্ঞেস করে সেটি healthy কি না।
 
 Probe চালায় Node-এর kubelet। Probe endpoint lightweight হওয়া ভালো, কারণ kubelet নির্দিষ্ট interval-এ বারবার পরীক্ষা করে।
 
@@ -93,7 +93,7 @@ Startup probe-এর **failureThreshold × periodSeconds** দিয়ে startup-
 ~~~yaml
 containers:
   - name: backend
-    image: nginx:1.27
+    image: traefik/whoami:v1.11.0
     ports:
       - containerPort: 80
     startupProbe:
@@ -118,7 +118,7 @@ containers:
 
 এখানে startup probe-এর failure window আনুমানিক 150 সেকেন্ড। Startup success না হওয়া পর্যন্ত readiness ও liveness probe চলবে না।
 
-এই উদাহরণে NGINX-এর root path দিয়ে তিনটি probe-ই পরীক্ষা হচ্ছে। বাস্তব Backend-এ আলাদা endpoint ব্যবহার করা ভালো হতে পারে, যেমন **/startup**, **/ready** এবং **/healthz**। Endpoint-এর semantics application team-কে নির্ধারণ করতে হবে।
+এই উদাহরণে whoami server-এর root path দিয়ে তিনটি probe-ই পরীক্ষা হচ্ছে। বাস্তব Backend-এ আলাদা endpoint ব্যবহার করা ভালো হতে পারে, যেমন **/startup**, **/ready** এবং **/healthz**। Endpoint-এর semantics application team-কে নির্ধারণ করতে হবে।
 
 ## 7. Probe design-এর সতর্কতা
 

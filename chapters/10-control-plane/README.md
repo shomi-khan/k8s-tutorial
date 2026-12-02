@@ -83,7 +83,7 @@ API Server resource গ্রহণ করলেই container চালু হ�
 
 API Server-এর মাধ্যমে Kubernetes cluster-এর state etcd-তে সংরক্ষিত হয়। etcd একটি distributed key-value store। Key-value store-এ প্রতিটি record একটি key দিয়ে চেনা যায় এবং সেই key-এর সঙ্গে value রাখা হয়; Kubernetes object-এর state এইভাবে persist হয়। Kubernetes component-গুলো সাধারণত API Server-এর মাধ্যমে resource read/watch/update করে।
 
-etcd ByteBistro-র order database নয়। এটি Kubernetes-এর cluster state রাখে। Production-এ etcd backup, encryption, quorum, latency ও recovery গুরুত্বপূর্ণ।
+etcd ByteBistro-র order database নয়। এটি Kubernetes-এর cluster state রাখে। Production-এ etcd backup, encryption, quorum, latency ও recovery গুরুত্বপূর্ণ। **Quorum** মানে cluster-এর সিদ্ধান্ত বা write operation গ্রহণের জন্য প্রয়োজনীয় সংখ্যক healthy etcd member-এর সম্মতি।
 
 ## 5. kube-controller-manager ও Controller: “তিনটি Pod চাই” কথাটিকে বাস্তব করা
 

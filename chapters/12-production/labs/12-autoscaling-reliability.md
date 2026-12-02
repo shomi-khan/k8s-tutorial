@@ -83,6 +83,8 @@ spec:
               memory: 128Mi
 ```
 
+এই Lab-এ `registry.k8s.io/hpa-example` ব্যবহার করছি, কারণ এটি HPA শেখানোর জন্য তৈরি CPU-consuming demo application। `traefik/whoami` request information দেখানোর জন্য উপযুক্ত, কিন্তু নিজে থেকে পর্যাপ্ত CPU load তৈরি করে না। তাই HPA-এর scaling behavior নির্ভরযোগ্যভাবে দেখাতে এই Lab-এ আলাদা test image রাখা হয়েছে; এটি ByteBistro-র application image নয়।
+
 Apply করো:
 
 ```bash

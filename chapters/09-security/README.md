@@ -22,7 +22,7 @@ flowchart LR
 
 এগুলো একেকটি আলাদা ধাপ। RBAC authorization-এর একটি mechanism; এটি login বা authentication system নয়।
 
-Kubernetes-এ human User সাধারণত আলাদা Kubernetes resource হিসেবে তৈরি হয় না। API Server client certificate, OIDC বা configured authenticator-এর মতো mechanism থেকে identity পায়। তাই RoleBinding-এ `qa-engineer` লিখলেই নতুন login user তৈরি হয় না; authentication system যে identity name দেয়, সেটির সঙ্গে মিলতে হবে।
+Kubernetes-এ human User সাধারণত আলাদা Kubernetes resource হিসেবে তৈরি হয় না। API Server client certificate, OIDC (OpenID Connect, identity provider-এর মাধ্যমে user identity যাচাইয়ের standard) বা configured authenticator-এর মতো mechanism থেকে identity পায়। তাই RoleBinding-এ `qa-engineer` লিখলেই নতুন login user তৈরি হয় না; authentication system যে identity name দেয়, সেটির সঙ্গে মিলতে হবে।
 
 ## 2. RBAC: Role-Based Access Control
 
