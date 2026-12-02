@@ -253,10 +253,11 @@ Default StorageClass-এর নাম `standard` না হলে manifest-এ �
 ```bash
 kubectl get storageclass
 kubectl apply -f pvc.yaml
-kubectl get pvc -n bytebistro -w
+kubectl get pvc -n bytebistro
+kubectl describe pvc orders-data -n bytebistro
 ```
 
-PVC status `Bound` হলে watch বন্ধ করতে Ctrl+C চাপো। Pending থাকলে `kubectl describe pvc orders-data -n bytebistro` চালিয়ে Events দেখো।
+PVC status `Bound` হলে পরের ধাপে যাও। যদি `Pending` থাকে, `kubectl describe pvc`-এর Events এবং StorageClass-এর `volumeBindingMode` দেখো। `WaitForFirstConsumer` হলে PVC consumer Pod schedule না হওয়া পর্যন্ত Pending থাকা স্বাভাবিক; writer Pod তৈরি করার পর আবার PVC status দেখবে।
 
 একটি writer Pod তৈরি করব। Manifest-টি `data-writer.yaml` নামে save করো:
 
