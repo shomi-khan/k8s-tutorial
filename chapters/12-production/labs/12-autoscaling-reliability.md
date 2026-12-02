@@ -31,8 +31,8 @@ kubectl get all,configmap,secret,pvc,serviceaccount,hpa,pdb -n production-lab
 
 ```bash
 kubectl delete namespace production-lab
-kubectl get namespace production-lab
 kubectl wait --for=delete namespace/production-lab --timeout=60s
+kubectl get namespace production-lab
 ```
 
 Namespace না থাকলে বা নিরাপদে পরিষ্কার থাকলে পরের ধাপে যাও।
@@ -44,6 +44,8 @@ minikube addons enable metrics-server
 kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 kubectl top nodes
 ```
+
+Metrics API ready না হলে কিছুক্ষণ অপেক্ষা করে `kubectl top nodes` আবার চালাও।
 
 আগে থেকেই enabled থাকলে lab শেষে disable কোরো না।
 
@@ -121,7 +123,7 @@ kubectl get service menu-api -n production-lab
 ```bash
 kubectl run load-generator -n production-lab \
   --image=busybox:1.36.1 --restart=Never \
-  --command -- sh -c 'while true; do wget -q -O- http://menu-api >/dev/null; done'
+  --command -- sh -c 'while true; do wget -q -O- http://menu-api >/dev/null; sleep 0.01; done'
 kubectl wait --for=condition=Ready pod/load-generator -n production-lab --timeout=90s
 ```
 
@@ -162,6 +164,10 @@ kubectl describe pdb menu-api -n production-lab
 kubectl get pdb menu-api -n production-lab -o yaml
 ```
 
+PDB-এর status-এ `currentHealthy`, `desiredHealthy` ও `disruptionsAllowed` field দেখো। দুইটি healthy replica এবং `minAvailable: 1` থাকলে সাধারণত একটি voluntary eviction allowance থাকতে পারে।
+
+PDB Eviction API ব্যবহার করা voluntary disruption-এ প্রযোজ্য; `kubectl drain` এটির সঙ্গে কাজ করে। সরাসরি `kubectl delete pod` PDB দ্বারা সাধারণত আটকায় না, এবং Deployment rolling update PDB নয়, নিজস্ব rollout strategy দিয়ে নিয়ন্ত্রিত হয়। PDB involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে, তাই এখানে drain experiment চালাব না.
+
 PDB voluntary disruption/eviction-এ প্রযোজ্য। এটি involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে।
 
 ## 6. Observe ও cleanup
@@ -169,6 +175,8 @@ PDB voluntary disruption/eviction-এ প্রযোজ্য। এটি invo
 ```bash
 kubectl get deployment,hpa,pdb,pods -n production-lab
 kubectl delete namespace production-lab
+kubectl wait --for=delete namespace/production-lab --timeout=60s
+kubectl get namespace production-lab
 ```
 
 Metrics-server lab-এর আগে disabled থাকলে এখন disable করতে পারো:
