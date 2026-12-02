@@ -171,7 +171,7 @@ kubectl label node "$NODE" bytebistro_scheduling=general --overwrite
 
 ## 7. Resource request-এর কারণে Pending তৈরি করো
 
-এবার এমন একটি Pod তৈরি করব, যার CPU request Minikube Node-এর Allocatable capacity-এর চেয়ে অনেক বেশি। এটি ইচ্ছাকৃত failure experiment:
+এবার এমন একটি Pod তৈরি করব, যার CPU request Minikube Node-এর Allocatable capacity-এর চেয়ে অনেক বেশি। এটি ইচ্ছাকৃত failure experiment। নিচের manifest-টি `cpu-hungry.yaml` নামে save করো:
 
 ~~~yaml
 apiVersion: v1
