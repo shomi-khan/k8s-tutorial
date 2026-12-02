@@ -62,15 +62,11 @@ spec:
 
 ~~~bash
 kubectl apply -f pvc.yaml
-kubectl get pvc -n storage-lab -w
+kubectl get pvc -n storage-lab
+kubectl get storageclass standard -o yaml
 ~~~
 
-PVC status `Bound` হলে watch বন্ধ করো। `Bound` মানে PVC একটি PV-এর সঙ্গে যুক্ত হয়েছে। Provisioning ব্যর্থ হলে PVC describe করে Events দেখো:
-
-~~~bash
-kubectl describe pvc orders-data -n storage-lab
-kubectl get pv
-~~~
+PVC `Bound` হলে সেটি একটি PV-এর সঙ্গে যুক্ত হয়েছে। তবে StorageClass-এর `volumeBindingMode` যদি `WaitForFirstConsumer` হয়, PVC ব্যবহার করবে এমন Pod schedule না হওয়া পর্যন্ত PVC `Pending` থাকা স্বাভাবিক। তাই এখনই Pending দেখে Lab বন্ধ কোরো না। `Immediate` mode হলে PVC সাধারণত Pod তৈরি হওয়ার আগেই Bound হবে.
 
 ## 3. PVC mount করা Pod
 
@@ -98,7 +94,7 @@ spec:
 
 এখানে Pod-এর `volumes` section PVC reference করছে। Container-এর `volumeMounts` section সেই volume-কে `/data` path-এ mount করছে।
 
-Apply করো এবং Pod Ready হওয়া পর্যন্ত অপেক্ষা করো:
+Apply করো এবং Pod Ready হওয়া পর্যন্ত অপেক্ষা করো। Pod schedule হওয়ার পর `WaitForFirstConsumer` mode-এর PVC provision ও bind হতে পারে:
 
 ~~~bash
 kubectl apply -f writer.yaml
