@@ -1,35 +1,41 @@
-# Lab 02: Explore Pod behavior
+# Lab 02: Pod-এর network, lifecycle ও identity
 
-এই lab-এ standalone Pod তৈরি করে object, container state, shared network namespace, restart এবং disposable identity পর্যবেক্ষণ করব।
+এই lab-এ ByteBistro namespace-এ একটি standalone Pod তৈরি করে metadata, shared network namespace, container restart এবং Pod identity পর্যবেক্ষণ করব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। ভুল cluster-এ resource তৈরি এড়াতে command চালানোর আগে active context `minikube` কি না যাচাই করো। Cleanup শুধু এই lab-এর `pod-explorer` Pod মুছবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context যাচাই না করে command চালিও না। Cleanup শুধু এই lab-এর `pod-explorer` Pod ও `pod-lab` namespace মুছবে।
 
 [← Chapter 02: Pods](../README.md)
 
 ## 1. Context যাচাই
 
 ```bash
-kubectl config get-contexts
-kubectl config current-context
-```
-
-Output-এ `minikube` active context (নামের পাশে `*`) হিসেবে দেখতে হবে। অন্য context active থাকলে এবং `minikube` context তালিকায় থাকলে সেটি select করো:
-
-```bash
-kubectl config use-context minikube
 kubectl config current-context
 kubectl get nodes
 ```
 
-এখানে `minikube` context না থাকলে lab চালিও না। আগে Chapter 00-এর environment setup সম্পন্ন করো।
+Context `minikube` এবং Node `Ready` হওয়া উচিত। অন্য context active থাকলে:
+
+```bash
+kubectl config use-context minikube
+kubectl config current-context
+```
+
+Output `minikube` না হলে থামো।
 
 ## 2. Pod manifest
 
-```yaml
+```bash
+cat > pod-explorer.yaml <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pod-lab
+---
 apiVersion: v1
 kind: Pod
 metadata:
   name: pod-explorer
+  namespace: pod-lab
   labels:
     lab: pod-explorer
 spec:
@@ -56,14 +62,11 @@ spec:
         limits:
           cpu: 100m
           memory: 64Mi
-```
-
-ফাইলটি `pod-explorer.yaml` নামে save করে:
-
-```bash
+EOF
 kubectl apply -f pod-explorer.yaml
-kubectl get pod pod-explorer -o wide
-kubectl describe pod pod-explorer
+kubectl wait --for=condition=Ready pod/pod-explorer -n pod-lab --timeout=120s
+kubectl get pod pod-explorer -n pod-lab -o wide
+kubectl describe pod pod-explorer -n pod-lab
 ```
 
 Pod status, IP, Node, image, resource ও events পর্যবেক্ষণ করো।
@@ -71,11 +74,11 @@ Pod status, IP, Node, image, resource ও events পর্যবেক্ষণ 
 ## 3. Metadata, spec, status
 
 ```bash
-kubectl get pod pod-explorer -o yaml
-kubectl get pod pod-explorer -o jsonpath='{.metadata.labels}{"\n"}'
-kubectl get pod pod-explorer -o jsonpath='{.spec.containers[*].name}{"\n"}'
-kubectl get pod pod-explorer -o jsonpath='{.status.phase}{"\n"}'
-kubectl get pod pod-explorer -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o yaml
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.labels}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.spec.containers[*].name}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.phase}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
 ```
 
 Output থেকে metadata, desired spec এবং observed status identify করো।
@@ -83,30 +86,30 @@ Output থেকে metadata, desired spec এবং observed status identify �
 ## 4. Shared localhost পরীক্ষা
 
 ```bash
-kubectl exec pod-explorer -c helper -- curl -sS http://127.0.0.1/
+kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/
 ```
 
-Nginx welcome HTML পাওয়া উচিত। Helper-এর localhost app container-এর localhost, কারণ Pod container একই network namespace share করে।
+NGINX welcome HTML পাওয়া উচিত। Helper-এর localhost application container-এর localhost, কারণ Pod container একই network namespace share করে।
 
 ## 5. Pod IP দেখো
 
 ```bash
-kubectl get pod pod-explorer -o jsonpath='{.status.podIP}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.podIP}{"\n"}'
 ```
 
 IP নোট করো। Pod recreate হলে IP বদলাতে পারে, তবে বদলানো নিশ্চিত নয়।
 
 ## 6. Container restart observe করো
 
-এবার helper container-এর main process বন্ধ করব। Manifest-এ `exec sleep 3600` ব্যবহার করেছি, তাই `sleep` process-টিই container-এর PID 1। সেটিকে terminate করলে container exit করবে। Pod-এর `restartPolicy: Always` থাকায় kubelet একই Pod-এর মধ্যে helper container আবার চালু করার চেষ্টা করবে।
+Helper container-এর main process বন্ধ করব। Manifest-এ `exec sleep 3600` ব্যবহার করেছি, তাই `sleep` process-টিই container-এর PID 1। সেটিকে terminate করলে container exit করবে। Pod-এর `restartPolicy: Always` থাকায় kubelet একই Pod-এর মধ্যে helper container আবার চালু করার চেষ্টা করবে।
 
 ```bash
-kubectl exec pod-explorer -c helper -- sh -c 'kill -KILL 1' || true
+kubectl exec pod-explorer -n pod-lab -c helper -- sh -c 'kill -KILL 1' || true
 sleep 2
-kubectl get pod pod-explorer
-kubectl get pod pod-explorer -o jsonpath='{.status.containerStatuses[*].name}' ; echo
-kubectl get pod pod-explorer -o jsonpath='{.status.containerStatuses[*].restartCount}' ; echo
-kubectl describe pod pod-explorer
+kubectl get pod pod-explorer -n pod-lab
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.containerStatuses[*].name}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.containerStatuses[*].restartCount}{"\n"}'
+kubectl describe pod pod-explorer -n pod-lab
 ```
 
 Restart হতে কয়েক সেকেন্ড লাগতে পারে। `restartCount` আগের চেয়ে বেড়েছে কি না দেখো। Container restart হলেও Pod object একই থাকে, তাই Pod UID বদলানোর কথা নয়।
@@ -114,11 +117,11 @@ Restart হতে কয়েক সেকেন্ড লাগতে পার�
 ## 7. Pod identity তুলনা
 
 ```bash
-kubectl get pod pod-explorer -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
-kubectl delete pod pod-explorer --wait=true
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
+kubectl delete pod pod-explorer -n pod-lab --wait=true
 kubectl apply -f pod-explorer.yaml
-kubectl get pod pod-explorer -o wide
-kubectl get pod pod-explorer -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
+kubectl wait --for=condition=Ready pod/pod-explorer -n pod-lab --timeout=120s
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
 ```
 
 নতুন UID হবে। IP একই বা ভিন্ন হতে পারে; IP পরিবর্তন guaranteed নয়। UID পরিবর্তন নতুন Pod object হওয়ার evidence।
@@ -126,10 +129,14 @@ kubectl get pod pod-explorer -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"
 ## 8. Cleanup
 
 ```bash
-kubectl delete pod pod-explorer
+kubectl delete namespace pod-lab
+kubectl get namespace pod-lab
 ```
 
+Namespace delete হলে lab-এর Pod-সহ এর namespaced resources মুছে যাবে।
+
 ## Checkpoint
+
 - Pod-এর দুই container localhost share করে কেন?
 - Container restart হলে UID কি বদলায়?
 - Pod delete/recreate করলে UID কেন বদলায়?
