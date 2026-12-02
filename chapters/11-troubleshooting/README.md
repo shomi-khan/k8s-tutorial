@@ -116,8 +116,8 @@ Connection refused সাধারণত বোঝায় destination-এ পৌ�
 kubectl get ingress -A
 kubectl describe ingress <name> -n <namespace>
 kubectl get ingressclass
-kubectl get pods,services -n <controller-namespace>
-kubectl logs deployment/<controller-deployment> -n <controller-namespace>
+kubectl get pods,deployments,daemonsets,services -n <controller-namespace>
+kubectl logs <controller-pod> -n <controller-namespace> --all-containers --tail=100
 ```
 
 Host/path rule, IngressClass, controller health, TLS Secret এবং backend Service/EndpointSlice পরীক্ষা করো।
