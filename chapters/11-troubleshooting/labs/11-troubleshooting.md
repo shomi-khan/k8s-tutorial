@@ -1,0 +1,144 @@
+# Lab 11: Kubernetes Troubleshooting Scenarios
+
+[← Chapter 11](../README.md)
+
+এই lab-এ কয়েকটি controlled failure তৈরি করব এবং প্রতিটির root cause Kubernetes evidence দিয়ে খুঁজব। আগে symptom দেখো, তারপর command চালাও। প্রতিটি scenario-র শেষে fix ও cleanup করো।
+
+> **Safety:** সব resource `troubleshooting-lab` namespace-এ। Lab-এর বাইরে অন্য namespace বা cluster resource পরিবর্তন কোরো না।
+
+## 1. Context ও setup
+
+```bash
+kubectl config current-context
+kubectl get nodes
+kubectl create namespace troubleshooting-lab
+```
+
+## Scenario A: Service-এর endpoint নেই
+
+Deployment ও Service তৈরি করো:
+
+```bash
+kubectl create deployment web --image=nginx:1.27 -n troubleshooting-lab
+kubectl rollout status deployment/web -n troubleshooting-lab
+kubectl expose deployment web --name=web --port=80 --target-port=80 -n troubleshooting-lab
+```
+
+Service selector ভুল করে update করো:
+
+```bash
+kubectl patch service web -n troubleshooting-lab --type=merge \
+  -p '{"spec":{"selector":{"app":"does-not-exist"}}}'
+```
+
+Evidence:
+
+```bash
+kubectl get pods -n troubleshooting-lab --show-labels
+kubectl describe service web -n troubleshooting-lab
+kubectl get endpointslices -n troubleshooting-lab \
+  -l kubernetes.io/service-name=web
+```
+
+**Diagnosis:** Service selector কোনো Pod label-এর সঙ্গে match করছে না, তাই endpoint নেই।
+
+Fix:
+
+```bash
+kubectl patch service web -n troubleshooting-lab --type=merge \
+  -p '{"spec":{"selector":{"app":"web"}}}'
+kubectl get endpointslices -n troubleshooting-lab \
+  -l kubernetes.io/service-name=web
+```
+
+## Scenario B: Image pull failure
+
+```bash
+kubectl create deployment broken-image --image=example.invalid/bytebistro/nope:v999 -n troubleshooting-lab
+kubectl get pods -n troubleshooting-lab -w
+```
+
+Watch বন্ধ করে inspect করো:
+
+```bash
+kubectl describe pods -n troubleshooting-lab
+kubectl get events -n troubleshooting-lab --sort-by=.metadata.creationTimestamp
+```
+
+**Diagnosis:** Registry/image/tag resolve বা pull করা যাচ্ছে না। `ImagePullBackOff` দেখো। এটি application process crash নয়।
+
+Cleanup শুধু এই Deployment-এর:
+
+```bash
+kubectl delete deployment broken-image -n troubleshooting-lab
+```
+
+## Scenario C: Readiness failure
+
+```bash
+kubectl create deployment not-ready --image=nginx:1.27 -n troubleshooting-lab
+kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
+  -p='[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"httpGet":{"path":"/missing","port":80},"periodSeconds":5,"failureThreshold":2}}]'
+kubectl rollout status deployment/not-ready -n troubleshooting-lab --timeout=60s || true
+kubectl get pods -n troubleshooting-lab
+kubectl describe pods -n troubleshooting-lab
+```
+
+**Diagnosis:** Process চলছে, কিন্তু readiness check fail করছে। Pod Ready নয়। এটি নিজে থেকে container restart করে না।
+
+Fix path:
+
+```bash
+kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
+kubectl rollout status deployment/not-ready -n troubleshooting-lab
+```
+
+## Scenario D: Service targetPort mismatch
+
+```bash
+kubectl expose deployment web --name=wrong-port --port=80 --target-port=9999 -n troubleshooting-lab
+kubectl get endpointslices -n troubleshooting-lab \
+  -l kubernetes.io/service-name=wrong-port -o yaml
+```
+
+Endpoint address থাকতে পারে, কারণ selector match করছে। কিন্তু targetPort-এ application listen করছে না। Client Pod থেকে test:
+
+```bash
+kubectl run client -n troubleshooting-lab --image=busybox:1.36.1 \
+  --restart=Never --command -- sleep 3600
+kubectl wait --for=condition=Ready pod/client -n troubleshooting-lab --timeout=90s
+kubectl exec client -n troubleshooting-lab -- wget -T 3 -S -O- http://wrong-port || true
+```
+
+Fix:
+
+```bash
+kubectl patch service wrong-port -n troubleshooting-lab --type=merge \
+  -p '{"spec":{"ports":[{"port":80,"targetPort":80}]}}'
+kubectl exec client -n troubleshooting-lab -- wget -T 3 -S -O- http://wrong-port
+```
+
+## 2. Evidence summary
+
+প্রতিটি scenario-তে নিচের evidence-এর মধ্যে কোনটি root cause চিহ্নিত করেছে, লিখে রাখো:
+
+- Pod labels ও readiness
+- Service selector ও port
+- EndpointSlice address/port/conditions
+- Pod Events
+- Container logs
+- Client-side DNS/HTTP result
+
+## 3. Cleanup
+
+```bash
+kubectl delete namespace troubleshooting-lab
+```
+
+## Checkpoint
+
+1. Service selector mismatch এবং targetPort mismatch-এর symptom কীভাবে আলাদা?
+2. ImagePullBackOff কেন application crash নয়?
+3. Readiness failure-এ Pod Running থাকতে পারে কেন?
+4. EndpointSlice-এ address থাকা মানেই application ওই port-এ listen করছে, এমন কি?
