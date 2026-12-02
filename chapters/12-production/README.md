@@ -35,7 +35,7 @@ flowchart TD
   C --> P3["Pod 3"]
 ```
 
-Diagram-টি ধারণাগত। Single-node Minikube-এ zone redundancy পরীক্ষা করা সম্ভব নয়।
+Diagram-টি ধারণাগত। এখানে প্রতিটি zone আলাদা failure domain। Node failure হলে অন্য Node-এর replica traffic নিতে পারে; পুরো zone failure হলেও অন্য zone-এর replica service চালু রাখতে সাহায্য করে। তবে database, storage, network ও external dependency-ও failure domain জুড়ে resilient হতে হবে। Single-node Minikube-এ Node বা zone redundancy পরীক্ষা করা সম্ভব নয়।
 
 ## 3. Resource planning
 
@@ -98,7 +98,9 @@ PDB involuntary failure আটকায় না। Node হঠাৎ crash কর
 
 ## 6. Graceful termination ও rollout
 
-Pod terminate হলে Kubernetes termination signal পাঠায় এবং grace period দেয়। Application-কে:
+Pod delete বা rollout হলে Kubernetes Pod-কে Terminating state-এ নেয়। সাধারণ flow-তে Pod-কে Service traffic থেকে সরানোর প্রক্রিয়া শুরু হয়, configured preStop hook চলতে পারে, তারপর container-এর PID 1 process-কে SIGTERM পাঠানো হয়। terminationGracePeriodSeconds-এর মধ্যে application exit না করলে kubelet শেষে SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds; preStop hook-ও এই সময়ের মধ্যে গণনা হয়.
+
+Application-কে:
 1. নতুন request গ্রহণ বন্ধ করতে হবে।
 2. চলমান request শেষ করার সুযোগ দিতে হবে।
 3. প্রয়োজনীয় cleanup করতে হবে।
