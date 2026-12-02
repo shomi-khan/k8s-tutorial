@@ -127,16 +127,18 @@ affinity:
 - `preferredDuringScheduling`: Rule match হলে Scheduler সেই Node-কে বেশি score দেবে, কিন্তু অন্য Node-ও বেছে নিতে পারে।
 - `IgnoredDuringExecution`: Pod schedule হওয়ার পরে Node label বদলে গেলেও শুধু এই কারণে চলমান Pod evict করা হবে না।
 
-Preferred rule-এর YAML দেখতে এমন:
+Node affinity-এর `nodeAffinity` block-এর মধ্যে preferred rule এভাবে লেখা যায়:
 
 ~~~yaml
-preferredDuringSchedulingIgnoredDuringExecution:
-  - weight: 80
-    preference:
-      matchExpressions:
-        - key: workload
-          operator: In
-          values: ["general"]
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 80
+        preference:
+          matchExpressions:
+            - key: workload
+              operator: In
+              values: ["general"]
 ~~~
 
 এখানে weight 1 থেকে 100-এর মধ্যে preference-এর গুরুত্ব বোঝায়। Scheduler preference-টি score-এ বিবেচনা করে, কিন্তু অন্য feasible Node-ও বেছে নিতে পারে।
@@ -182,8 +184,9 @@ Toleration taint remove করে না এবং Pod-কে ওই Node-এ sc
 উদাহরণস্বরূপ, একই Node-এ menu-worker replica একাধিক না রাখতে anti-affinity ব্যবহার করা যায়:
 
 ~~~yaml
-podAntiAffinity:
-  requiredDuringSchedulingIgnoredDuringExecution:
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
     - labelSelector:
         matchLabels:
           app: menu-worker
