@@ -8,7 +8,7 @@ ByteBistro-র Backend এখন Deployment দিয়ে চলছে। নত�
 
 ## 1. Container filesystem কেন যথেষ্ট নয়?
 
-Container-এর writable layer container instance-এর lifecycle-এর সঙ্গে যুক্ত। Kubernetes-এ container restart বা recreate হলে ওই layer-এর file পরিবর্তন হারিয়ে যেতে পারে। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখলে তা নিরাপদ নয়।
+Container-এর writable layer নির্দিষ্ট container instance-এর সঙ্গে যুক্ত। Kubernetes container instance replace করে নতুন instance চালালে সেটি image-এর filesystem থেকে শুরু করে; আগের instance-এর writable layer-এর file নতুন instance-এ নির্ভরযোগ্যভাবে পাওয়া যায় না। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখলে তা নিরাপদ নয়.
 
 একই Pod-এর container-গুলোর মধ্যে temporary data ভাগ করতে `emptyDir` ব্যবহার করা যায়। Pod তৈরি হলে emptyDir volume তৈরি হয়। Pod-এর container restart হলেও data থাকে, কিন্তু Pod object delete হলে emptyDir-ও delete হয়।
 
@@ -36,7 +36,7 @@ ByteBistro-র order data Pod-এর lifecycle-এর বাইরে রাখ�
 
 Kubernetes-এ **PersistentVolumeClaim (PVC)** দিয়ে application storage চায়। PVC হলো storage request; এটি নিজে disk নয়।
 
-- **PersistentVolume (PV):** Cluster-এ provision করা বা administrator-এর তৈরি actual storage resource।
+- **PersistentVolume (PV):** Cluster-scoped Kubernetes object, যা cluster-এ available একটি storage resource-কে represent করে। এর পেছনে disk, network storage বা cloud volume থাকতে পারে; PV object নিজে physical disk নয়.
 - **PersistentVolumeClaim (PVC):** Application-এর storage request, যেমন capacity ও access mode।
 - **StorageClass:** কোন provisioner ও কোন configuration ব্যবহার করে storage তৈরি হবে, তা নির্ধারণ করে।
 
