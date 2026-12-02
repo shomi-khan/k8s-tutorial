@@ -10,7 +10,7 @@ Release-এর আগে team জানে Frontend ও Backend আলাদা 
 
 এই lab-এ isolated Minikube profile-এ Frontend, Backend, ConfigMap, dummy Secret, PVC, Ingress ও RBAC একত্রে deploy করব। Ingress controller-এর জন্য Minikube Traefik addon ব্যবহার করব।
 
-> **Safety:** `capstone-lab` নামে আলাদা Minikube profile ব্যবহার করব। Cleanup-এ শুধু এই profile delete হবে। এটি default `minikube` cluster পরিবর্তন করবে না। Minikube version ও driver অনুযায়ী Traefik addon availability যাচাই করো।
+> **Safety:** `capstone-lab` নামে আলাদা Minikube profile ব্যবহার করব। Cleanup-এ শুধু এই profile delete হবে; default `minikube` cluster পরিবর্তন হবে না। শুরু করার আগে `minikube profile list` দিয়ে profile আছে কি না দেখো। Profile আগে থেকেই থাকলে সেটি তোমার আগের Capstone run-এর কি না নিশ্চিত হও; নিশ্চিত না হলে থামো। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। এটি third-party addon; Minikube maintainers এটি maintain বা verify করে না। [Official addon instructions](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/) দেখে version ও behavior যাচাই করো।
 
 ## 1. Isolated cluster তৈরি
 
@@ -343,7 +343,20 @@ curl -i --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/
 curl -i --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/api
 ```
 
-যদি driver-এর কারণে host machine থেকে Minikube IP reachable না হয়, Minikube service/driver-specific access method ব্যবহার করো। Ingress controller Node/host exposure local environment-এর ওপর নির্ভর করে।
+যদি driver-এর কারণে host machine থেকে Minikube IP reachable না হয়, একটি terminal-এ Traefik Service-এ port-forward চালাও:
+
+```bash
+kubectl port-forward -n kube-system svc/traefik 8080:80
+```
+
+অন্য terminal-এ:
+
+```bash
+curl -i -H "Host: shop.local" http://localhost:8080/
+curl -i -H "Host: shop.local" http://localhost:8080/api
+```
+
+Port-forward terminal খোলা রাখতে হবে; কাজ শেষে Ctrl+C চাপো। Ingress controller Node/host exposure local environment-এর ওপর নির্ভর করে।
 
 ## Mission 6: Backend-এর permission সীমিত রাখো
 
@@ -387,7 +400,7 @@ kubectl auth can-i get secrets -n bytebistro \
   --as=system:serviceaccount:bytebistro:backend-identity
 ```
 
-প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। Backend-কে API access দরকার না হলে production-এ ServiceAccount token automount বন্ধ রাখার কথা বিবেচনা করো।
+প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। `kubectl auth can-i --as` impersonation দিয়ে RBAC authorization পরীক্ষা করে; এটি Backend process থেকে বাস্তব API request নয়। এই lab-এ `automountServiceAccountToken: false`, কারণ echo-server Kubernetes API ব্যবহার করে না। Production-এ application API access প্রয়োজন হলেই কেবল প্রয়োজনীয় permission ও projected token configure করবে।
 
 ## Mission 7: Running Pod থাকা সত্ত্বেও request ব্যর্থ হলে diagnose করো
 
