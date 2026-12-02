@@ -56,6 +56,12 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 
 প্রতিটি chapter-এর মধ্যে সংশ্লিষ্ট hands-on lab-এর link আছে। Chapter-এর ক্রমে এগোলে নতুন ধারণা আগের অধ্যায়ের ওপর দাঁড়াবে; প্রয়োজন হলে নির্দিষ্ট lab-এ সরাসরি ফিরে আসতে পারবে।
 
+## Lab application image
+
+Tutorial-এর hands-on lab-গুলোতে আলাদা ByteBistro application image build বা খুঁজতে হবে না। Application workload-এর জন্য আমরা `traefik/whoami:v1.11.0` ব্যবহার করব। এটি ছোট HTTP server; request পাঠালে response-এ request ও container-এর তথ্য দেখায়। তাই Pod, Deployment, replica, Service, load balancing, Ingress ও troubleshooting-এর experiment করা যায়।
+
+কিছু lab-এ `busybox` বা `curlimages/curl`-এর মতো helper image থাকতে পারে। সেগুলো application নয়; DNS lookup, HTTP request, shell command বা storage test-এর মতো নির্দিষ্ট lab utility হিসেবে ব্যবহৃত হয়।
+
 ## Learning environment
 
 Kubernetes cluster-ভিত্তিক hands-on lab-এ **Minikube with Docker driver** ব্যবহার করব। প্রথম Container lab-এ Docker Engine সরাসরি ব্যবহার হবে; Cloud account প্রয়োজন নেই।
