@@ -134,7 +134,13 @@ docker rm -f bytebistro-web
 docker run -d --name bytebistro-web-2 -p 8080:80 nginx:1.27
 ~~~
 
-দ্বিতীয় container একই host port 8080 publish করতে চাইছে, তাই Docker port conflict-এর error দেবে। Container object তৈরি হয়ে থাকলে সেটি remove করো:
+দ্বিতীয় container একই host port 8080 publish করতে চাইছে, তাই Docker port conflict-এর error দেবে। Container object তৈরি হয়ে থাকলে আগে খুঁজে দেখো:
+
+~~~bash
+docker ps -a --filter name=bytebistro-web-2
+~~~
+
+Output-এ container থাকলে remove করো:
 
 ~~~bash
 docker rm -f bytebistro-web-2
