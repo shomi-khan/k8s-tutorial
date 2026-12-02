@@ -93,7 +93,7 @@ flowchart TD
   P --> C["Container: ByteBistro menu web"]
 ~~~
 
-এখানে Pod-কে একটি wrapper বা ছোট runtime boundary হিসেবে ভাবতে পারো, যার মধ্যে application container চলে। Pod-এর নিজস্ব cluster-internal IP থাকে; তবে এই IP স্থায়ী ধরে application configuration-এ hard-code করা ঠিক নয়। Service ও Pod networking Chapter 04-তে শিখব।
+Pod-কে Kubernetes-এর এমন একটি resource unit হিসেবে ভাবো, যার মধ্যে application container চলে এবং যেটিকে Scheduler একটি Node-এ place করে। সাধারণত Pod-এর নিজস্ব cluster-internal IP থাকে। তবে Pod replace হলে IP বদলাতে পারে, তাই application configuration-এ এই IP hard-code করা ঠিক নয়। Service ও Pod networking Chapter 04-তে শিখব।
 
 প্রথমে একটি Pod চালাব। পরে যখন Pod-এর replica maintain, replace বা update করার প্রয়োজন হবে, তখন Deployment-এর মতো higher-level resource শিখব।
 
@@ -119,7 +119,7 @@ kubectl get nodes
 - `kubectl config current-context` দেখায় kubectl বর্তমানে কোন cluster context ব্যবহার করছে।
 - `kubectl get nodes` cluster-এর Node ও readiness দেখায়।
 
-এই tutorial-এ context-এর নাম `minikube` এবং Node-এর status `Ready` হওয়া দরকার। অন্য context দেখালে থামো এবং সঠিক context নির্বাচন করো। `Ready` মানে Node Kubernetes-এর কাছে কাজ করার উপযোগী; এটি প্রতিটি application healthy, এমন নিশ্চয়তা নয়।
+এই tutorial-এ context-এর নাম `minikube` এবং Node-এর status `Ready` থাকা দরকার। অন্য context দেখালে থামো, তারপর সঠিক context নির্বাচন করো। `Ready` মানে Node Kubernetes-এর কাছে workload চালানোর উপযোগী। তবে এর অর্থ এই নয় যে Node-এ চলা প্রতিটি application-ও healthy।
 
 ## 7. ByteBistro-র প্রথম workload
 
