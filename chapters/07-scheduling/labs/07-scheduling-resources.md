@@ -57,7 +57,13 @@ EXISTING_LABEL=$(kubectl get node "$NODE" -o jsonpath='{.metadata.labels.bytebis
 echo "$EXISTING_LABEL"
 ~~~
 
-যদি `EXISTING_LABEL` খালি না হয়, থামো। Label-টি অন্য কাজের হতে পারে, তাই overwrite বা delete কোরো না।
+যদি `EXISTING_LABEL` খালি না হয়, থামো। Label-টি অন্য কাজের হতে পারে, তাই overwrite বা delete কোরো না। যদি নিশ্চিত হও এটি আগের interrupted Lab run-এর leftover label, তাহলে শুধু এই Lab-এর label remove করো:
+
+~~~bash
+kubectl label node "$NODE" bytebistro_scheduling-
+~~~
+
+তারপর label check আবার চালাও।
 
 ## 3. Node-এ lab label যোগ করো
 
