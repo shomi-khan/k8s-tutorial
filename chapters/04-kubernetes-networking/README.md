@@ -158,6 +158,8 @@ flowchart LR
 
 Service-এর selector Pod-এর label match করে। যেমন `app: backend` selector `app=backend` label-যুক্ত eligible Pod-গুলোকে backend হিসেবে নির্বাচন করে। Pod replace হলে Service-এর identity একই থাকে; backend endpoint list update হয়।
 
+এই সম্পর্কটি বুঝতে মনে রাখো: Service-এর `spec.selector` হলো search rule, আর Pod-এর `metadata.labels` হলো খোঁজার জন্য দেওয়া tag। দুই জায়গার key এবং value মিললেই Pod selector-এর সঙ্গে match করে। Selector নিজে Pod-এর label তৈরি বা পরিবর্তন করে না।
+
 ### Service manifest পড়ি
 
 ```yaml
@@ -181,6 +183,8 @@ spec:
 - `selector`: কোন Pod backend হবে তা label দিয়ে নির্বাচন করে।
 - `port: 80`: client Service-এ যে port-এ connect করবে।
 - `targetPort: 8080`: selected Pod-এর যে port-এ application listen করছে।
+
+YAML-এ `spec` Service-এর networking behavior নির্ধারণ করে। `type` বলে Service কীভাবে expose হবে। `selector`-এর key-value pair Pod-এর `metadata.labels`-এর সঙ্গে মেলে; এখানে `app: backend` মানে `app=backend` label-যুক্ত Pod নির্বাচন করা। `ports` একটি list, তাই `-` দিয়ে প্রতিটি port entry শুরু হয়েছে। `port` হলো Service-এর port, `targetPort` হলো backend Pod-এর application port, আর `protocol` TCP/UDP-এর মতো transport protocol নির্দিষ্ট করে। `name` port-টিকে একটি পরিচিত নাম দেয়।
 
 Client `backend:80`-এ request পাঠায়; Pod-এ request পৌঁছায় port 8080-এ। `containerPort: 8080` লেখা থাকলেই application ওই port-এ listen করবে এমন নিশ্চয়তা নেই।
 
