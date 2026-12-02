@@ -124,7 +124,7 @@ env:
 spec:
   containers:
     - name: backend
-      image: bytebistro/backend:1.0
+      image: traefik/whoami:v1.11.0
       volumeMounts:
         - name: app-config
           mountPath: /etc/bytebistro
