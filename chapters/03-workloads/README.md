@@ -58,13 +58,14 @@ flowchart TD
 
 ReplicaSet-এর selector অবশ্যই Pod template-এর label-এর সঙ্গে match করতে হবে। Selector `app: menu-web` হলে template-এর Pod-এও একই label থাকতে হবে। Selector ভুল হলে ReplicaSet নিজের Pod ঠিকভাবে identify করতে পারবে না।
 
-এখানে `selector.matchLabels` হলো label match করার rule। আর `template` হলো Pod তৈরির ছাঁচ বা blueprint। Deployment-এর `template`-এর ভেতরে আবার Pod-এর নিজস্ব `metadata` ও `spec` থাকে। অর্থাৎ বাইরের `metadata` Deployment object-এর পরিচয় দেয়, আর `template.metadata` দিয়ে তৈরি হওয়া প্রতিটি Pod-এর label নির্ধারিত হয়। Template-এর `spec`-এ Pod-এর container, image, port ও অন্যান্য Pod-level setting থাকে। এই nesting-টি গুরুত্বপূর্ণ: `replicas`, `selector` ও `template` Deployment-এর `spec`-এর field; `containers` হলো Pod template-এর `spec`-এর field।
+এই Deployment manifest-এ কয়েকটি field-এর সম্পর্ক আলাদা করে বোঝা জরুরি:
 
-Deployment manifest-এ `metadata.namespace` Deployment-কে Namespace-এ রাখে। Template-এর মধ্যে আলাদা করে `namespace` দেওয়ার দরকার নেই; তৈরি হওয়া Pod Deployment-এর Namespace-এই তৈরি হয়.
-
-এখানে `selector.matchLabels` হলো label match করার rule। আর `template` হলো Pod তৈরির ছাঁচ বা blueprint। Deployment-এর `template`-এর ভেতরে আবার Pod-এর নিজস্ব `metadata` ও `spec` থাকে। অর্থাৎ বাইরের `metadata` Deployment object-এর পরিচয় দেয়, আর `template.metadata` দিয়ে তৈরি হওয়া প্রতিটি Pod-এর label/name metadata নির্ধারিত হয়। Template-এর `spec`-এ Pod-এর container, image, port ও অন্যান্য Pod-level setting থাকে। এই nesting-টি গুরুত্বপূর্ণ: `replicas`, `selector` ও `template` Deployment-এর `spec`-এর field; `containers` হলো Pod template-এর `spec`-এর field।
-
-Deployment manifest-এ `metadata.namespace` Deployment-কে Namespace-এ রাখে। Template-এর মধ্যে আলাদা করে `namespace` দেওয়ার দরকার নেই; তৈরি হওয়া Pod Deployment-এর Namespace-এই তৈরি হয়.
+- **`selector.matchLabels`**: কোন label-যুক্ত Pod-কে Deployment নিজের workload-এর অংশ হিসেবে চিনবে, সেই matching rule।
+- **`template`**: Pod তৈরির blueprint বা ছাঁচ। Deployment প্রয়োজন হলে এই template অনুসারে Pod তৈরি করে।
+- **`template.metadata`**: template থেকে তৈরি প্রতিটি Pod-এর name/label metadata নির্ধারণ করে। এটি বাইরের `metadata` থেকে আলাদা; বাইরের `metadata` Deployment object-এর পরিচয়।
+- **`template.spec`**: তৈরি হওয়া Pod-এর container, image, port ও অন্যান্য Pod-level setting রাখে।
+- **Field nesting**: `replicas`, `selector` ও `template` হলো Deployment-এর `spec`-এর field; `containers` হলো Pod template-এর `spec`-এর field।
+- **Namespace**: বাইরের `metadata.namespace` Deployment-এর Namespace নির্ধারণ করে। Template-এ আলাদা `namespace` দিতে হয় না; তৈরি হওয়া Pod একই Namespace-এ থাকে।
 
 ReplicaSet-এর controller শুধু Pod তৈরি করে না; desired count-এর চেয়ে বেশি matching Pod থাকলে অতিরিক্ত Pod কমানোর চেষ্টাও করে। তবে সাধারণ application development-এ আমরা সচরাচর সরাসরি ReplicaSet তৈরি করি না। Deployment ব্যবহার করি, কারণ application version update ও rollback-এর workflow-ও দরকার।
 

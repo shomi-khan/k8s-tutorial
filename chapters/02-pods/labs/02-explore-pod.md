@@ -121,7 +121,12 @@ Phase `Running` হলেই Ready condition True হবে, এমন নয়।
 
 ## 5. Shared localhost পরীক্ষা
 
-এই command-এ `kubectl exec` Pod-এর ভেতরে command চালায়। `-c helper` বলে Pod-এর কোন container-এ command চালাতে হবে। `--`-এর পরের অংশটি container-এর command, এখানে `curl`। `-n pod-lab` Pod-টি কোন Namespace-এ আছে তা জানায়।
+Command-এর অংশগুলো হলো:
+
+- **`kubectl exec`**: Pod-এর ভেতরে command চালায়।
+- **`-n pod-lab`**: Pod-টি কোন Namespace-এ আছে তা নির্দিষ্ট করে।
+- **`-c helper`**: Pod-এর কোন container-এ command চালাবে তা বেছে নেয়।
+- **`--`**: kubectl-এর option শেষ করে; এর পরের অংশটি container-এর command, এখানে `curl`।
 
 ~~~bash
 kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/
@@ -154,7 +159,7 @@ Process বন্ধ করার পর container exit করবে, তাই 
 
 Restart count বাড়া পর্যন্ত পর্যবেক্ষণ করো:
 
-এখানে `-w` (`--watch`) output-কে live update করে। Container restart count বাড়তে থাকলে তা দেখতে পাবে। Watch বন্ধ করতে `Ctrl+C` চাপো।
+এই command-এ **`-w`** হলো `--watch`-এর সংক্ষিপ্ত রূপ। এটি একবার output দেখিয়ে শেষ না করে resource-এর পরিবর্তন হলে নতুন output দেখায়। Container restart count বাড়তে থাকলে তা দেখতে পাবে। Watch বন্ধ করতে `Ctrl+C` চাপো।
 
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -w

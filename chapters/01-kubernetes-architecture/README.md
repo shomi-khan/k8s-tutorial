@@ -162,19 +162,21 @@ spec:
 
 এই manifest-এ সরাসরি একটি Pod তৈরি করছি, Deployment নয়। তাই Pod object delete করলে Kubernetes নিজে থেকে replacement Pod তৈরি করবে না। তবে Pod-এর ভেতরের container process crash করলে kubelet Pod-এর restart policy অনুযায়ী container-টি আবার চালানোর চেষ্টা করতে পারে। Container restart আর নতুন Pod তৈরি হওয়া এক ঘটনা নয়। Deployment কীভাবে Pod-এর replica সংখ্যা বজায় রাখে, Chapter 03-তে শিখব।
 
-এই manifest পড়ার সময় কয়েকটি YAML field নতুন মনে হতে পারে। এগুলো Kubernetes object-এর পরিচয় ও configuration প্রকাশ করে:
+Manifest-এর YAML field-গুলো এভাবে পড়বে:
 
-| YAML field | অর্থ |
-|---|---|
-| `apiVersion` | কোন Kubernetes API version দিয়ে object-টি বর্ণনা করা হচ্ছে। যেমন core resource-এর জন্য `v1`; Deployment-এর জন্য `apps/v1`। |
-| `kind` | কী ধরনের object তৈরি হবে, যেমন `Namespace`, `Pod` বা `Deployment`। |
-| `metadata` | object-এর পরিচিতিমূলক তথ্য। `name` হলো object-এর নাম, `namespace` বলে এটি কোন Namespace-এ থাকবে, আর `labels` হলো object-কে চিহ্নিত করার key-value tag। |
-| `spec` | object-টির desired configuration, অর্থাৎ Kubernetes-কে কেমন অবস্থা তৈরি বা বজায় রাখতে বলছি। |
-| `containers` | Pod-এর মধ্যে কোন container চলবে, তার তালিকা। `image` বলে কোন Container Image ব্যবহার হবে। |
+- **`apiVersion`**: কোন Kubernetes API version-এর resource ব্যবহার হচ্ছে। Core resource-এর জন্য `v1`; Deployment-এর জন্য `apps/v1`।
+- **`kind`**: কী ধরনের object তৈরি হবে, যেমন `Namespace`, `Pod` বা `Deployment`।
+- **`metadata`**: object-এর পরিচিতিমূলক তথ্য। `name` object-এর নাম, `namespace` object-টি কোন Namespace-এ থাকবে তা জানায়, আর `labels` হলো object চেনার key-value tag।
+- **`spec`**: object-এর desired configuration, অর্থাৎ Kubernetes-কে কেমন অবস্থা তৈরি বা বজায় রাখতে বলছি।
+- **`containers`**: Pod-এর container-গুলোর list। প্রতিটি item-এ `name`, `image` এবং প্রয়োজনীয় container setting থাকে।
 
-এখানে `metadata.namespace`-এ `bytebistro-ch01` দেওয়া হয়েছে, তাই Pod-টি ওই Namespace-এ তৈরি হবে। Namespace object নিজে cluster-scoped, তাই তার metadata-তে `namespace` field দেওয়া হয়নি। `labels` এখন শুধু Pod-কে চিহ্নিত করছে; পরের chapter-এ selector দিয়ে এই label ব্যবহার করে Pod খুঁজব।
+YAML syntax-এর আরও কয়েকটি নিয়ম:
 
-YAML-এ indentation গুরুত্বপূর্ণ। একই স্তরের field একই indentation-এ থাকে। `-` দিয়ে list-এর একটি item বোঝানো হয়, যেমন `containers` list-এর `web` container। `---` দিয়ে একই file-এ একাধিক YAML document আলাদা করা হয়।
+- **Indentation**: একই স্তরের field একই indentation-এ থাকে। Indentation দিয়েই parent-child সম্পর্ক বোঝা যায়।
+- **List marker `-`**: list-এর প্রতিটি item এভাবে শুরু হয়, যেমন `containers` list-এর `web` container।
+- **Document separator `---`**: একই file-এ একাধিক YAML document আলাদা করে।
+
+এখানে Pod-এর `metadata.namespace` হলো `bytebistro-ch01`; তাই Pod-টি ওই Namespace-এ তৈরি হবে। Namespace object নিজে cluster-scoped, তাই তার metadata-তে `namespace` field নেই। `labels` এখন Pod-কে চিহ্নিত করছে; পরের chapter-এ selector দিয়ে এই label ব্যবহার করে Pod খুঁজব।
 
 File-টি `bytebistro-first-pod.yaml` নামে save করে Lab 01 অনুসরণ করো।
 
@@ -217,7 +219,12 @@ Lab-এ যাওয়ার আগে command-এর কয়েকটি notation 
 - `--for=<condition>` ও `--timeout=<time>`: `kubectl wait`-এ কোন condition-এর জন্য অপেক্ষা করবে এবং সর্বোচ্চ কতক্ষণ অপেক্ষা করবে, তা বলে।
 - `--`: `kubectl exec`-এর option শেষ হয়েছে বোঝায়; এর পরের অংশটি container-এর ভিতরে চালানোর command।
 
-Command-এর মূল অংশটি হলো `kubectl <verb> <resource>`। যেমন `get pods` resource দেখায়, `describe pod` বিস্তারিত তথ্য ও Events দেখায়, আর `apply` manifest-এর desired configuration API Server-এ পাঠায়। Flag command-কে অতিরিক্ত নির্দেশ দেয়.
+Command-এর মূল কাঠামো হলো `kubectl <verb> <resource>`:
+
+- **`get pods`**: Pod-এর তালিকা দেখায়।
+- **`describe pod`**: নির্দিষ্ট Pod-এর বিস্তারিত তথ্য ও Events দেখায়।
+- **`apply`**: manifest-এর desired configuration API Server-এ পাঠায়।
+- **Flag**: command-কে অতিরিক্ত নির্দেশ দেয়, যেমন কোন Namespace বা output format ব্যবহার হবে।
 
 [Lab 01: ByteBistro-এর প্রথম Kubernetes workload](labs/01-first-workload.md)
 

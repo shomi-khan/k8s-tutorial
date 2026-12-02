@@ -75,7 +75,16 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ```
 
-এই RBAC YAML-এ `rules` একটি list; প্রতিটি rule নির্দিষ্ট API group-এর resource-এ কোন action চলবে তা বলে। `apiGroups` resource-এর API group, `resources` resource type এবং `verbs` অনুমোদিত action-এর তালিকা। `subjects`-এ যাদের permission দেওয়া হবে তাদের identity থাকে। `roleRef` বলে কোন Role বা ClusterRole-এর permission bind হবে। `metadata.namespace` Role ও RoleBinding-এর scope নির্ধারণ করে। YAML-এর indentation দেখে `rules`, `subjects` ও `roleRef` কোন object-এর child তা খেয়াল করো.
+RBAC manifest-এর প্রধান অংশগুলো আলাদা করে দেখি:
+
+- **`rules`**: rule-এর list; প্রতিটি rule বলে নির্দিষ্ট API group-এর কোন resource-এ কী action চলবে।
+- **`apiGroups`**: resource কোন API group-এর।
+- **`resources`**: কোন resource type-এ permission দেওয়া হচ্ছে।
+- **`verbs`**: অনুমোদিত action-এর list, যেমন `get`, `list`, `watch`।
+- **`subjects`**: যাদের permission দেওয়া হবে তাদের identity, যেমন User, Group বা ServiceAccount।
+- **`roleRef`**: কোন Role বা ClusterRole-এর permission bind হবে।
+- **`metadata.namespace`**: Role ও RoleBinding-এর Namespace/scope নির্ধারণ করে।
+- **Indentation**: `rules`, `subjects` ও `roleRef` কোন object-এর child তা YAML indentation থেকে বোঝা যায়।
 
 RoleBinding-এ User-এর নামটি authentication system যে identity দেয়, তার সঙ্গে match করতে হবে। YAML-এ arbitrary name লিখলেই সেই user তৈরি হয় না।
 
