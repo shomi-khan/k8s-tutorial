@@ -162,6 +162,20 @@ spec:
 
 এই manifest-এ সরাসরি একটি Pod তৈরি করছি, Deployment নয়। তাই Pod object delete করলে Kubernetes নিজে থেকে replacement Pod তৈরি করবে না। তবে Pod-এর ভেতরের container process crash করলে kubelet Pod-এর restart policy অনুযায়ী container-টি আবার চালানোর চেষ্টা করতে পারে। Container restart আর নতুন Pod তৈরি হওয়া এক ঘটনা নয়। Deployment কীভাবে Pod-এর replica সংখ্যা বজায় রাখে, Chapter 03-তে শিখব।
 
+এই manifest পড়ার সময় কয়েকটি YAML field নতুন মনে হতে পারে। এগুলো Kubernetes object-এর পরিচয় ও configuration প্রকাশ করে:
+
+| YAML field | অর্থ |
+|---|---|
+| `apiVersion` | কোন Kubernetes API version দিয়ে object-টি বর্ণনা করা হচ্ছে। যেমন core resource-এর জন্য `v1`; Deployment-এর জন্য `apps/v1`। |
+| `kind` | কী ধরনের object তৈরি হবে, যেমন `Namespace`, `Pod` বা `Deployment`। |
+| `metadata` | object-এর পরিচিতিমূলক তথ্য। `name` হলো object-এর নাম, `namespace` বলে এটি কোন Namespace-এ থাকবে, আর `labels` হলো object-কে চিহ্নিত করার key-value tag। |
+| `spec` | object-টির desired configuration, অর্থাৎ Kubernetes-কে কেমন অবস্থা তৈরি বা বজায় রাখতে বলছি। |
+| `containers` | Pod-এর মধ্যে কোন container চলবে, তার তালিকা। `image` বলে কোন Container Image ব্যবহার হবে। |
+
+এখানে `metadata.namespace`-এ `bytebistro-ch01` দেওয়া হয়েছে, তাই Pod-টি ওই Namespace-এ তৈরি হবে। Namespace object নিজে cluster-scoped, তাই তার metadata-তে `namespace` field দেওয়া হয়নি। `labels` এখন শুধু Pod-কে চিহ্নিত করছে; পরের chapter-এ selector দিয়ে এই label ব্যবহার করে Pod খুঁজব।
+
+YAML-এ indentation গুরুত্বপূর্ণ। একই স্তরের field একই indentation-এ থাকে। `-` দিয়ে list-এর একটি item বোঝানো হয়, যেমন `containers` list-এর `web` container। `---` দিয়ে একই file-এ একাধিক YAML document আলাদা করা হয়।
+
 File-টি `bytebistro-first-pod.yaml` নামে save করে Lab 01 অনুসরণ করো।
 
 ## 8. Apply করার পর কী ঘটল?
@@ -190,6 +204,14 @@ sequenceDiagram
 এটি একটি simplified flow। বাস্তবে Scheduler ও kubelet API Server-এর resource watch করে। API Server cluster state সংরক্ষণের প্রক্রিয়ার সঙ্গে সমন্বয় করে। Container image download, container start এবং Pod status update হতে কিছু সময় লাগতে পারে। Chapter 10-এ Control Plane-এর component-গুলোর কাজ একসঙ্গে খুলে দেখব।
 
 ## 9. Lab 01: প্রথম workload deploy করো
+
+Lab-এ যাওয়ার আগে command-এর কয়েকটি notation জেনে রাখো। Kubernetes tutorial-এ বারবার এগুলো দেখবে:
+
+- `-f <file>`: `--filename`-এর ছোট রূপ। কোন YAML manifest file থেকে resource পড়তে হবে, তা বলে। যেমন `kubectl apply -f bytebistro-first-pod.yaml`।
+- `-n <namespace>`: `--namespace`-এর ছোট রূপ। কোন Namespace-এর resource নিয়ে কাজ করতে হবে, তা নির্দিষ্ট করে। যেমন `kubectl get pods -n bytebistro-ch01`। এটি resource-কে অন্য Namespace-এ সরায় না; শুধু command-এর scope নির্ধারণ করে।
+- `-o <format>`: `--output`-এর ছোট রূপ। Output কোন format-এ দেখতে চাও তা বলে। `wide` অতিরিক্ত column দেখায়, `yaml` object-এর YAML representation দেখায়, `json` JSON দেখায়। পরে `jsonpath` দিয়ে নির্দিষ্ট field বের করব।
+
+Command-এর মূল অংশটি হলো `kubectl <verb> <resource>`। যেমন `get pods` resource দেখায়, `describe pod` বিস্তারিত তথ্য ও Events দেখায়, আর `apply` manifest-এর desired configuration API Server-এ পাঠায়। Flag command-কে অতিরিক্ত নির্দেশ দেয়.
 
 [Lab 01: ByteBistro-এর প্রথম Kubernetes workload](labs/01-first-workload.md)
 
