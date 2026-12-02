@@ -154,7 +154,7 @@ for ((i=0; i<60; i++)); do
   [ "$VALUE" = "info" ] && break
   sleep 2
 done
-printf 'Mounted LOG_LEVEL: %s\\n' "$VALUE"
+printf 'Mounted LOG_LEVEL: %s\n' "$VALUE"
 kubectl exec "$POD" -n config-lab -- printenv APP_ENV
 ~~~
 
