@@ -155,6 +155,8 @@ Engineering Team-এর এমন একটি system দরকার, যা:
 
 এই ধরনের কাজকে **Container Orchestration** বলা হয়।
 
+এখানে একটি গুরুত্বপূর্ণ সীমা আছে: Kubernetes সাধারণত নিজে থেকে নতুন Virtual Machine বা physical machine তৈরি করে না। Cluster-এ আগে থেকেই অন্য কোনো উপযুক্ত Node-এর capacity থাকলে, failed Node-এর workload নতুন Node-এ চালানোর ব্যবস্থা করতে পারে। কিন্তু সব Node-এ capacity শেষ হয়ে গেলে নতুন machine জোগাড় করার দায়িত্ব Kubernetes-এর core অংশের নয়। Cloud provider integration বা আলাদা infrastructure automation যুক্ত থাকলে সেই ব্যবস্থা Node যোগ করতে পারে। এই পার্থক্যটি মনে রাখো: **Kubernetes workload পরিচালনা করে; underlying machine সরবরাহ করা আলাদা infrastructure-এর দায়িত্ব।**
+
 ## 6. Kubernetes কেন এলো?
 
 **Kubernetes হলো containerized application deploy, manage ও scale করার platform।** এটি application-এর কাঙ্ক্ষিত অবস্থা ঘোষণা করার interface দেয় এবং cluster-এর বিভিন্ন component সেই অবস্থা অর্জন ও বজায় রাখার চেষ্টা করে।
