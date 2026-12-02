@@ -210,6 +210,12 @@ Lab-এ যাওয়ার আগে command-এর কয়েকটি notation 
 - `-f <file>`: `--filename`-এর ছোট রূপ। কোন YAML manifest file থেকে resource পড়তে হবে, তা বলে। যেমন `kubectl apply -f bytebistro-first-pod.yaml`।
 - `-n <namespace>`: `--namespace`-এর ছোট রূপ। কোন Namespace-এর resource নিয়ে কাজ করতে হবে, তা নির্দিষ্ট করে। যেমন `kubectl get pods -n bytebistro-ch01`। এটি resource-কে অন্য Namespace-এ সরায় না; শুধু command-এর scope নির্ধারণ করে।
 - `-o <format>`: `--output`-এর ছোট রূপ। Output কোন format-এ দেখতে চাও তা বলে। `wide` অতিরিক্ত column দেখায়, `yaml` object-এর YAML representation দেখায়, `json` JSON দেখায়। পরে `jsonpath` দিয়ে নির্দিষ্ট field বের করব।
+- `-A`: `--all-namespaces`-এর ছোট রূপ। সব Namespace-এর resource দেখায়। এটি `-n`-এর সঙ্গে একসঙ্গে ব্যবহার করা হয় না।
+- `-w`: `--watch`-এর ছোট রূপ। একবার output দেখিয়ে শেষ না করে resource বদলালে নতুন output দেখাতে থাকে; বন্ধ করতে `Ctrl+C` চাপো।
+- `-c <container>`: Pod-এর কোন container-এ command চালাবে বা logs দেখবে, তা নির্দিষ্ট করে। Multi-container Pod-এ দরকার হয়।
+- `--sort-by=<field>`: নির্দিষ্ট field অনুযায়ী output সাজায়। যেমন `--sort-by=.metadata.creationTimestamp` পুরোনো থেকে নতুন event সাজাতে পারে।
+- `--for=<condition>` ও `--timeout=<time>`: `kubectl wait`-এ কোন condition-এর জন্য অপেক্ষা করবে এবং সর্বোচ্চ কতক্ষণ অপেক্ষা করবে, তা বলে।
+- `--`: `kubectl exec`-এর option শেষ হয়েছে বোঝায়; এর পরের অংশটি container-এর ভিতরে চালানোর command।
 
 Command-এর মূল অংশটি হলো `kubectl <verb> <resource>`। যেমন `get pods` resource দেখায়, `describe pod` বিস্তারিত তথ্য ও Events দেখায়, আর `apply` manifest-এর desired configuration API Server-এ পাঠায়। Flag command-কে অতিরিক্ত নির্দেশ দেয়.
 
