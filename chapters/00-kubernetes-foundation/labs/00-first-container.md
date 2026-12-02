@@ -131,7 +131,14 @@ docker rm -f bytebistro-web
 
 ### Experiment 1 ও 2: Container বন্ধ হলে কী হয়?
 
-প্রথমে container বন্ধ করো:
+Section 7-এ lifecycle দেখার পর আমরা container-টি remove করেছি। তাই এই experiment-এর শুরুতে একই image থেকে container-টি আবার তৈরি করো:
+
+~~~bash
+docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
+docker ps --filter name=bytebistro-web
+~~~
+
+Container running দেখা গেলে এবার সেটি বন্ধ করো:
 
 ~~~bash
 docker stop bytebistro-web
