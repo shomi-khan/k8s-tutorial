@@ -97,8 +97,6 @@ Deployment manifest-এ replicas: 3 থাকলে সেটি desired state�
 3. পার্থক্য থাকলে API-তে action নেয়।
 4. আবার observe করে।
 
-Deployment controller ReplicaSet তৈরি/পরিচালনা করে। ReplicaSet controller matching Pod-এর সংখ্যা desired replica-র সমান রাখে।
-
 ~~~mermaid
 sequenceDiagram
   participant U as kubectl
