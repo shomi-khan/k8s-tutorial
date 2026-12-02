@@ -74,7 +74,14 @@ spec:
 
 এখানে application 1Gi storage চাইছে। `storageClassName: standard` বলে কোন StorageClass ব্যবহার করতে হবে। এই নাম সব cluster-এ একই হবে না। Minikube-এর default StorageClass environment অনুযায়ী hostPath-based provisioner ব্যবহার করতে পারে; Production-এ cloud disk বা distributed storage backend হতে পারে।
 
-এই manifest-এ `kind: PersistentVolumeClaim` বলে storage request object তৈরি হচ্ছে। `metadata`-তে claim-এর নাম ও Namespace দেওয়া হয়েছে। `spec`-এর মধ্যে claim-এর চাহিদা থাকে: `accessModes` একটি list, `storageClassName` provisioner বেছে নেয়, আর `resources.requests.storage` কত capacity চাই তা জানায়। এখানে `1Gi` মানে 1 gibibyte। `resources.requests` শব্দটি Pod-এর CPU/memory request-এর মতোই চাওয়া resource বোঝায়, তবে এখানে চাওয়া হচ্ছে storage capacity।
+PVC manifest-এর field-গুলো এভাবে পড়বে:
+
+- **`kind: PersistentVolumeClaim`**: storage request object তৈরি করে।
+- **`metadata`**: claim-এর নাম ও Namespace রাখে।
+- **`spec`**: storage-এর চাহিদা নির্ধারণ করে।
+- **`accessModes`**: claim কীভাবে volume access করতে পারবে তা জানায়; এটি একটি list।
+- **`storageClassName`**: কোন StorageClass/provisioner ব্যবহার হবে তা বেছে নেয়।
+- **`resources.requests.storage`**: কত storage capacity চাই তা জানায়। এখানে `1Gi` মানে 1 gibibyte। CPU/memory request-এর মতোই `requests` চাওয়া resource বোঝায়, তবে এখানে resource হলো storage capacity।
 
 Dynamic provisioning না থাকলে administrator আগে থেকে PV তৈরি করে রাখতে পারেন। সে ক্ষেত্রে PVC available PV-এর সঙ্গে bind হওয়ার চেষ্টা করে।
 
