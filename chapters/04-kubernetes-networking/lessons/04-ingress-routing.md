@@ -1,0 +1,135 @@
+# Lesson 04.4: Ingress ও Ingress Controller
+
+[← Networking Journey](../README.md) · [← External Traffic](03-external-traffic.md)
+
+ByteBistro-তে Frontend, Backend API এবং Admin application আছে। প্রত্যেকটির জন্য আলাদা public LoadBalancer Service তৈরি করা যায়, কিন্তু এতে অনেক external load balancer ও public endpoint manage করতে হবে। আমাদের দরকার একটি shared HTTP entry point, যা hostname বা path দেখে request সঠিক application-এ পাঠাবে।
+
+## Ingress কী?
+
+**Ingress হলো Kubernetes API resource**, যেখানে HTTP/HTTPS request-এর routing rule লেখা হয়। যেমন:
+
+- `shop.example.com/` → Frontend Service
+- `shop.example.com/api` → Backend Service
+- `admin.example.com/` → Admin Service
+
+Ingress resource নিজে network packet receive করে না, reverse proxy চালায় না, rule execute-ও করে না। Rule বাস্তবায়নের জন্য **Ingress Controller** প্রয়োজন।
+
+```mermaid
+flowchart TD
+  U["Browser"] --> EXT["External entry point"]
+  EXT --> IC["Ingress Controller / Proxy"]
+  IR["Ingress Resource: host + path"] -. "controller observes" .-> IC
+  IC --> FS["Frontend Service"]
+  IC --> BS["Backend Service"]
+  IC --> AS["Admin Service"]
+  FS --> FP["Frontend Pods"]
+  BS --> BP["Backend Pods"]
+  AS --> AP["Admin Pods"]
+```
+
+## Ingress Controller কী করে?
+
+Ingress Controller হলো software/controller, যা Ingress resource observe করে এবং rule অনুযায়ী proxy/data plane configure করে। NGINX, Traefik, HAProxy, Envoy-ভিত্তিক implementation আছে। Annotation ও advanced feature controller-specific।
+
+- **Ingress Resource:** কী routing চাই, সেই declarative rule।
+- **Ingress Controller:** rule observe করে proxy configuration তৈরি/পরিচালনা করে।
+- **Proxy/Data plane:** request receive করে backend-এ forward করে।
+
+Ingress resource apply করলেই controller install হয় না। Controller না থাকলে resource API Server-এ থাকতে পারে, কিন্তু request route হবে না।
+
+## Controller-কে বাইরে থেকে কে পাবে?
+
+Ingress Controller-ও Kubernetes-এ চলা workload। বাইরের request তার কাছে পৌঁছাতে হবে, তাই controller-কে Service দিয়ে expose করা হয়।
+
+```mermaid
+flowchart TD
+  U["Browser"] --> DNS["Public DNS"]
+  DNS --> LB["Cloud Load Balancer"]
+  LB --> ICS["Ingress Controller Service<br/>type: LoadBalancer"]
+  ICS --> ICP["Ingress Controller Pods"]
+  IR["Ingress Resource"] -. "rules configure" .-> ICP
+  ICP --> APP["Application Service<br/>usually ClusterIP"]
+  APP --> POD["Application Pods"]
+```
+
+এখানে দুটি Service-এর ভূমিকা আলাদা:
+
+1. **Controller-এর সামনে LoadBalancer Service:** Internet থেকে shared Ingress Controller-এ traffic পৌঁছায়।
+2. **Application backend Service:** Controller-কে application Pod-গুলোর stable endpoint দেয়; সাধারণত ClusterIP।
+
+একটি external LB shared controller-এ traffic পাঠায়; controller host/path অনুযায়ী অনেক internal Service-এ route করে। তাই প্রতিটি application-এর জন্য আলাদা LB প্রয়োজন হয় না।
+
+## End-to-end request journey
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant DNS as Public DNS
+  participant LB as Cloud Load Balancer
+  participant T as Node / Pod target
+  participant IC as Ingress Controller
+  participant S as Backend Service
+  participant P as Backend Pod
+  B->>DNS: Resolve shop.example.com
+  DNS-->>B: External LB address
+  B->>LB: HTTPS + Host + Path
+  LB->>T: Forward to configured target
+  T->>IC: Deliver traffic
+  IC->>IC: Match host/path rule
+  IC->>S: Forward to backend
+  S->>P: Select eligible endpoint
+```
+
+Node target architecture-এ target হলো Node IP:NodePort। Cloud LB সরাসরি Pod IP target করলে NodePort step বাদ যায়। কিছু Controller EndpointSlice দেখে Pod IP-তে সরাসরি proxy করে; exact packet path implementation অনুযায়ী বদলাতে পারে।
+
+## Ingress rule-এর উদাহরণ
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bytebistro
+  namespace: app
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+```
+
+এখানে `ingressClassName` নির্দিষ্ট করে কোন Controller resource handle করবে। `/api` Backend-এ যায়, `/` Frontend-এ। Prefix matching path element অনুযায়ী হয়; `/api` rule `/apix`-কে match করে না।
+
+## TLS termination
+
+Ingress Controller HTTPS request receive করে TLS terminate করতে পারে। Certificate/key Kubernetes TLS Secret-এ রাখা হয় এবং Ingress সেটি reference করে। Controller client-এর সঙ্গে HTTPS session শেষ করে backend-এ HTTP বা HTTPS ব্যবহার করতে পারে, configuration অনুযায়ী।
+
+Browser HTTPS ব্যবহার করেছে মানেই Controller থেকে Pod পর্যন্তও HTTPS, এমন নয়। Backend connection-ও encrypt করতে হলে সেটি আলাদাভাবে configure করতে হবে।
+
+## Ingress বনাম Gateway API
+
+Ingress API HTTP routing-এর সহজ abstraction, কিন্তু advanced traffic management-এর সব use case-এর জন্য যথেষ্ট expressive নয়। Gateway API-তে GatewayClass, Gateway ও HTTPRoute-এর মতো resource আছে। Ingress API frozen, কিন্তু removed নয়। এই tutorial-এ আগে Ingress-এর mental model পরিষ্কার করব, তারপর Gateway API extension হিসেবে দেখব।
+
+## নিজেকে যাচাই করো
+
+1. Ingress Resource তৈরি করলেই traffic route হয় না কেন?
+2. Ingress Controller-এর কাজ কী?
+3. Controller-এর LoadBalancer Service এবং application Service-এর পার্থক্য কী?
+4. একটি external LB কীভাবে একাধিক application-এর entry point হতে পারে?
+5. Cloud LB সরাসরি Pod IP target করলে NodePort hop কেন লাগে না?
+6. TLS Controller-এ terminate হলে backend encryption সম্পর্কে কী নিশ্চিত হওয়া যায়?
+7. Ingress ও Gateway API-এর সম্পর্ক কী?
