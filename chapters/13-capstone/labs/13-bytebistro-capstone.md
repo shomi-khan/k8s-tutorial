@@ -162,6 +162,8 @@ kubectl get pods,services -n bytebistro
 kubectl get endpointslices -n bytebistro
 ```
 
+এই echo-server database connection তৈরি করে না এবং environment variable ব্যবহার করে business logic চালায় না। এখানে ConfigMap/Secret Pod-এ inject হওয়া ও Service-এর stable address শেখানো হচ্ছে।
+
 ## Mission 3: Frontend আলাদা workload হিসেবে চালাও
 
 Frontend ও Backend আলাদা Deployment হলে independently update ও scale করা যায়। Frontend-এর জন্যও Service তৈরি করব।
@@ -226,6 +228,8 @@ kubectl apply -f frontend.yaml
 kubectl rollout status deployment/frontend -n bytebistro
 kubectl get pods,services -n bytebistro
 ```
+
+Frontend হলো default NGINX static page। এটি নিজে Backend API call করে না; পরের Ingress test-এ `/` ও `/api` path আলাদাভাবে route হচ্ছে কি না যাচাই করবে।
 
 ## Mission 4: Pod replace হলেও data রাখো
 
