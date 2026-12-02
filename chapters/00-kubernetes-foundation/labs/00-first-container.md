@@ -114,6 +114,13 @@ docker rm -f bytebistro-web
 
 - `docker stop` container-এর main process বন্ধ করে। Container object কিন্তু থেকে যায়।
 - `docker ps` শুধু running container দেখায়। `docker ps -a` stopped container-ও দেখায়।
+- Container বন্ধ থাকা অবস্থায় request পাঠিয়ে দেখো:
+
+  ```bash
+  curl -i --max-time 3 http://localhost:8080
+  ```
+
+  Request সফল হবে না, কারণ container-এর NGINX process তখন চলছে না। Published port mapping থাকলেই বন্ধ application response দিতে পারে না।
 - `docker start` একই container object আবার চালু করে। Container-এর writable layer-এ আগে করা পরিবর্তন stop/start-এর পরও থাকে। NGINX ready হতে কয়েক মুহূর্ত লাগতে পারে; request খুব তাড়াতাড়ি পাঠালে retry করো।
 - `docker rm -f` container stop করে remove করে। Container remove হলে তার writable layer-ও মুছে যায়।
 - Container remove করলেও image থেকে যায়। Image আলাদা resource।
@@ -121,6 +128,15 @@ docker rm -f bytebistro-web
 ## 8. Experiment: আগে অনুমান করো, তারপর পরীক্ষা করো
 
 প্রতিটি প্রশ্নের উত্তর আগে নিজের মতো লিখে নাও। তারপর command চালিয়ে মিলিয়ে দেখো।
+
+এই section-এ প্রথম container-টি আবার চালু করব। আগের section-এ সেটি remove করা হয়েছিল, তাই experiment শুরু করার আগে নতুন করে তৈরি করা জরুরি।
+
+```bash
+docker run -d --name bytebistro-web -p 8080:80 nginx:1.27
+docker ps --filter name=bytebistro-web
+```
+
+প্রথম command-এ container চালু হবে। দ্বিতীয় command-এর output-এ `bytebistro-web` running অবস্থায় আছে কি না নিশ্চিত হও।
 
 1. `docker stop` করার পর `docker ps`-এ container দেখা যাবে? `docker ps -a`-তে কী দেখাবে?
 2. Container stop থাকলে `localhost:8080`-এ request পাঠালে কী হবে? কেন?
@@ -150,9 +166,10 @@ docker rm -f bytebistro-web-2
 
 ## 9. Cleanup যাচাই
 
-আগের ধাপে container remove করা হয়েছে। এবার নিশ্চিত হও:
+Section 8-এর experiment-এর জন্য প্রথম container-টি আবার তৈরি করা হয়েছিল। তাই lab শেষ করার আগে সেটিও remove করো:
 
 ~~~bash
+docker rm -f bytebistro-web
 docker ps -a --filter name=bytebistro-web
 ~~~
 
