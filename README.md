@@ -37,22 +37,24 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 
 ## Chapter Roadmap
 
-| Chapter | ByteBistro-র ঘটনা | বিষয় |
+| Chapter | ByteBistro-র ঘটনা | বিষয় ও Chapter |
 |---|---|---|
-| 00 | একটি application চালাতে গিয়ে server, traffic ও failure-এর সমস্যা | Application, process, container, orchestration ও Kubernetes কেন |
-| 01 | প্রথমবার Kubernetes-এ Backend চালানো | Cluster, Node, API Server এবং প্রথম workload |
-| 02 | Pod-এর ভেতরে কী ঘটে এবং container restart কীভাবে কাজ করে | Pod, shared network, lifecycle, identity ও multi-container |
-| 03 | একটি Pod যথেষ্ট নয়; replacement ও release দরকার | ReplicaSet, Deployment, reconciliation, scaling, rollout ও rollback |
-| 04 | User-রা কীভাবে application-এ পৌঁছাবে? | [Networking Journey](chapters/04-kubernetes-networking/README.md): Pod network → Service discovery → External traffic → Ingress routing |
-| 05 | Environment অনুযায়ী configuration বদলাতে হবে | ConfigMap, Secret, environment variable ও mounted file |
-| 06 | Container restart হলেও data টিকে থাকতে হবে | Volume, PV, PVC ও StorageClass |
-| 07 | Node capacity ও Pod placement নিয়ে সিদ্ধান্ত | Scheduler, requests/limits, affinity, taints ও tolerations |
-| 08 | Application healthy কি না এবং release নিরাপদ কি না | Startup/readiness/liveness probe, rollout ও rollback |
-| 09 | কে কী করতে পারবে? | Authentication, authorization, RBAC, ServiceAccount ও security context |
-| 10 | Kubernetes ভেতরে কীভাবে desired state বজায় রাখে | API Server, etcd, controllers, reconciliation ও watch |
-| 11 | সমস্যা হলে evidence দিয়ে খুঁজে বের করা | Events, logs, metrics ও troubleshooting |
-| 12 | Production-এ reliability ও operational trade-off | Deployment strategy, resource planning ও operational practice |
-| 13 | সব concept একত্রে প্রয়োগ | Capstone application |
+| 00 | একটি application চালাতে গিয়ে server, traffic ও failure-এর সমস্যা | [Foundation](chapters/00-kubernetes-foundation/README.md): Process, server, container, orchestration ও Kubernetes কেন |
+| 01 | প্রথমবার Kubernetes-এ Backend চালানো | [First Workload](chapters/01-kubernetes-architecture/README.md): Cluster, Node, API Server ও প্রথম Pod |
+| 02 | Pod-এর ভেতরে কী ঘটে এবং container restart কীভাবে কাজ করে | [Pods](chapters/02-pods/README.md): Shared network, lifecycle, identity ও multi-container |
+| 03 | একটি Pod যথেষ্ট নয়; replacement ও release দরকার | [Workloads](chapters/03-workloads/README.md): ReplicaSet, Deployment, reconciliation, scaling, rollout ও rollback |
+| 04 | User-রা কীভাবে application-এ পৌঁছাবে? | [Networking Journey](chapters/04-kubernetes-networking/README.md): Pod network → Service discovery → External traffic → Ingress |
+| 05 | Environment অনুযায়ী configuration বদলাতে হবে | [Configuration](chapters/05-configuration/README.md): ConfigMap, Secret, environment variable ও mounted file |
+| 06 | Container restart হলেও data টিকে থাকতে হবে | [Storage](chapters/06-storage/README.md): Volume, PV, PVC ও StorageClass |
+| 07 | Node capacity ও Pod placement নিয়ে সিদ্ধান্ত | [Scheduling](chapters/07-scheduling/README.md): Scheduler, requests/limits, affinity, taints ও tolerations |
+| 08 | Application healthy কি না এবং release নিরাপদ কি না | [Health & Probes](chapters/08-health-probes/README.md): Startup/readiness/liveness probe |
+| 09 | কে কী করতে পারবে? | [Security](chapters/09-security/README.md): Authentication, authorization, RBAC, ServiceAccount |
+| 10 | Kubernetes ভেতরে কীভাবে desired state বজায় রাখে | [Control Plane](chapters/10-control-plane/README.md): API Server, etcd, controllers, reconciliation ও watch |
+| 11 | সমস্যা হলে evidence দিয়ে খুঁজে বের করা | [Troubleshooting](chapters/11-troubleshooting/README.md): Events, logs, metrics ও request-path diagnosis |
+| 12 | Production-এ reliability ও operational trade-off | [Production Operations](chapters/12-production/README.md): HPA, PDB, rollout safety, observability ও backup |
+| 13 | সব concept একত্রে প্রয়োগ | [ByteBistro Capstone](chapters/13-capstone/README.md): Full-stack deployment, configuration, storage, security ও troubleshooting |
+
+প্রতিটি chapter-এর মধ্যে সংশ্লিষ্ট hands-on lab-এর link আছে। Chapter-এর ক্রমে এগোলে নতুন ধারণা আগের অধ্যায়ের ওপর দাঁড়াবে; প্রয়োজন হলে নির্দিষ্ট lab-এ সরাসরি ফিরে আসতে পারবে।
 
 ## Learning environment
 
