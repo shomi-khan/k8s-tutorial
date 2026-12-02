@@ -1,14 +1,14 @@
 # Kubernetes টিউটোরিয়াল
 
-Kubernetes শেখার একটি হাতে-কলমে যাত্রা। Kubernetes কেন তৈরি হয়েছে, এটি ভেতরে কীভাবে কাজ করে এবং কীভাবে এর সাহায্যে application পরিচালনা করতে হয়, ধাপে ধাপে শিখব।
+Kubernetes শেখার এই যাত্রায় আমরা হাতে-কলমে দেখব, Kubernetes কেন তৈরি হয়েছে, ভেতরে কীভাবে কাজ করে এবং কীভাবে এর সাহায্যে application পরিচালনা করতে হয়।
 
-এই repository একটি learning book: প্রতিটি নতুন concept একটি বাস্তব operational problem থেকে শুরু হবে, তারপর mental model, diagram, hands-on lab, experiment ও failure analysis দিয়ে ধাপে ধাপে গভীর হবে।
+এই repository-কে একটি learning book হিসেবে সাজানো হয়েছে। প্রতিটি নতুন concept শুরু হবে বাস্তব একটি operational problem দিয়ে। এরপর mental model, diagram, hands-on lab, experiment এবং failure analysis-এর মাধ্যমে বিষয়টি ধাপে ধাপে বোঝানো হবে।
 
 ## আমাদের গল্প: ByteBistro
 
-আমরা একটি কাল্পনিক Online Food Ordering service, ByteBistro-এর Engineering Team-এর সঙ্গে Kubernetes শিখব। শুরুতে একটি application ও একটি server; এরপর User বাড়বে, container যোগ হবে, Pod crash করবে, replica দরকার হবে, release update করতে হবে, এবং শেষে networking/configuration/storage-সহ production-এর বাস্তব সমস্যা আসবে।
+আমরা একটি কাল্পনিক Online Food Ordering service, ByteBistro-এর Engineering Team-এর সঙ্গে Kubernetes শিখব। শুরুতে থাকবে একটি application ও একটি server। ধীরে ধীরে User বাড়বে, container যোগ হবে, Pod crash করবে, একাধিক replica দরকার হবে, release update করতে হবে। এরপর networking, configuration ও storage-সহ production-এর বাস্তব সমস্যাগুলোর মুখোমুখি হব।
 
-প্রতিটি chapter আগের chapter-এর ঘটনার পরের ধাপ। Terminology আগে থেকে মুখস্থ করানো হবে না; সমস্যা বুঝতে যে concept দরকার, সেটি সেই সময়েই ব্যাখ্যা করা হবে।
+প্রতিটি chapter আগের chapter-এর ঘটনার পরের ধাপ। আগে থেকে terminology মুখস্থ করতে হবে না। কোনো সমস্যা বুঝতে যে concept প্রয়োজন, সেটি ঠিক সেই জায়গাতেই ব্যাখ্যা করা হবে।
 
 ## শেখার লক্ষ্য
 
@@ -22,7 +22,7 @@ Kubernetes শেখার একটি হাতে-কলমে যাত্�
 
 ## আমরা কীভাবে শিখব
 
-প্রতিটি chapter-এর গল্পের কাঠামো:
+প্রতিটি chapter-এ শেখার ধাপগুলো হবে:
 1. **ঘটনা:** ByteBistro-তে কী সমস্যা দেখা দিল?
 2. **সমস্যার কারণ:** আগের ব্যবস্থা কেন যথেষ্ট নয়?
 3. **Mental model:** নতুন concept বোঝার সহজ ছবি।
@@ -54,17 +54,17 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 | 12 | Production-এ reliability ও operational trade-off | [Production Operations](chapters/12-production/README.md): HPA, PDB, rollout safety, observability ও backup |
 | 13 | সব concept একত্রে প্রয়োগ | [ByteBistro Capstone](chapters/13-capstone/README.md): Application stack simulation, configuration, storage, security ও troubleshooting |
 
-প্রতিটি chapter-এর মধ্যে সংশ্লিষ্ট hands-on lab-এর link আছে। Chapter-এর ক্রমে এগোলে নতুন ধারণা আগের অধ্যায়ের ওপর দাঁড়াবে; প্রয়োজন হলে নির্দিষ্ট lab-এ সরাসরি ফিরে আসতে পারবে।
+প্রতিটি chapter-এর মধ্যে সংশ্লিষ্ট hands-on lab-এর link দেওয়া আছে। Chapter-এর ক্রম ধরে এগোলে নতুন ধারণাগুলো আগের শেখার ওপর ভিত্তি করে তৈরি হবে। প্রয়োজন হলে যেকোনো Lab-এ সরাসরি ফিরে যেতে পারবে।
 
 ## Lab application image
 
-Tutorial-এর hands-on lab-গুলোতে আলাদা ByteBistro application image build বা খুঁজতে হবে না। Application workload-এর জন্য আমরা `traefik/whoami:v1.11.0` ব্যবহার করব। এটি ছোট HTTP server; request পাঠালে response-এ request ও container-এর তথ্য দেখায়। তাই Pod, Deployment, replica, Service, load balancing, Ingress ও troubleshooting-এর experiment করা যায়।
+Hands-on Lab-গুলোতে আলাদা ByteBistro application image build বা খুঁজতে হবে না। Application workload-এর জন্য `traefik/whoami:v1.11.0` ব্যবহার করব। এটি একটি ছোট HTTP server। Request পাঠালে response-এ request এবং container-এর তথ্য দেখায়। তাই Pod, Deployment, replica, Service, load balancing, Ingress ও troubleshooting-এর experiment করা যায়।
 
 কিছু lab-এ `busybox` বা `curlimages/curl`-এর মতো helper image থাকতে পারে। সেগুলো application নয়; DNS lookup, HTTP request, shell command বা storage test-এর মতো নির্দিষ্ট lab utility হিসেবে ব্যবহৃত হয়। HPA lab-এ CPU load তৈরি করার জন্য আলাদা `registry.k8s.io/hpa-example` test image ব্যবহার করা হয়েছে; এটি ByteBistro application নয়, HPA demonstration-এর জন্য বিশেষভাবে তৈরি।
 
 ## Learning environment
 
-Kubernetes cluster-ভিত্তিক hands-on lab-এ **Minikube with Docker driver** ব্যবহার করব। প্রথম Container lab-এ Docker Engine সরাসরি ব্যবহার হবে; Cloud account প্রয়োজন নেই।
+Kubernetes cluster-ভিত্তিক hands-on Lab-এ **Minikube with Docker driver** ব্যবহার করব। প্রথম Container Lab-এ Docker Engine সরাসরি ব্যবহার হবে। কোনো Cloud account প্রয়োজন নেই।
 
 | Tool | দায়িত্ব |
 |---|---|
@@ -88,7 +88,7 @@ kubectl get nodes -o wide
 minikube status
 ```
 
-Expected context হলো `minikube`; Node `Ready` হলে environment প্রস্তুত। Minikube প্রথমবার Node image download করতে পারে।
+Current context-এর নাম `minikube` এবং Node-এর status `Ready` হলে environment প্রস্তুত। প্রথমবার Minikube চালু করলে Node image download করতে কিছুটা সময় লাগতে পারে।
 
 Minikube-এর bundled kubectl সাময়িকভাবে ব্যবহার করা যায়:
 
@@ -116,7 +116,7 @@ flowchart TD
   W --> P[Application Pod]
 ```
 
-Docker এখানে Minikube Node container চালায়। Node-এর ভেতরে Kubernetes-এর CRI-compatible runtime, সাধারণত containerd, application container চালায়। Docker-কে সরাসরি Kubernetes-এর Pod manager ভাববে না।
+এখানে Docker Engine-এর কাজ হলো Minikube Node-কে container হিসেবে চালানো। সেই Node-এর ভেতরে Kubernetes-এর CRI-compatible runtime, সাধারণত containerd, application-এর container চালায়। তাই Docker-কে সরাসরি Kubernetes Pod পরিচালনা করে বলে ভাববে না।
 
 ## Repository structure
 
@@ -144,7 +144,7 @@ k8s-tutorial/
 
 ## শেখার workflow
 
-Conversation হবে interactive classroom; repository হবে স্থায়ী reference book। এখানে প্রশ্ন, আলোচনা ও mental model তৈরি হবে। নিজের machine-এ lab চালিয়ে output পর্যবেক্ষণ করবে। কোনো concept পরিষ্কার হলে chapter-এ ফিরে এসে সেটি reference হিসেবে ব্যবহার করবে।
+এই Conversation-কে interactive classroom এবং repository-কে স্থায়ী reference book হিসেবে ব্যবহার করো। এখানে প্রশ্ন করে concept পরিষ্কার করবে, আর নিজের machine-এ Lab চালিয়ে behavior পর্যবেক্ষণ করবে। পরে কোনো বিষয় মনে করতে হলে সংশ্লিষ্ট chapter-এ ফিরে যেতে পারবে।
 
 ## Prerequisites
 
