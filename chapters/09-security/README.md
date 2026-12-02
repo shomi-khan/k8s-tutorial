@@ -2,9 +2,9 @@
 
 [← Tutorial home](../../README.md) · [← Chapter 08: Health Probes](../08-health-probes/README.md)
 
-ByteBistro-র Engineering Team বড় হয়েছে। Developer, QA, release automation ও support team Kubernetes cluster ব্যবহার করছে। কিন্তু প্রত্যেককে cluster administrator বানানো যাবে না। একজন developer যেন নিজের namespace-এর Deployment দেখতে পারে, কিন্তু production Secret পড়তে না পারে।
+ByteBistro-র Engineering Team বড় হয়েছে। Developer, QA, release automation এবং support team সবাই Kubernetes cluster ব্যবহার করে। কিন্তু সবার হাতে cluster administrator-এর permission দেওয়া নিরাপদ নয়। একজন developer যেন নিজের namespace-এর Deployment দেখতে পারে, কিন্তু production Secret পড়তে না পারে।
 
-এই chapter-এ Authentication, Authorization ও RBAC-এর মৌলিক mental model এবং workload identity শিখব।
+এই chapter-এ Authentication, Authorization, RBAC এবং Pod-এর workload identity কীভাবে কাজ করে, তা শিখব।
 
 ## 1. Kubernetes API access-এর পথ
 
@@ -16,9 +16,9 @@ flowchart LR
   AD --> API["API Server persists request"]
 ```
 
-- **Authentication:** request কে পাঠাচ্ছে?
-- **Authorization:** authenticated identity এই action করতে পারবে?
-- **Admission:** request policy ও validation মেনে চলেছে?
+- **Authentication:** request-টি কে পাঠিয়েছে?
+- **Authorization:** পরিচয় যাচাই হওয়ার পর, এই identity কি নির্দিষ্ট কাজটি করতে পারবে?
+- **Admission:** request-টি cluster-এর policy ও validation rule মেনে চলছে কি?
 
 এগুলো একেকটি আলাদা ধাপ। RBAC authorization-এর একটি mechanism; এটি login বা authentication system নয়।
 
@@ -26,14 +26,14 @@ Kubernetes-এ human User সাধারণত আলাদা Kubernetes resou
 
 ## 2. RBAC: Role-Based Access Control
 
-RBAC-এ চারটি resource গুরুত্বপূর্ণ:
+RBAC বোঝার জন্য চারটি resource-এর ভূমিকা জানা দরকার:
 
 - **Role:** একটি namespace-এর মধ্যে permission rule।
 - **ClusterRole:** reusable permission rule; এতে namespaced resource (যেমন Pod) অথবা cluster-scoped resource (যেমন Node)-এর rule থাকতে পারে।
 - **RoleBinding:** namespace-এর Role বা ClusterRole নির্দিষ্ট subject-কে bind করে।
 - **ClusterRoleBinding:** ClusterRole-কে cluster-wide subject-এর সঙ্গে bind করে।
 
-একটি গুরুত্বপূর্ণ পার্থক্য: RoleBinding যদি ClusterRole reference করে, তবুও সেই binding namespaced resource-এর permission শুধু RoleBinding-এর Namespace-এ দেয়। ClusterRoleBinding ব্যবহার করলে permission cluster-wide হয়। ClusterRole reusable permission set; binding-এর ধরন permission-এর scope নির্ধারণ করে।
+একটি গুরুত্বপূর্ণ পার্থক্য মনে রাখো: RoleBinding-এর মাধ্যমে ClusterRole bind করলেও permission শুধু RoleBinding-এর Namespace-এ কার্যকর হয়, যদি resource-টি namespaced হয়। ClusterRoleBinding ব্যবহার করলে ClusterRole-এর permission cluster-wide scope-এ কার্যকর হয়। ClusterRole reusable permission set; binding-এর ধরন permission-এর scope নির্ধারণ করে।
 
 Kubernetes RBAC সাধারণত additive; explicit deny rule নেই। একাধিক RoleBinding থেকে permission যোগ হতে পারে। কোনো permission grant না থাকলে সেই permission পাওয়া যায় না।
 
@@ -77,11 +77,11 @@ roleRef:
 
 RoleBinding-এ User-এর নামটি authentication system যে identity দেয়, তার সঙ্গে match করতে হবে। YAML-এ arbitrary name লিখলেই সেই user তৈরি হয় না।
 
-RBAC rule পড়ার সময় `apiGroups` হলো resource-এর API group, `resources` হলো resource-এর নাম এবং `verbs` হলো অনুমোদিত action। যেমন Deployment-এর API group `apps`, কিন্তু Pod core API group-এ থাকে বলে `apiGroups: [""]` ব্যবহার হয়। `get`, `list`, `watch` read-oriented action; `create`, `update`, `patch`, `delete` পরিবর্তনকারী action।
+RBAC rule পড়ার সময় `apiGroups` বলে resource কোন API group-এর, `resources` বলে কোন resource-এ permission দেওয়া হচ্ছে এবং `verbs` বলে কী কী action করা যাবে। যেমন Deployment-এর API group `apps`, কিন্তু Pod core API group-এ থাকে বলে `apiGroups: [""]` ব্যবহার হয়। `get`, `list`, `watch` read-oriented action; `create`, `update`, `patch`, `delete` পরিবর্তনকারী action।
 
 ## 4. ServiceAccount: Pod-এর পরিচয়
 
-User human বা external identity provider-এর identity হতে পারে। Pod-এর মধ্যে চলা application Kubernetes API access করতে চাইলে সাধারণত **ServiceAccount** identity ব্যবহার করে।
+User human বা external identity provider-এর identity হতে পারে। Pod-এর ভেতরে চলা application Kubernetes API-তে request পাঠাতে চাইলে সাধারণত **ServiceAccount** identity ব্যবহার করে।
 
 ```yaml
 apiVersion: v1
@@ -94,7 +94,7 @@ automountServiceAccountToken: false
 
 Pod spec-এ `serviceAccountName: order-reader` দিলে Pod ওই identity ব্যবহার করতে পারে। কোনো ServiceAccount specify না করলে Namespace-এর `default` ServiceAccount ব্যবহার হয়।
 
-API access দরকার না হলে token auto-mount বন্ধ রাখা ভালো। Access দরকার হলে least-privilege Role/RoleBinding দিতে হবে। Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived projected token; পুরোনো long-lived Secret token pattern অকারণে ব্যবহার কোরো না। Token mount বন্ধ থাকলে RBAC permission থাকলেও Pod নিজে token ছাড়া API request authenticate করতে পারবে না।
+Application-এর Kubernetes API access প্রয়োজন না হলে ServiceAccount token auto-mount বন্ধ রাখা ভালো। API access প্রয়োজন হলে শুধু প্রয়োজনীয় permission দিয়ে Role/RoleBinding তৈরি করো। Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived projected token; পুরোনো long-lived Secret token pattern অকারণে ব্যবহার কোরো না। Token mount বন্ধ থাকলে RBAC permission থাকলেও Pod নিজে token ছাড়া API request authenticate করতে পারবে না।
 
 ## 5. Least privilege ও security boundary
 
@@ -106,7 +106,7 @@ API access দরকার না হলে token auto-mount বন্ধ রা
 - NetworkPolicy দিয়ে workload-to-workload traffic সীমিত করো।
 - Image provenance, vulnerability scanning ও patching আলাদা supply-chain কাজ।
 
-RBAC Pod-to-Pod network traffic control করে না; সেটি NetworkPolicy-এর কাজ। RBAC authorization control করে।
+RBAC নির্ধারণ করে কে Kubernetes API-তে কোন কাজ করতে পারবে। Pod-to-Pod network traffic নিয়ন্ত্রণ করা RBAC-এর কাজ নয়; সেটি NetworkPolicy-এর কাজ।
 
 ## 6. Lab 09: Namespace-scoped RBAC
 
