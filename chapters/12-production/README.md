@@ -79,7 +79,7 @@ HPA controller current metric ও target metric তুলনা করে desire
 
 **desired replicas = ceil(current replicas × current metric / target metric)**
 
-তারপর ফল minReplicas ও maxReplicas-এর মধ্যে সীমাবদ্ধ হয়। একাধিক metric থাকলে HPA প্রতিটির desired count হিসাব করে এবং সাধারণত সবচেয়ে বড় count বেছে নেয়।
+তারপর ফল minReplicas ও maxReplicas-এর মধ্যে সীমাবদ্ধ হয়। যেমন 2টি replica-তে average CPU utilization 80%, আর target 50% হলে হিসাব দাঁড়ায় ceil(2 × 80 / 50) = 4 replica। একাধিক metric থাকলে HPA প্রতিটির desired count হিসাব করে এবং সাধারণত সবচেয়ে বড় count বেছে নেয়।
 
 CPU utilization হলো container-এর actual CPU usage, তার CPU request-এর তুলনায় percentage। তাই CPU utilization-based HPA-এর জন্য CPU request দরকার। Request না থাকলে utilization হিসাব করা যায় না। HPA Resource metrics ছাড়াও custom বা external metric ব্যবহার করতে পারে; এই example CPU metric ব্যবহার করছে।
 
