@@ -4,19 +4,25 @@
 
 ## ByteBistro-র ঘটনা: Lunch rush-এর সময় নতুন worker চালু হচ্ছে না
 
-দুপুর ১২টা। ByteBistro-তে order বেড়ে গেছে। Team background order processor-এর replica ২ থেকে ৫ করতে চাইল। Deployment update হয়েছে, কিন্তু নতুন Pod-গুলোর কয়েকটি Pending অবস্থায় পড়ে আছে।
+দুপুর ১২টা। ByteBistro-তে order বেড়ে গেছে। Team background order processor-এর replica ২ থেকে ৫ করতে চাইল। Deployment update হয়েছে, কিন্তু নতুন Pod-গুলোর কয়েকটি `Pending` অবস্থায় পড়ে আছে।
 
 ~~~bash
 kubectl get pods -n bytebistro -o wide
 ~~~
 
-পুরোনো Pod চলছে। নতুন Pod তৈরি হয়েছে, কিন্তু কোনো Node-এ জায়গা পাচ্ছে না। Team-এর ধারণা, Kubernetes container start করতে ভুলে গেছে। কিন্তু container এখনো start-ই হয়নি। আগে ঠিক করতে হবে Pod-টি কোন Node-এ চলবে।
+পুরোনো Pod চলছে। নতুন Pod তৈরি হয়েছে, কিন্তু সেগুলোর `NODE` column ফাঁকা। অর্থাৎ এখনো কোনো Node-এ schedule হয়নি। Team-এর ধারণা, Kubernetes container start করতে ভুলে গেছে। কিন্তু container এখনো start-ই হয়নি। আগে ঠিক করতে হবে Pod-টি কোন Node-এ চলবে।
 
 এই সিদ্ধান্তের দায়িত্ব Scheduler-এর।
 
+একটি বিষয় মনে রেখো: Pod-এর `Pending` phase মানেই সবসময় Scheduler Node খুঁজে পাচ্ছে না, এমন নয়। Pod schedule হওয়ার পর image pull বা volume setup-এর জন্যও Pending থাকতে পারে। তাই `kubectl describe pod`-এর Events এবং `NODE` column দেখে কারণ নির্ধারণ করতে হবে।
+
 ## 1. Scheduler কীভাবে সিদ্ধান্ত নেয়?
 
-Pod তৈরি হলে উপযুক্ত Node খুঁজতে হয়। Scheduler প্রথমে দেখে কোন Node-গুলো Pod-এর requirements পূরণ করতে পারে। তারপর feasible Node-গুলোর মধ্যে score করে একটি বেছে নেয় এবং Pod-কে সেই Node-এর সঙ্গে bind করে।
+Pod তৈরি হলে Scheduler উপযুক্ত Node খুঁজে। সহজভাবে তার কাজকে তিন ধাপে ভাবতে পারো:
+
+1. **Filter:** Pod-এর resource request, nodeSelector, affinity, taint/toleration এবং অন্যান্য constraint পূরণ করে এমন Node খুঁজে।
+2. **Score:** যেসব Node শর্ত পূরণ করেছে, তাদের মধ্যে ranking তৈরি করে।
+3. **Bind:** একটি Node বেছে নিয়ে Pod-কে সেই Node-এর সঙ্গে bind করে।
 
 ~~~mermaid
 flowchart TD
@@ -27,11 +33,26 @@ flowchart TD
   B --> K["Node-এর kubelet Pod চালানোর চেষ্টা করে"]
 ~~~
 
-Scheduler “যে Node-এ CPU usage সবচেয়ে কম” সেটি বেছে নেয়, এমন সরল নিয়ম নয়। Resource availability, affinity, taints ও অন্যান্য scheduling rule বিবেচনায় আসে।
+Scheduler “যে Node-এ CPU usage সবচেয়ে কম” সেটি বেছে নেয়, এমন সরল নিয়ম নয়। Resource availability, affinity, taints, topology এবং Scheduler-এর configuration করা plugin বিবেচনায় আসে।
 
-## 2. Node-এর capacity শেষ হয়ে গেলে?
+Scheduler Pod-এর Node নির্বাচন করে; container চালায় না। Node-এর kubelet Pod specification দেখে Container Runtime-এর মাধ্যমে container চালায়। এই দায়িত্বের পার্থক্য Chapter 10-এ আবার দেখব।
 
-Node-এর সব CPU ও memory Pod-কে দেওয়া যায় না। Operating system ও Kubernetes system component-এর জন্যও resource দরকার। Scheduler Node-এর Allocatable capacity বিবেচনা করে।
+## 2. Node-এর Capacity ও Allocatable
+
+একটি Node-এর CPU ও memory সবটুকু application Pod-কে দেওয়া যায় না। Operating System এবং Kubernetes system component-এর জন্যও resource দরকার।
+
+- **Capacity:** Node-এর মোট CPU ও memory capacity।
+- **Allocatable:** System reservation বাদ দিয়ে Kubernetes workload-কে দেওয়ার জন্য available resource।
+
+Scheduler সাধারণত Pod-এর resource request-কে Node-এর Allocatable resource-এর সঙ্গে তুলনা করে। Node-এর actual CPU usage কম হলেও request-এর জন্য পর্যাপ্ত Allocatable resource না থাকলে Pod schedule নাও হতে পারে।
+
+~~~bash
+kubectl describe node <node-name>
+~~~
+
+Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো।
+
+## 3. Resource Request ও Limit
 
 Container-এর জন্য CPU ও memory request declare করা যায়:
 
@@ -45,35 +66,41 @@ resources:
     memory: "256Mi"
 ~~~
 
-- Request Scheduler-এর placement হিসাবের input।
-- Limit runtime-এ container resource consumption-এর upper bound।
-- 250m মানে 0.25 CPU core।
-- Memory limit ছাড়ালে container OOMKilled হতে পারে; CPU limit হলে throttling হতে পারে।
+- **Request:** Scheduler-এর placement হিসাবের input। Pod-এর একাধিক container থাকলে তাদের request একত্রে বিবেচনা করা হয়।
+- **Limit:** Container-এর resource consumption-এর upper bound। এটি Scheduler-এর placement request নয়; runtime-এ enforce হয়।
+- `250m` মানে 0.25 CPU core।
+- `128Mi` মানে 128 mebibytes memory।
 
-Request actual usage নয়, আর request থাকলেই dedicated CPU core বরাদ্দ হয় না।
+Request actual usage নয়, আর request থাকলেই dedicated CPU core বরাদ্দ হয় না। Request CPU scheduling ও relative CPU weight-এ প্রভাব ফেলে। CPU limit ছাড়ালে container throttled হতে পারে। Memory limit ছাড়ালে container OOMKilled হতে পারে।
 
-## 3. Pending Pod-এর কারণ বের করো
+Node-এ actual usage কম হলেও request-গুলো Allocatable capacity পূরণ করে ফেললে নতুন Pod Pending হতে পারে। বিপরীতে request কম রাখলে Pod schedule হতে পারে, কিন্তু পরে actual usage বেশি হলে Node resource pressure তৈরি হতে পারে।
+
+## 4. Pending Pod-এর কারণ বের করো
 
 অনুমান না করে evidence পড়ি:
 
 ~~~bash
+kubectl get pod <pod-name> -n bytebistro -o wide
 kubectl describe pod <pod-name> -n bytebistro
 kubectl get events -n bytebistro --sort-by=.metadata.creationTimestamp
 kubectl describe node <node-name>
 ~~~
 
-Events-এ Insufficient cpu, Insufficient memory বা scheduling constraint-এর কারণ দেখা যেতে পারে। অন্য কারণও থাকতে পারে:
-- কোনো Node-এ পর্যাপ্ত allocatable CPU বা memory নেই।
+যদি `NODE` ফাঁকা থাকে, Pod এখনো schedule হয়নি। Events-এ `Insufficient cpu`, `Insufficient memory`, বা node selector/affinity match না হওয়ার কারণ দেখা যেতে পারে।
+
+যদি Node assign করা থাকে, কিন্তু Pod এখনো Pending থাকে, তাহলে image pull, volume attach/mount বা container setup-এর Events-ও পরীক্ষা করো।
+
+অন্য scheduling কারণ:
 - nodeSelector বা affinity কোনো Node-এর সঙ্গে match করছে না।
 - Taint-এর জন্য Pod-এর toleration নেই।
 - PVC বা অন্য scheduling constraint unresolved।
 - Cluster-এ উপযুক্ত Node নেই।
 
-## 4. ByteBistro-র worker কোথায় চলতে পারবে?
+## 5. ByteBistro-র worker কোথায় চলতে পারবে?
 
-কিছু workload-এর জন্য নির্দিষ্ট Node group দরকার হয়। যেমন, একটি batch worker শুধু general-purpose Node-এ চলবে।
+কিছু workload-এর জন্য নির্দিষ্ট Node group দরকার হয়। যেমন, একটি batch worker শুধু general-purpose Node-এ চলবে। Kubernetes Node label ও Pod placement rule দিয়ে এই পছন্দ বা বাধ্যবাধকতা প্রকাশ করা যায়।
 
-### nodeSelector
+### nodeSelector: সহজ hard requirement
 
 ~~~yaml
 spec:
@@ -81,9 +108,9 @@ spec:
     workload: general
 ~~~
 
-এমন label-সহ Node না থাকলে Pod schedule হবে না।
+এখানে Pod শুধু `workload=general` label-যুক্ত Node-এ schedule হতে পারবে। এমন Node না থাকলে Pod Pending থাকবে। এটি simple equality-based constraint।
 
-### Node affinity
+### Node affinity: আরও expressive rule
 
 ~~~yaml
 affinity:
@@ -96,11 +123,23 @@ affinity:
               values: ["general"]
 ~~~
 
-Required rule না মিললে Pod schedule হবে না। Preferred rule hard guarantee নয়।
+- `requiredDuringScheduling`: Scheduling-এর সময় rule অবশ্যই match করতে হবে।
+- `preferredDuringScheduling`: Rule match হলে Scheduler সেই Node-কে বেশি score দেবে, কিন্তু অন্য Node-ও বেছে নিতে পারে।
+- `IgnoredDuringExecution`: Pod schedule হওয়ার পরে Node label বদলে গেলেও শুধু এই কারণে চলমান Pod evict করা হবে না।
 
-### Taints ও tolerations
+অর্থাৎ required rule Pod কোথায় শুরু হবে তা বাধ্যতামূলক করে, কিন্তু Node label পরিবর্তনের পর চলমান Pod সরিয়ে দেয় না।
 
-একটি Node শুধু payment workload-এর জন্য reserve করা হলে taint দেওয়া যায়। Matching toleration ছাড়া সাধারণ Pod সেখানে schedule হবে না। Toleration taint remove করে না; শুধু Pod-কে ওই taint সহ্য করার অনুমতি দেয়।
+### Taints ও tolerations: কোন Pod Node-এ আসতে পারবে?
+
+Node label বলে Pod কোথায় যেতে চায়। Taint দিয়ে Node জানাতে পারে, “বিশেষ অনুমতি ছাড়া এখানে Pod schedule কোরো না।”
+
+ধরো, ByteBistro একটি Node শুধু payment workload-এর জন্য reserve করেছে। Node-এ taint দেওয়া হলো:
+
+~~~bash
+kubectl taint nodes <node-name> dedicated=payments:NoSchedule
+~~~
+
+যে Pod-এর matching toleration নেই, সেটি ওই Node-এ schedule হবে না। Payment Pod-এ toleration দিতে পারি:
 
 ~~~yaml
 tolerations:
@@ -110,31 +149,63 @@ tolerations:
     effect: NoSchedule
 ~~~
 
+Toleration taint remove করে না এবং Pod-কে ওই Node-এ schedule হওয়ার নিশ্চয়তাও দেয় না। এটি শুধু ওই taint-এর বাধা সহ্য করার অনুমতি দেয়। অন্য resource বা placement constraint-ও পূরণ করতে হবে।
+
+প্রধান effect:
+- `NoSchedule`: নতুন matching toleration ছাড়া Pod schedule হবে না।
+- `PreferNoSchedule`: Scheduler সম্ভব হলে ওই Node এড়িয়ে চলবে।
+- `NoExecute`: matching toleration না থাকলে চলমান Pod-ও evict হতে পারে।
+
 ### Pod affinity ও anti-affinity
 
-কিছু workload একে অপরের কাছাকাছি বা আলাদা topology-তে রাখতে হয়। Pod affinity/anti-affinity label selector ও topology key ব্যবহার করে এই সম্পর্ক প্রকাশ করে। অতিরিক্ত hard constraint scheduling কঠিন করে তুলতে পারে।
+কখনো Node label নয়, বরং অন্য Pod কোথায় চলছে সেটির ওপর placement নির্ভর করে।
 
-## 5. Failure domain জুড়ে replica ছড়ানো
+- **Pod affinity:** নির্দিষ্ট label-এর Pod-এর কাছাকাছি একই topology domain-এ চলতে চায়।
+- **Pod anti-affinity:** নির্দিষ্ট Pod-এর সঙ্গে একই topology domain share না করতে চায়।
 
-সব replica একই Node-এ থাকলে Node failure-এ সবগুলো একসঙ্গে unavailable হতে পারে। Topology spread constraint replica-কে Node বা zone-এর মতো topology domain-এ ছড়িয়ে দিতে সাহায্য করে।
+এখানে **topology domain** হলো Node বা zone-এর মতো group। `topologyKey: kubernetes.io/hostname` ব্যবহার করলে প্রতিটি Node আলাদা domain হয়। `topology.kubernetes.io/zone` ব্যবহার করলে zone অনুযায়ী domain তৈরি হয়।
 
-Single-node Minikube-এ multi-Node spread বা zone resilience পরীক্ষা করা যাবে না। Lab-এ placement rule ও Pending reason শেখা হবে; production-এ একাধিক Node/zone দরকার।
+Hard affinity/anti-affinity rule দিলে উপযুক্ত topology domain না থাকলে Pod Pending হতে পারে। তাই production-এ rule বেছে নেওয়ার সময় cluster-এর বাস্তব Node/zone topology বুঝতে হবে।
 
-## 6. Lab 07: Worker schedule করো, তারপর আটকে দাও
+## 6. Failure domain জুড়ে replica ছড়ানো
+
+ByteBistro-এর তিনটি replica যদি একই Node-এ থাকে, সেই Node failure হলে তিনটিই একসঙ্গে unavailable হতে পারে। **Topology spread constraint** matching Pod-গুলোকে Node বা zone-এর মতো topology domain-এ balanced ভাবে ছড়াতে সাহায্য করে।
+
+উদাহরণ:
+
+~~~yaml
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: menu-worker
+~~~
+
+- `topologyKey` বলে কোন label অনুযায়ী domain ভাগ হবে, এখানে zone।
+- `maxSkew: 1` domain-গুলোর matching Pod count-এর মধ্যে সর্বোচ্চ পার্থক্য কত হতে পারবে তা নির্ধারণ করে।
+- `whenUnsatisfiable: DoNotSchedule` মানে balance rule পূরণ করা না গেলে Pod schedule করা হবে না।
+
+Single-node Minikube-এ multi-Node বা multi-zone spread বাস্তবে পরীক্ষা করা যাবে না। Lab-এ placement rule ও Pending reason শেখা হবে; production-এ একাধিক Node/zone দরকার।
+
+## 7. Lab 07: Worker schedule করো, তারপর আটকে দাও
 
 [Lab 07: Requests, limits ও node placement](labs/07-scheduling-resources.md)
 
-Lab-এ ByteBistro-র worker Deployment তৈরি করবে। Node label ও nodeSelector দিয়ে placement নির্ধারণ করবে। তারপর ভুল selector দিয়ে Pod Pending করিয়ে Scheduler Events থেকে কারণ বের করবে, এবং selector ঠিক করে Pod schedule করবে।
+Lab-এ ByteBistro-র worker Deployment তৈরি করবে। একটি dedicated lab label দিয়ে Node placement নির্ধারণ করবে। তারপর ভুল selector দিয়ে Pod Pending করিয়ে Scheduler Events থেকে কারণ বের করবে, এবং selector ঠিক করে Pod schedule করবে।
 
 ## Checkpoint
 
-1. ByteBistro-র নতুন worker Pending কেন ছিল?
-2. Scheduler ও kubelet-এর দায়িত্ব কীভাবে আলাদা?
-3. Request এবং limit-এর পার্থক্য কী?
+1. Pod Pending হলেই কি Scheduler failure বোঝায়?
+2. Capacity ও Allocatable-এর পার্থক্য কী?
+3. Scheduler request দেখে কেন, actual usage দেখে সরাসরি placement করে না কেন?
 4. CPU limit ও memory limit ছাড়ালে কী হতে পারে?
-5. Pod Pending হলে scheduler Events কোথায় দেখবে?
-6. Toleration কি Node taint remove করে?
-7. Single-node cluster-এ topology spread-এর সীমাবদ্ধতা কী?
+5. required ও preferred node affinity-এর পার্থক্য কী?
+6. Toleration কি Node taint remove করে বা Pod-কে Node-এ টেনে নেয়?
+7. Pod affinity/anti-affinity-তে topologyKey কী বোঝায়?
+8. Topology spread-এর maxSkew কী নিয়ন্ত্রণ করে?
+9. Single-node cluster-এ topology spread-এর সীমাবদ্ধতা কী?
 
 ## Next Chapter
 
