@@ -33,7 +33,7 @@ Namespace না থাকলে পরের ধাপে যাও।
 
 ```bash
 kubectl create namespace control-lab --dry-run=client -o yaml | kubectl apply -f -
-kubectl create deployment menu-api --image=nginx:1.27 -n control-lab
+kubectl create deployment menu-api --image=traefik/whoami:v1.11.0 -n control-lab
 kubectl scale deployment/menu-api --replicas=3 -n control-lab
 kubectl rollout status deployment/menu-api -n control-lab --timeout=120s
 kubectl get deployment,replicaset,pods -n control-lab
