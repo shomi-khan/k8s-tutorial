@@ -156,6 +156,7 @@ Minikube-এর default StorageClass local hostPath-based storage ব্যব�
 
 ~~~bash
 kubectl delete namespace storage-lab
+kubectl wait --for=delete namespace/storage-lab --timeout=60s
 kubectl get namespace storage-lab
 kubectl get pv
 ~~~
