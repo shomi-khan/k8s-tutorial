@@ -2,15 +2,17 @@
 
 [← Tutorial home](../../README.md) · [← Chapter 05: Configuration](../05-configuration/README.md)
 
-ByteBistro-র Backend এখন Deployment দিয়ে চলছে। নতুন version release হলে Pod replace হয়, Node বদলাতে পারে, container restart হতে পারে। কিন্তু Order-এর data, uploaded invoice বা application-generated file কি Pod-এর filesystem-এ রাখা যাবে?
+ByteBistro-র Backend এখন Deployment দিয়ে চলছে। নতুন version release হলে Pod replace হতে পারে, Node বদলাতে পারে, container restart হতে পারে। কিন্তু Order-এর data, uploaded invoice বা application-generated file কি container-এর নিজের filesystem-এ রাখা যাবে?
 
 এই chapter-এর মূল প্রশ্ন: **Compute replaceable হতে পারে, কিন্তু data-এর lifecycle কীভাবে manage করব?**
 
 ## 1. Container filesystem কেন যথেষ্ট নয়?
 
-Container-এর writable layer container-এর lifecycle-এর সঙ্গে যুক্ত। Container recreate হলে সেই layer-এর পরিবর্তন হারিয়ে যেতে পারে। Pod-এর মধ্যে temporary data ভাগ করতে `emptyDir` ব্যবহার করা যায়, কিন্তু Pod delete হলে emptyDir-ও delete হয়।
+Container-এর writable layer container instance-এর lifecycle-এর সঙ্গে যুক্ত। Kubernetes-এ container restart বা recreate হলে ওই layer-এর file পরিবর্তন হারিয়ে যেতে পারে। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখলে তা নিরাপদ নয়।
 
-```mermaid
+একই Pod-এর container-গুলোর মধ্যে temporary data ভাগ করতে `emptyDir` ব্যবহার করা যায়। Pod তৈরি হলে emptyDir volume তৈরি হয়। Pod-এর container restart হলেও data থাকে, কিন্তু Pod object delete হলে emptyDir-ও delete হয়।
+
+~~~mermaid
 flowchart TD
   POD["Pod"] --> C1["Container A"]
   POD --> C2["Container B"]
@@ -18,43 +20,47 @@ flowchart TD
   E --> C1
   E --> C2
   POD -. "Pod deleted" .-> LOST["emptyDir data removed"]
-```
+~~~
 
-একই Pod-এর container restart হলে emptyDir data থাকে, কিন্তু Pod object replace হলে থাকে না। তাই emptyDir cache, scratch space বা একই Pod-এর container-গুলোর মধ্যে temporary sharing-এর জন্য।
+তাই emptyDir cache, scratch space বা একই Pod-এর container-গুলোর মধ্যে temporary file sharing-এর জন্য উপযুক্ত। Order-এর স্থায়ী data রাখার জন্য এটি যথেষ্ট নয়।
 
 ## 2. Volume: Pod-এর সঙ্গে যুক্ত storage
 
-Kubernetes Volume হলো Pod-এর container-গুলোর জন্য storage expose করার mechanism। Volume-এর backend হতে পারে node-local storage, network storage, cloud disk বা অন্য plugin।
+Kubernetes **Volume** হলো Pod-এর container-গুলোর জন্য storage expose করার mechanism। Volume-এর backend হতে পারে Node-local directory, network storage, cloud disk বা অন্য storage plugin।
 
-Pod spec-এ Volume declare করে container-এর filesystem path-এ mount করা হয়। Container restart হলেও Pod-এর Volume mount একই Pod lifecycle-এ থাকে।
+Pod specification-এ Volume declare করে container-এর filesystem path-এ mount করা হয়। Container restart হলেও একই Pod-এর Volume mount অক্ষত থাকে। কিন্তু Pod delete হলে volume-এর fate নির্ভর করে Volume type-এর ওপর। যেমন emptyDir মুছে যায়; PVC-backed storage আলাদা PersistentVolume lifecycle অনুসরণ করতে পারে।
 
 ## 3. PersistentVolume ও PersistentVolumeClaim
 
-Pod সরাসরি storage infrastructure-এর detail manage না করে **PersistentVolumeClaim (PVC)**-এর মাধ্যমে storage চায়।
+ByteBistro-র order data Pod-এর lifecycle-এর বাইরে রাখতে চাই। কিন্তু application developer-কে প্রতিটি cloud disk বা storage system-এর implementation detail জানাতে চাই না।
 
-- **PersistentVolume (PV):** Cluster-এ available storage resource।
+Kubernetes-এ **PersistentVolumeClaim (PVC)** দিয়ে application storage চায়। PVC হলো storage request; এটি নিজে disk নয়।
+
+- **PersistentVolume (PV):** Cluster-এ provision করা বা administrator-এর তৈরি actual storage resource।
 - **PersistentVolumeClaim (PVC):** Application-এর storage request, যেমন capacity ও access mode।
-- **StorageClass:** কীভাবে dynamic storage provision হবে তার class ও provisioner configuration।
+- **StorageClass:** কোন provisioner ও কোন configuration ব্যবহার করে storage তৈরি হবে, তা নির্ধারণ করে।
 
-```mermaid
+~~~mermaid
 flowchart TD
   APP["Pod"] --> M["Volume mount"]
-  M --> PVC["PersistentVolumeClaim"]
-  PVC --> PV["PersistentVolume"]
-  PV --> SC["Storage backend / provisioner"]
-```
+  M --> PVC["PersistentVolumeClaim<br/>Storage request"]
+  PVC --> PV["PersistentVolume<br/>Storage resource"]
+  PV --> SC["StorageClass / Provisioner"]
+  SC --> BACK["Storage backend<br/>disk / network / cloud"]
+~~~
 
-PVC application-এর namespaced request। PV cluster-scoped resource। PVC bind হলে Kubernetes একটি matching PV-এর সঙ্গে claim যুক্ত করে।
+PVC একটি Namespace-এর resource; Pod একই Namespace-এর PVC reference করে। PV cluster-scoped resource। PVC ও PV-এর capacity, access mode এবং StorageClass match হলে Kubernetes claim-টিকে PV-এর সঙ্গে bind করে। PVC-এর status `Bound` হলে claim একটি PV-এর সঙ্গে যুক্ত হয়েছে।
 
-## 4. Dynamic provisioning
+## 4. Dynamic provisioning: প্রয়োজন হলে storage তৈরি
 
-আগে administrator-কে PV তৈরি করে রাখতে হতো। Dynamic provisioning-এ PVC একটি StorageClass reference করলে provisioner প্রয়োজনমতো storage তৈরি করতে পারে।
+আগে administrator-কে PV তৈরি করে রাখতে হতো। Dynamic provisioning-এ PVC একটি StorageClass reference করলে সেই class-এর provisioner প্রয়োজনমতো storage তৈরি করতে পারে। তৈরি হওয়া storage-এর জন্য PV object তৈরি হয় এবং PVC তার সঙ্গে bind হয়।
 
-```yaml
+~~~yaml
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: orders-data
+  namespace: bytebistro
 spec:
   accessModes:
     - ReadWriteOnce
@@ -62,45 +68,57 @@ spec:
   resources:
     requests:
       storage: 1Gi
-```
+~~~
 
-Minikube-এর default StorageClass environment অনুযায়ী hostPath-based provisioner ব্যবহার করতে পারে। Production-এ cloud disk বা distributed storage backend হতে পারে। StorageClass-এর নাম ও behavior cluster-ভেদে আলাদা।
+এখানে application 1Gi storage চাইছে। `storageClassName: standard` বলে কোন StorageClass ব্যবহার করতে হবে। এই নাম সব cluster-এ একই হবে না। Minikube-এর default StorageClass environment অনুযায়ী hostPath-based provisioner ব্যবহার করতে পারে; Production-এ cloud disk বা distributed storage backend হতে পারে।
+
+Dynamic provisioning না থাকলে administrator আগে থেকে PV তৈরি করে রাখতে পারেন। সে ক্ষেত্রে PVC available PV-এর সঙ্গে bind হওয়ার চেষ্টা করে।
 
 ## 5. Access mode মানে কী?
 
-- **ReadWriteOnce (RWO):** একটি Node থেকে read-write mount; একাধিক Pod একই Node-এ mount করতে পারবে কি না, সেটি backend ও workload-এর ওপর নির্ভর করে।
+PVC-তে access mode দিয়ে storage কীভাবে mount করা যাবে, সেই capability request করা হয়:
+
+- **ReadWriteOnce (RWO):** এক সময়ে একটি Node থেকে read-write mount। একই Node-এর একাধিক Pod volume ব্যবহার করতে পারে, যদি তাদের scheduling ও storage setup অনুমতি দেয়।
 - **ReadOnlyMany (ROX):** একাধিক Node থেকে read-only mount।
 - **ReadWriteMany (RWX):** একাধিক Node থেকে read-write mount।
-- **ReadWriteOncePod (RWOP):** একটি cluster-এ একটি Pod-এর মধ্যে read-write mount; CSI support প্রয়োজন।
+- **ReadWriteOncePod (RWOP):** পুরো cluster-এ একটিমাত্র Pod read-write mount করতে পারবে; CSI driver support প্রয়োজন।
 
-Access mode storage backend-এর capability ও scheduling-এ প্রভাব ফেলে। RWO মানে সর্বদা “শুধু একটি Pod” নয়।
+Access mode storage backend-এর capability ও scheduling-এ প্রভাব ফেলে। এটি application-level file permission নয়। RWO মানে “শুধু একটি Pod” নয়; এটি মূলত Node-level mount constraint।
 
-## 6. Reclaim policy ও data lifecycle
+সব StorageClass বা provisioner সব access mode support করে না। PVC Pending থাকলে StorageClass ও provisioner-এর capability যাচাই করতে হবে।
 
-PVC delete হলে PV-এর reclaim policy অনুযায়ী storage retain বা delete হতে পারে:
-- **Delete:** provisioned storage asset delete করার চেষ্টা।
-- **Retain:** PV released হয়, কিন্তু data administrator-এর manual recovery/cleanup-এর জন্য থাকে।
+## 6. Reclaim policy: PVC delete হলে storage-এর কী হবে?
 
-PVC delete করার আগে backup, retention ও recovery plan থাকা জরুরি। Lab namespace delete করলে PVC-ও delete হবে, তাই lab-এর data disposable।
+PVC delete হলে তার সঙ্গে যুক্ত PV-এর reclaim policy অনুযায়ী পরবর্তী আচরণ নির্ধারিত হয়:
+
+- **Delete:** Provisioner underlying storage asset delete করার চেষ্টা করে এবং PV-ও remove হতে পারে।
+- **Retain:** PV ও underlying data রেখে দেওয়া হয়। PV সাধারণত Released state-এ যায়; administrator-কে data recovery বা cleanup করতে হয়।
+
+তাই PVC delete করার আগে backup, retention ও recovery plan থাকা জরুরি।
+
+আরেকটি গুরুত্বপূর্ণ সীমাবদ্ধতা: **PVC data-কে Pod replacement থেকে আলাদা রাখে, কিন্তু এটি backup নয়।** Underlying disk, Node-local storage বা storage backend নষ্ট হলে data হারাতে পারো। Production-এ storage backend-এর durability, replication, backup ও restore আলাদাভাবে পরিকল্পনা করতে হবে।
 
 ## 7. Stateful workload-এর ইঙ্গিত
 
-Database-এর মতো workload-এ stable identity, persistent storage ও ordered lifecycle দরকার হতে পারে। Kubernetes StatefulSet stable Pod identity এবং volume claim template দিতে পারে। কিন্তু StatefulSet নিজে database replication, backup বা consistency strategy তৈরি করে না।
+Database-এর মতো workload-এ stable identity, persistent storage এবং ordered lifecycle দরকার হতে পারে। Kubernetes StatefulSet stable Pod identity ও volume claim template দিতে পারে।
 
-## Lab 06: Pod replace হলেও data রাখো
+কিন্তু StatefulSet নিজে database replication, backup, failover বা consistency strategy তৈরি করে না। Storage এবং database-এর নিজস্ব reliability design এখনও প্রয়োজন।
+
+## 8. Lab: Pod replace হলেও data রাখো
 
 [Lab 06: PVC ও persistent storage](labs/06-persistent-volume.md)
 
-Lab-এ PVC তৈরি করবে, Pod-এ mount করে file লিখবে, Pod delete করে নতুন Pod-এ একই claim mount করে file পড়বে। Minikube-এর StorageClass কীভাবে PVC bind করে তা inspect করবে।
+Lab-এ PVC তৈরি করবে, Pod-এ mount করে file লিখবে, Pod delete করে নতুন Pod-এ একই claim mount করে file পড়বে। Pod UID ও PVC/PV binding inspect করে দেখবে Pod বদলালেও storage claim কীভাবে একই থাকে।
 
 ## Checkpoint
 
 1. Container writable layer ও emptyDir-এর lifecycle কীভাবে আলাদা?
-2. Pod replace হলেও PVC-backed data টিকে থাকতে পারে কেন?
+2. Container restart হলে emptyDir data কেন থাকে, কিন্তু Pod delete হলে থাকে না?
 3. PVC ও PV-এর দায়িত্ব কী?
 4. StorageClass কীভাবে dynamic provisioning-এ সাহায্য করে?
 5. RWO মানে কি cluster-এ মাত্র একটি Pod?
-6. Reclaim policy data retention-এ কী প্রভাব ফেলে?
+6. PVC data কি underlying disk failure থেকে নিজে থেকেই রক্ষা করে?
+7. Reclaim policy data retention-এ কী প্রভাব ফেলে?
 
 ## Next Chapter
 
