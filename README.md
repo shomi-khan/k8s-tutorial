@@ -107,13 +107,29 @@ minikube kubectl -- get nodes
 ```mermaid
 flowchart TD
   YOU[Terminal] --> K[kubectl]
-  K --> API[Kubernetes API Server]
+  K --> API
+
   MINI[Minikube] -->|Docker driver| D[Docker Engine]
-  D --> N[Minikube Node container]
-  N --> API
-  API --> CP[Control Plane]
-  CP --> W[Node kubelet and container runtime]
-  W --> P[Application Pod]
+  D --> N
+
+  subgraph N["Minikube Node container"]
+    subgraph CP["Control Plane components"]
+      API["Kubernetes API Server"]
+      SCH["kube-scheduler"]
+      CM["Controller Manager"]
+      API <-->|"watches and updates"| SCH
+      API <-->|"watches and updates"| CM
+    end
+
+    subgraph NODE["Node components"]
+      KL["kubelet"]
+      CR["Container Runtime"]
+      POD["Application Pod"]
+      KL --> CR --> POD
+    end
+
+    API <-->|"watches and reports status"| KL
+  end
 ```
 
 এখানে Docker Engine-এর কাজ হলো Minikube Node-কে container হিসেবে চালানো। সেই Node-এর ভেতরে Kubernetes-এর CRI-compatible runtime, সাধারণত containerd, application-এর container চালায়। তাই Docker-কে সরাসরি Kubernetes Pod পরিচালনা করে বলে ভাববে না।
