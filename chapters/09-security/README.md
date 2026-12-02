@@ -75,6 +75,8 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ```
 
+এই RBAC YAML-এ `rules` একটি list; প্রতিটি rule নির্দিষ্ট API group-এর resource-এ কোন action চলবে তা বলে। `apiGroups` resource-এর API group, `resources` resource type এবং `verbs` অনুমোদিত action-এর তালিকা। `subjects`-এ যাদের permission দেওয়া হবে তাদের identity থাকে। `roleRef` বলে কোন Role বা ClusterRole-এর permission bind হবে। `metadata.namespace` Role ও RoleBinding-এর scope নির্ধারণ করে। YAML-এর indentation দেখে `rules`, `subjects` ও `roleRef` কোন object-এর child তা খেয়াল করো.
+
 RoleBinding-এ User-এর নামটি authentication system যে identity দেয়, তার সঙ্গে match করতে হবে। YAML-এ arbitrary name লিখলেই সেই user তৈরি হয় না।
 
 RBAC rule পড়ার সময় `apiGroups` বলে resource কোন API group-এর, `resources` বলে কোন resource-এ permission দেওয়া হচ্ছে এবং `verbs` বলে কী কী action করা যাবে। যেমন Deployment-এর API group `apps`, কিন্তু Pod core API group-এ থাকে বলে `apiGroups: [""]` ব্যবহার হয়। `get`, `list`, `watch` read-oriented action; `create`, `update`, `patch`, `delete` পরিবর্তনকারী action।
