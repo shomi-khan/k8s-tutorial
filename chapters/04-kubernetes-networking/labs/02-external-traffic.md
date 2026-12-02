@@ -19,7 +19,26 @@ Context `minikube` না হলে:
 kubectl config use-context minikube
 ~~~
 
-## 2. Backend deploy করো
+## 2. Namespace আগে থেকেই আছে কি না দেখো
+
+~~~bash
+kubectl get namespace networking-lab
+~~~
+
+Namespace আগে থেকেই থাকলে resource inspect করো:
+
+~~~bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n networking-lab
+~~~
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Networking Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+~~~bash
+kubectl delete namespace networking-lab
+kubectl wait --for=delete namespace/networking-lab --timeout=60s
+~~~
+
+Namespace না থাকলে Backend deploy করো:
 
 ~~~bash
 kubectl create namespace networking-lab
@@ -93,12 +112,23 @@ kubectl get service backend-public -n networking-lab -o wide
 kubectl describe service backend-public -n networking-lab
 ~~~
 
-External address assign হলে:
+External address assign হলে IP অথবা hostname বের করো:
 
 ~~~bash
 LB_IP=$(kubectl get service backend-public -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-echo "$LB_IP"
-curl "http://$LB_IP"
+LB_HOST=$(kubectl get service backend-public -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+
+if [ -n "$LB_IP" ]; then
+  LB_ADDRESS="$LB_IP"
+elif [ -n "$LB_HOST" ]; then
+  LB_ADDRESS="$LB_HOST"
+else
+  echo "External address এখনো assign হয়নি"
+  exit 1
+fi
+
+echo "$LB_ADDRESS"
+curl "http://$LB_ADDRESS"
 ~~~
 
 কিছু environment-এ address IP না হয়ে hostname হতে পারে। সে ক্ষেত্রে Service output দেখে hostname দিয়ে request পাঠাও। Address না এলে tunnel process, Minikube status এবং Service events inspect করো।
@@ -111,7 +141,7 @@ curl "http://$LB_IP"
 kubectl get services -n networking-lab
 ~~~
 
-- **NodePort:** Node IP + allocated port দিয়ে Service access।
+- **NodePort:** Node-এর reachable IP + allocated port দিয়ে Service access। Public IP ও firewall rule আলাদা infrastructure concern।
 - **LoadBalancer:** external load-balancer integration-এর জন্য request; Minikube tunnel local route ও external address-এর demonstration দেয়।
 - Cloud environment-এ real external LB provider API/controller দিয়ে provision হয়; Minikube tunnel সেই managed infrastructure নয়।
 
