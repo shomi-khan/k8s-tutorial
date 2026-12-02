@@ -52,7 +52,7 @@ minikube addons enable traefik -p ingress-lab
 kubectl get pods -n kube-system
 ~~~
 
-Traefik addon একটি Ingress Controller install করে। এই addon-এর Traefik Service Node-এর 80/443 port-এ hostPort binding ব্যবহার করে, তাই এই Lab-এ Node IP দিয়ে HTTP/HTTPS request পাঠানোর চেষ্টা করব। Addon enable করার সময় third-party addon warning দেখলে মনে রেখো, এটি Minikube-এর core component নয়।
+Traefik addon একটি Ingress Controller install করে। এই addon-এর Traefik Pod-এর HTTP ও HTTPS entrypoint যথাক্রমে Node-এর 80 ও 443 port-এ `hostPort` দিয়ে bind করা থাকে। Traefik-এর Kubernetes Service-ও তৈরি হয়, কিন্তু এই Lab-এ Node IP দিয়ে সরাসরি HTTP/HTTPS request পাঠাব। Addon enable করার সময় third-party addon warning দেখলে মনে রেখো, এটি Minikube-এর core component নয়।
 
 Traefik Pod Ready হওয়া পর্যন্ত অপেক্ষা করো:
 
