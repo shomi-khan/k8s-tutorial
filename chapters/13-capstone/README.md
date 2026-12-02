@@ -86,7 +86,7 @@ Architecture-টি learning-এর জন্য সরল করা। Local Mi
 
 ## 9. Lab 13: ByteBistro release deploy ও troubleshoot
 
-[Lab 13: Full-stack capstone](labs/13-bytebistro-capstone.md)
+[Lab 13: Kubernetes application stack capstone](labs/13-bytebistro-capstone.md)
 
 Lab-এ isolated Minikube profile ব্যবহার করে mission-গুলো একে একে সম্পন্ন করবে। প্রতিটি ধাপে আগে failure scenario পড়বে, তারপর resource তৈরি করবে, behavior observe করবে এবং evidence দিয়ে যাচাই করবে।
 
