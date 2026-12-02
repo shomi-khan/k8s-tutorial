@@ -13,11 +13,14 @@ kubectl config current-context
 kubectl get nodes
 ~~~
 
-Context `minikube` না হলে:
+Context-এর নাম `minikube` না হলে:
 
 ~~~bash
 kubectl config use-context minikube
+kubectl config current-context
 ~~~
+
+Output `minikube` না হলে থামো। Node-এর status `Ready` না থাকলে cluster troubleshoot করে তারপর Lab শুরু করো।
 
 ## 2. Namespace আগে থেকেই আছে কি না দেখো
 
@@ -62,7 +65,7 @@ kubectl get service backend-nodeport -n networking-lab
 kubectl describe service backend-nodeport -n networking-lab
 ~~~
 
-Output-এ `80:30xxx/TCP` ধরনের mapping দেখতে পাবে। এখানে 80 হলো Service port, আর 30xxx হলো NodePort। Client Node-এর reachable IP ও NodePort-এ request পাঠায়; Service data plane সেটি backend Pod-এ forward করে। NodePort কোনো public IP বা VM তৈরি করে না। Node IP-তে network route এবং firewall permission থাকতে হবে।
+Output-এ `80:30xxx/TCP` ধরনের mapping দেখতে পাবে। এখানে `80` হলো Service port, আর `30xxx` হলো NodePort। Client Node-এর reachable IP এবং NodePort-এ request পাঠায়। Service data plane request-টি backend Pod-এ forward করে। NodePort কোনো public IP বা VM তৈরি করে না। Node IP-তে network route এবং firewall permission থাকতে হবে।
 
 Minikube helper দিয়ে reachable URL বের করো:
 
@@ -105,14 +108,14 @@ kubectl get service backend-public -n networking-lab -w
 minikube tunnel -p minikube
 ~~~
 
-এই process চালু রাখো। এটি local machine-এ route তৈরি করতে পারে এবং administrator permission চাইতে পারে। আগের terminal-এ ফিরে Service status দেখো:
+এই process চালু রাখো। Minikube tunnel local machine-এ route তৈরি করতে পারে, তাই administrator permission চাইতে পারে। আগের terminal-এ ফিরে Service status দেখো:
 
 ~~~bash
 kubectl get service backend-public -n networking-lab -o wide
 kubectl describe service backend-public -n networking-lab
 ~~~
 
-External address assign হলে IP অথবা hostname বের করো:
+Service-এর `EXTERNAL-IP` assign হয়েছে কি না নিশ্চিত হও। Address assign হলে IP অথবা hostname বের করো:
 
 ~~~bash
 LB_IP=$(kubectl get service backend-public -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
@@ -131,7 +134,7 @@ echo "$LB_ADDRESS"
 curl "http://$LB_ADDRESS"
 ~~~
 
-কিছু environment-এ address IP না হয়ে hostname হতে পারে। সে ক্ষেত্রে Service output দেখে hostname দিয়ে request পাঠাও। Address না এলে tunnel process, Minikube status এবং Service events inspect করো।
+কিছু environment-এ external address IP-এর বদলে hostname হতে পারে। সে ক্ষেত্রে Service output থেকে hostname নিয়ে request পাঠাও। Address না এলে tunnel process, Minikube status এবং Service-এর Events পরীক্ষা করো।
 
 পরীক্ষা শেষে tunnel terminal-এ `Ctrl+C` চাপো।
 
@@ -142,7 +145,7 @@ kubectl get services -n networking-lab
 ~~~
 
 - **NodePort:** Node-এর reachable IP + allocated port দিয়ে Service access। Public IP ও firewall rule আলাদা infrastructure concern।
-- **LoadBalancer:** external load-balancer integration-এর জন্য request; Minikube tunnel local route ও external address-এর demonstration দেয়।
+- **LoadBalancer:** external load-balancer integration-কে load balancer configure করার অনুরোধ জানায়। Minikube tunnel এখানে local route ও external address-এর আচরণ দেখায়।
 - Cloud environment-এ real external LB provider API/controller দিয়ে provision হয়; Minikube tunnel সেই managed infrastructure নয়।
 
 ## 7. Cleanup
@@ -153,7 +156,7 @@ kubectl wait --for=delete namespace/networking-lab --timeout=60s
 kubectl get namespace networking-lab
 ~~~
 
-Delete request দেওয়ার পর Kubernetes cleanup শেষ করতে কিছু সময় নিতে পারে। `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালানোর আগে cleanup কেন আটকে আছে তা খুঁজে বের করো। Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে। যদি NodePort helper terminal এখনো চালু থাকে, সেটিও `Ctrl+C` দিয়ে বন্ধ করো। `minikube tunnel` বন্ধ আছে কি না নিশ্চিত করো।
+Namespace delete করার পর Kubernetes-এর resource cleanup শেষ করতে কিছু সময় লাগতে পারে। `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালানোর আগে cleanup কেন আটকে আছে তা খুঁজে বের করো। Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে। যদি NodePort helper terminal এখনো চালু থাকে, সেটিও `Ctrl+C` দিয়ে বন্ধ করো। `minikube tunnel` বন্ধ আছে কি না নিশ্চিত করো।
 
 ## নিজেকে যাচাই করো
 
