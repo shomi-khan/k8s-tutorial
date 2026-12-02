@@ -70,7 +70,7 @@ flowchart TD
 
 একাধিক copy চালিয়ে capacity বাড়ানোকে **Horizontal Scaling** বা **Scale Out** বলে।
 
-তবে শুধু copy বাড়ালেই কাজ শেষ নয়। Application-কে এমনভাবে তৈরি করতে হতে পারে যেন একাধিক instance একসঙ্গে কাজ করতে পারে। যেমন, প্রতিটি instance-এর local memory-তে customer session রাখলে পরের request অন্য instance-এ গেলে session পাওয়া নাও যেতে পারে। Shared database বা উপযুক্ত session-management পদ্ধতি লাগতে পারে।
+তবে শুধু copy বাড়ালেই কাজ শেষ নয়। Application-কে এমনভাবে তৈরি করতে হতে পারে যেন একাধিক instance একসঙ্গে কাজ করতে পারে। যেমন, প্রতিটি instance-এর local memory-তে customer session রাখলে পরের request অন্য instance-এ গেলে session পাওয়া নাও যেতে পারে। Session বলতে login করা user-এর পরিচয় বা shopping cart-এর মতো অস্থায়ী user state বোঝাতে পারি। Shared database বা উপযুক্ত session-management পদ্ধতি লাগতে পারে।
 
 আরও কিছু প্রশ্ন তৈরি হলো:
 
