@@ -32,7 +32,7 @@ kubectl wait --for=delete namespace/rbac-lab --timeout=60s
 Namespace না থাকলে তৈরি করো:
 
 ```bash
-kubectl create namespace rbac-lab
+kubectl create namespace rbac-lab --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 তারপর পরের ধাপে যাও।
@@ -123,10 +123,25 @@ roleRef:
   kind: Role
   name: pod-reader
   apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: identity-check
+  namespace: rbac-lab
+spec:
+  serviceAccountName: order-reader
+  containers:
+    - name: check
+      image: busybox:1.36.1
+      command: ["sh", "-c", "sleep 3600"]
 ```
 
 ```bash
 kubectl apply -f app-identity.yaml
+kubectl wait --for=condition=Ready pod/identity-check -n rbac-lab --timeout=120s
+kubectl get pod identity-check -n rbac-lab -o jsonpath='{.spec.serviceAccountName}{"\\n"}'
+kubectl exec identity-check -n rbac-lab -- sh -c 'if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "token mounted"; else echo "token not mounted"; fi'
 kubectl auth can-i list pods -n rbac-lab --as=system:serviceaccount:rbac-lab:order-reader
 kubectl auth can-i get secrets -n rbac-lab --as=system:serviceaccount:rbac-lab:order-reader
 ```
@@ -137,6 +152,7 @@ ServiceAccount identity-এর Pod list permission yes এবং Secret read per
 
 ```bash
 kubectl delete namespace rbac-lab
+kubectl wait --for=delete namespace/rbac-lab --timeout=60s
 kubectl get namespace rbac-lab
 ```
 
