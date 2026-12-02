@@ -2,7 +2,11 @@
 
 [← Chapter 07](../README.md)
 
-এই lab-এ Minikube Node-এ একটি label দেব, Deployment-এ resource requests/limits ও nodeSelector ব্যবহার করব এবং ভুল selector দিয়ে Pod Pending হলে scheduler event পড়ব।
+## ByteBistro-র incident
+
+Lunch rush-এ নতুন order worker replica তৈরি হয়েছে, কিন্তু একটি Pod Pending। আমরা প্রথমে একটি valid worker চালাব, তারপর ভুল Node selector দিয়ে একই failure পুনরায় তৈরি করব। Scheduler Events থেকে কারণ বের করে configuration ঠিক করব।
+
+এই lab-এ Minikube Node-এ label, Deployment-এ resource requests/limits ও nodeSelector ব্যবহার করব।
 
 > **Safety:** Lab resource থাকবে `scheduling-lab` namespace-এ। Minikube Node-এ `workload=general` label যোগ হবে, cleanup-এ সেটি remove করা হবে। অন্য কোনো Node label পরিবর্তন কোরো না।
 
