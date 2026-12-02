@@ -27,12 +27,32 @@ Availability শুধু Pod count নয়। Database, DNS, Load Balancer, netw
 
 ```mermaid
 flowchart TD
-  S["Service"] --> A["Zone A"]
-  S --> B["Zone B"]
-  S --> C["Zone C"]
-  A --> P1["Pod 1"]
-  B --> P2["Pod 2"]
-  C --> P3["Pod 3"]
+  D["Deployment / ReplicaSet<br/>maintains desired replicas"] --> PENDING["New Pods"]
+  PENDING --> SCH["Scheduler<br/>topology spread constraints"]
+
+  subgraph ZA["Zone A"]
+    P1["Pod 1"]
+  end
+  subgraph ZB["Zone B"]
+    P2["Pod 2"]
+  end
+  subgraph ZC["Zone C"]
+    P3["Pod 3"]
+  end
+
+  SCH --> P1
+  SCH --> P2
+  SCH --> P3
+
+  S["Service selector"] --> ESC["EndpointSlice controller"]
+  P1 --> ESC
+  P2 --> ESC
+  P3 --> ESC
+  ESC --> ES["EndpointSlices<br/>eligible endpoint addresses"]
+  ES -. "watched by" .-> DP["Service data plane"]
+  DP --> P1
+  DP --> P2
+  DP --> P3
 ```
 
 Diagram-টি ধারণা বোঝানোর জন্য। এখানে প্রতিটি zone একটি আলাদা failure domain। একটি Node নষ্ট হলে অন্য Node-এর replica traffic নিতে পারে। এমনকি একটি zone পুরোপুরি unavailable হলেও অন্য zone-এর replica service চালু রাখতে সাহায্য করতে পারে। তবে database, storage, network এবং external dependency-গুলোকেও failure domain জুড়ে resilient হতে হবে। Single-node Minikube-এ Node বা zone redundancy পরীক্ষা করা সম্ভব নয়।
