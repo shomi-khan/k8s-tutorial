@@ -95,9 +95,9 @@ docker top whoami-web
 
 প্রতিটি command আলাদা তথ্য দেয়:
 
-- `docker inspect` container-এর detailed configuration ও runtime metadata দেখায়। Output অনেক বড় হতে পারে; প্রয়োজনীয় field পরে `--format` দিয়ে বেছে দেখা যায়।
-- `docker logs` container-এর process-এর stdout/stderr output দেখায়।
-- `docker inspect` container-এর configured image দেখায়। whoami image-টি minimal, তাই এতে shell বা সাধারণ Linux command না-ও থাকতে পারে; এই Lab-এ container-এর ভিতরে নতুন command চালানোর বদলে Docker-এর metadata ও process list inspect করব।
+- `docker inspect` container-এর detailed configuration ও runtime metadata দেখায়। Output অনেক বড় হতে পারে; তাই `--format` দিয়ে প্রয়োজনীয় field বেছে নেওয়া যায়।
+- `docker logs` container-এর main process-এর stdout/stderr output দেখায়। whoami server সাধারণত request-এর তথ্য HTTP response-এ দেয়, তাই log ফাঁকা থাকলেও server ঠিকমতো চলতে পারে।
+- `docker inspect --format '{{.Config.Image}}' whoami-web` শুধু container-টি কোন image দিয়ে তৈরি হয়েছে, সেটি দেখায়। whoami image-টি minimal; এতে shell বা সাধারণ Linux command নাও থাকতে পারে। তাই এই Lab-এ container-এর ভিতরে shell খুলব না।
 - `docker top` container-এর process list দেখায়।
 
 Container পূর্ণ Virtual Machine নয়। এটি host-এর kernel share করে, তবে process, filesystem ও network isolation পায়। Container-এর filesystem-এ লিখলেই data স্থায়ী storage-এ নিরাপদে সংরক্ষিত হয় না। Container remove করলে তার writable layer-ও মুছে যায়। Persistent data রাখার উপায় Chapter 06-এ শিখব।
@@ -129,7 +129,7 @@ docker rm -f whoami-web
 
 প্রতিটি প্রশ্নের উত্তর আগে নিজের মতো লিখে নাও। তারপর নিচের ধাপগুলো অনুসরণ করে command চালিয়ে মিলিয়ে দেখো। আমরা একই host port 8080 বারবার ব্যবহার করব, তাই প্রতিটি ধাপের cleanup ঠিকমতো করা জরুরি।
 
-### Experiment 1 ও 2: Container বন্ধ হলে কী হয়?
+### Experiment 1: Container বন্ধ করলে কী হয়?
 
 Section 7-এ lifecycle দেখার পর আমরা container-টি remove করেছি। তাই এই experiment-এর শুরুতে একই image থেকে container-টি আবার তৈরি করো:
 
@@ -156,14 +156,21 @@ curl -i --max-time 3 http://localhost:8080
 
 Request সফল হবে না। Container-এর whoami server process বন্ধ, তাই host-এর published port দিয়ে response দেওয়ার মতো application চলছে না।
 
+### Experiment 2: একই Container আবার চালু করলে কী হয়?
+
 একই container আবার চালু করো:
 
 ~~~bash
 docker start whoami-web
+~~~
+
+`docker start` command container চালু করলেই সঙ্গে সঙ্গে HTTP request নেওয়ার জন্য প্রস্তুত হয়ে যায় না। Server process start হতে কয়েক মুহূর্ত লাগতে পারে। এবার request পাঠাও:
+
+~~~bash
 curl -I http://localhost:8080
 ~~~
 
-whoami server ready হতে কয়েক মুহূর্ত লাগতে পারে। Request সফল হলে বুঝবে, `docker start` নতুন container তৈরি করেনি; আগের container object-টিই আবার চালু করেছে।
+HTTP response পেলে বুঝবে, `docker start` নতুন container তৈরি করেনি; আগের container object-টিই আবার চালু করেছে।
 
 ### Experiment 3: Container remove করলে Image কি মুছে যায়?
 
