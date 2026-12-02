@@ -141,7 +141,7 @@ spec:
           mountPath: /data
 ~~~
 
-এখন web container-এর `/usr/share/nginx/html/shared` এবং helper container-এর `/data` একই volume-এর আলাদা mount path। `emptyDir` Pod-এর সঙ্গে তৈরি হয়; container restart হলেও থাকে, কিন্তু Pod delete হলে মুছে যায়। Persistent storage-এর জন্য PVC লাগে, যা Chapter 06-এ শিখব।
+এখন web container-এর `/shared` এবং helper container-এর `/data` একই volume-এর আলাদা mount path। এই উদাহরণে whoami server ওই directory-র file serve করে না; mount দেখানোর জন্য path ব্যবহার করা হয়েছে। `emptyDir` Pod-এর সঙ্গে তৈরি হয়; container restart হলেও থাকে, কিন্তু Pod delete হলে মুছে যায়। Persistent storage-এর জন্য PVC লাগে, যা Chapter 06-এ শিখব।
 
 ## 6. Multi-container Pod কখন ব্যবহার করব?
 
