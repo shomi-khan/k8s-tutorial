@@ -63,7 +63,7 @@ Cloud provider-এর virtual machine একটি আলাদা computer envi
 
 ## 5. Container কেন এলো?
 
-Container এই সমস্যার কিছুটা সমাধান দেয়। Container হলো application process চালানোর জন্য একটি isolated environment। এর মধ্যে application-এর প্রয়োজনীয় filesystem ও dependency থাকতে পারে, যাতে একই application বিভিন্ন compatible machine-এ আরও consistent ভাবে চালানো যায়।
+Container এই সমস্যার কিছুটা সমাধান দেয়। Container হলো এক বা একাধিক process চালানোর জন্য তৈরি একটি isolated runtime environment। এর সঙ্গে application-এর প্রয়োজনীয় filesystem, dependency এবং network configuration যুক্ত থাকতে পারে, যাতে একই application বিভিন্ন compatible machine-এ আরও consistent ভাবে চালানো যায়। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভিতরে একাধিক process চলতে পারে।
 
 Container-কে ছোট আলাদা computer ভাবার দরকার নেই। সাধারণ Linux container host-এর Linux kernel ব্যবহার করে। Linux-এ namespaces process-কে আলাদা view দেয়, আর cgroups resource usage limit ও monitor করতে সাহায্য করে। Container runtime এই isolation ও lifecycle পরিচালনায় সহায়তা করে।
 
@@ -119,4 +119,4 @@ Container সাহায্য করে:
 | Runtime | নির্দিষ্ট language-এর program চালানোর software |
 | Dependency | Application চালাতে প্রয়োজনীয় library/package |
 | Container Image | Container তৈরির read-only package/template |
-| Container | Isolated environment-এ চলা application process ও তার runtime filesystem |
+| Container | Isolated environment-এ এক বা একাধিক process চালানোর runtime instance |
