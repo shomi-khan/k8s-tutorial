@@ -1,128 +1,83 @@
-# Lab 01: ByteBistro-এর প্রথম Kubernetes workload
+# Optional Lab: Kubernetes Architecture-এর ভেতরে উঁকি
 
-এই lab-এ Minikube cluster-এ একটি Namespace ও NGINX Pod তৈরি করব। এরপর Pod status, event ও HTTP response inspect করব।
+এই exercise প্রথম application deploy করার পরের optional deep dive। Chapter 01-এর প্রথম workload lab শেষ না করে এটি শুরু কোরো না। এখানে Minikube-এর default single-node cluster-এর logical component-গুলো inspect করব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। Apply/delete করার আগে active context যাচাই করো।
+> **Safety:** এটি নিজের local Minikube profile-এ চালাও। কোনো system Pod delete বা modify করবে না।
 
 [← Chapter 01](../README.md)
 
-## 1. Context ও cluster যাচাই
+## 1. Cluster ও Node
 
 ```bash
-minikube status -p minikube
 kubectl config current-context
-kubectl get nodes
-```
-
-Context `minikube` এবং Node `Ready` হতে হবে। অন্য context active থাকলে:
-
-```bash
-kubectl config use-context minikube
-kubectl config current-context
-```
-
-Output `minikube` না হলে থামো। Cluster চালু না থাকলে Chapter 00-এর setup অনুসরণ করো।
-
-## 2. Manifest তৈরি
-
-```bash
-cat > bytebistro-first-pod.yaml <<'EOF'
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: bytebistro
----
-apiVersion: v1
-kind: Pod
-metadata:
-  name: menu-web
-  namespace: bytebistro
-  labels:
-    app: menu-web
-spec:
-  containers:
-    - name: web
-      image: nginx:1.27
-      ports:
-        - name: http
-          containerPort: 80
-EOF
-```
-
-Namespace resource-গুলোকে এক জায়গায় group করে। Pod manifest-এ image, label ও container port declare করা হয়েছে.
-
-`containerPort: 80` application কোন port-এ listen করার কথা তা document করে। এটি নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access Chapter 04-তে শিখব।
-
-## 3. Apply এবং observe
-
-```bash
-kubectl apply -f bytebistro-first-pod.yaml
-kubectl get namespace bytebistro
-kubectl get pods -n bytebistro -o wide
-kubectl describe pod menu-web -n bytebistro
-```
-
-প্রথমবার image download হতে সময় লাগতে পারে। Pod Ready না হওয়া পর্যন্ত অপেক্ষা করো:
-
-```bash
-kubectl wait --for=condition=Ready pod/menu-web -n bytebistro --timeout=120s
-kubectl get pod menu-web -n bytebistro -o wide
-```
-
-Event দেখো:
-
-```bash
-kubectl get events -n bytebistro --sort-by=.metadata.creationTimestamp
-```
-
-Pod Pending বা ImagePullBackOff হলে describe output-এর Events অংশ দেখো।
-
-## 4. Application-এ request পাঠাও
-
-একটি terminal-এ port-forward চালাও:
-
-```bash
-kubectl port-forward pod/menu-web 8080:80 -n bytebistro
-```
-
-অন্য terminal-এ:
-
-```bash
-curl -I http://localhost:8080
-```
-
-HTTP response পাওয়া উচিত। কাজ শেষে port-forward terminal-এ Ctrl+C চাপো। Port-forward debugging-এর সুবিধা; এটি production exposure পদ্ধতি নয়।
-
-## 5. Resource inspect করো
-
-```bash
-kubectl get pod menu-web -n bytebistro -o yaml
-kubectl get pod menu-web -n bytebistro -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}{.spec.nodeName}{"\n"}'
 kubectl get nodes -o wide
+kubectl describe node
 ```
 
-Pod-এর UID, IP ও কোন Node-এ schedule হয়েছে তা নোট করো।
+Node-এর Conditions, Capacity, Allocatable ও Non-terminated Pods অংশ দেখো। Node `Ready` মানে Node Kubernetes-এর কাছে usable; এটি প্রতিটি application healthy, এমন নিশ্চয়তা নয়।
 
-## 6. Experiment
-
-1. `containerPort` value 80 থেকে 8080 করলে NGINX কি নিজে 8080-এ listen করবে?
-2. `kubectl get pods -n bytebistro` আর `kubectl get pods -A`-এর পার্থক্য কী?
-3. `kubectl describe`-এর Events থেকে Pod তৈরি হওয়ার ধাপগুলো খুঁজে দেখো।
-4. Pod Ready হওয়ার আগে HTTP request পাঠালে কী হতে পারে?
-
-## 7. Cleanup
+## 2. Control Plane Pod
 
 ```bash
-kubectl delete namespace bytebistro
-kubectl get namespace bytebistro
+kubectl get pods -n kube-system -o wide
 ```
 
-Namespace-এ আগে থেকেই অন্য resource থাকলে delete করার আগে সেগুলো inspect করো। Namespace delete করলে এর namespaced resource-গুলোও মুছে যাবে।
+Minikube-এর default cluster-এ kube-apiserver, etcd, kube-controller-manager ও kube-scheduler-এর Pod দেখতে পারো। CoreDNS ও network plugin cluster add-on, Control Plane-এর core component নয়।
 
-## Checkpoint
+এই setup-এ Control Plane component-গুলো সাধারণত Static Pod হিসেবে চলে। Node-এর filesystem-এ manifest থাকে এবং kubelet সেগুলো চালায়:
 
-- Namespace কেন ব্যবহার করেছি?
-- Pod-এর `containerPort` কি বাইরে থেকে access নিশ্চিত করে?
-- Pod-এর Node ও IP কীভাবে inspect করলে?
-- `kubectl apply` এবং `kubectl get`-এর কাজ আলাদা কী?
-- Pod Ready হওয়ার আগে HTTP request পাঠালে কী হতে পারে?
+```bash
+minikube ssh -- sudo ls -1 /etc/kubernetes/manifests
+```
+
+Minikube bootstrap configuration ভেদে path বা file list বদলাতে পারে।
+
+## 3. Docker Node বনাম application container
+
+Docker driver-এ Minikube Node host Docker Engine-এ container হিসেবে চলে। Node-এর ভেতরে Kubernetes সাধারণত containerd-এর মতো CRI runtime দিয়ে Pod-এর container চালায়।
+
+```mermaid
+flowchart TB
+  H[Host Machine] --> D[Docker Engine]
+  D --> N[Minikube Node container]
+  N --> CR[containerd]
+  CR --> P[Pod sandbox]
+  P --> C[Application container]
+```
+
+তিনটি layer আলাদা করে inspect করো:
+
+```bash
+docker ps
+minikube ssh -- crictl pods
+minikube ssh -- crictl ps
+kubectl get pods -A -o wide
+```
+
+- `docker ps`: host Docker Engine-এর container।
+- `crictl pods`: Node runtime-এর Pod sandbox।
+- `crictl ps`: Node runtime-এর container।
+- `kubectl get pods`: Kubernetes API object।
+
+CRI sandbox ও Kubernetes Pod API object আলাদা abstraction; নাম বা তালিকা হুবহু এক হবে ধরে নিও না।
+
+## 4. API Server ও Node heartbeat
+
+```bash
+kubectl cluster-info
+kubectl get --raw='/readyz?verbose'
+kubectl get leases -n kube-node-lease
+```
+
+API Server readiness check পুরো application বা সব Node healthy থাকার প্রমাণ নয়। Lease resource Node heartbeat-এর সঙ্গে সম্পর্কিত।
+
+## 5. নিজের architecture map আঁকো
+
+Output-এর evidence দিয়ে নিজের diagram আঁকো:
+- kubectl কোন component-এর সঙ্গে কথা বলে?
+- API Server-এর persistent state কোথায় রাখা হয়?
+- Scheduler-এর দায়িত্ব কী?
+- kubelet কোন Node-এ কাজ করে?
+- Container Runtime-এর সঙ্গে Docker Engine-এর পার্থক্য কী?
+
+এখনো component-গুলোর implementation detail মুখস্থ করার দরকার নেই। Chapter 10-তে API Server, etcd, Controller, reconciliation ও watch গভীরভাবে আলোচনা করা হবে।
