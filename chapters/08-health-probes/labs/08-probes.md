@@ -2,24 +2,40 @@
 
 [← Chapter 08](../README.md)
 
-এই lab-এ Minikube-এ NGINX Deployment তৈরি করব। Readiness endpoint ভুল করে traffic eligibility বন্ধ করব, পরে ঠিক করব। Liveness endpoint ব্যর্থ করে container restart observe করব।
+এই Lab-এ Minikube-এ NGINX Deployment ও Service তৈরি করব। প্রথমে Startup probe failure, তারপর Readiness failure এবং শেষে Liveness failure তৈরি করব। প্রতিটি ক্ষেত্রে Pod status, EndpointSlice ও restart count পর্যবেক্ষণ করব।
 
-> **Safety:** সব resource `probe-lab` namespace-এ থাকবে। শুধু lab-এর Deployment update করবে।
+> **Safety:** সব resource **probe-lab** Namespace-এ থাকবে। Cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে। অন্য কাজের resource থাকলে Lab চালিও না।
 
-## 1. Context যাচাই
+## 1. Context ও Namespace যাচাই
 
-```bash
+~~~bash
 kubectl config current-context
 kubectl get nodes
-```
+kubectl get namespace probe-lab
+~~~
 
-Context `minikube` না হলে `kubectl config use-context minikube` চালাও।
+Context **minikube** না হলে **kubectl config use-context minikube** চালাও। Node Ready না হলে থামো।
 
-## 2. Deployment তৈরি
+Namespace **probe-lab** আগে থেকেই থাকলে resource inspect করো:
 
-`probe-demo.yaml`:
+~~~bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n probe-lab
+~~~
 
-```yaml
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+~~~bash
+kubectl delete namespace probe-lab
+kubectl wait --for=delete namespace/probe-lab --timeout=60s
+~~~
+
+Namespace না থাকলে পরের ধাপে যাও।
+
+## 2. Deployment ও Service তৈরি
+
+**probe-demo.yaml**:
+
+~~~yaml
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -63,75 +79,122 @@ spec:
               port: 80
             periodSeconds: 10
             failureThreshold: 3
-```
+~~~
 
 Apply করো:
 
-```bash
+~~~bash
 kubectl apply -f probe-demo.yaml
 kubectl rollout status deployment/web -n probe-lab
-kubectl get pods -n probe-lab
-```
+kubectl expose deployment web --name=web --port=80 --target-port=80 -n probe-lab
+kubectl get pods,services -n probe-lab
+~~~
 
-## 3. Readiness failure তৈরি
+Service-এর selector **app: web** label-যুক্ত Pod খুঁজে পাবে। এরপর EndpointSlice-এ Ready endpoint দেখা যাবে।
 
-Deployment-এর readiness path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
+## 3. Startup probe failure তৈরি
 
-```bash
+Startup probe-এর path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
+
+~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/not-found"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/path","value":"/not-found"}]'
+kubectl get pods -n probe-lab -w
+~~~
+
+Startup probe প্রতি 5 সেকেন্ডে পরীক্ষা করছে এবং 12টি consecutive failure-এর পর container restart করবে। তাই প্রায় 60 সেকেন্ড পর্যন্ত অপেক্ষা করতে হতে পারে। Watch-এ restart count বাড়লে Ctrl+C চাপো।
+
+তারপর Events দেখো:
+
+~~~bash
+kubectl describe pods -n probe-lab
+~~~
+
+Startup probe fail থাকা অবস্থায় readiness ও liveness probe execution শুরু হয় না। তাই startup failure-এর কারণে container restart হচ্ছে, অন্য probe-এর কারণে নয়।
+
+## 4. Startup probe ঠিক করো
+
+~~~bash
+kubectl patch deployment web -n probe-lab --type=json \
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/path","value":"/"}]'
 kubectl rollout status deployment/web -n probe-lab
 kubectl get pods -n probe-lab
-kubectl get endpointslices -n probe-lab
-```
+~~~
 
-Pod process চললেও Ready false হবে। Service endpoint-এর readiness condition inspect করো। এই lab-এ Service না থাকলেও Pod Ready status observe করা যায়।
+Startup probe success হলে readiness ও liveness probe কাজ শুরু করতে পারে।
 
-## 4. Readiness ঠিক করো
+## 5. Readiness failure তৈরি
 
-```bash
+এবার readiness path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
+
+~~~bash
+kubectl patch deployment web -n probe-lab --type=json \
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/not-found"}]'
+kubectl get pods -n probe-lab -w
+~~~
+
+নতুন Pod-গুলোর Ready condition False হওয়া পর্যন্ত অপেক্ষা করো। পুরোনো Ready Pod rollout-এর সময় traffic নিতে পারে। Watch বন্ধ করতে Ctrl+C চাপো। এরপর:
+
+~~~bash
+kubectl get pods -n probe-lab
+kubectl get endpointslice -n probe-lab \
+  -l kubernetes.io/service-name=web -o yaml
+~~~
+
+EndpointSlice-এর **conditions.ready** field দেখো। Readiness fail করা Pod traffic-এর জন্য eligible নয়; কিন্তু container restart count বাড়ার কথা নয়। **kubectl rollout status** এখানে চালিও না, কারণ নতুন Pod Ready না হওয়ায় rollout complete হবে না।
+
+## 6. Readiness ঠিক করো
+
+~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
 kubectl rollout status deployment/web -n probe-lab
 kubectl get pods -n probe-lab
-```
+kubectl get endpointslice -n probe-lab \
+  -l kubernetes.io/service-name=web -o yaml
+~~~
 
-## 5. Liveness failure তৈরি
+এবার Pod Ready হওয়া এবং EndpointSlice-এ Ready endpoint ফিরে আসা দেখো।
+
+## 7. Liveness failure তৈরি
 
 Liveness path ভুল করে update করো:
 
-```bash
+~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/path","value":"/not-found"}]'
 kubectl get pods -n probe-lab -w
-```
+~~~
 
-কিছুক্ষণ পরে restart count বাড়তে পারে। Watch বন্ধ করতে Ctrl+C চাপো। তারপর:
+Liveness probe প্রতি 10 সেকেন্ডে পরীক্ষা করছে এবং 3টি consecutive failure-এর পর container restart করবে। তাই restart count বাড়তে কিছু সময় লাগবে। Watch বন্ধ করতে Ctrl+C চাপো। তারপর:
 
-```bash
+~~~bash
 kubectl describe pods -n probe-lab
 kubectl get pods -n probe-lab -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount
-```
+~~~
 
-Liveness failure container restart trigger করে; readiness failure শুধু traffic readiness সরায়। Probe threshold অনুযায়ী restart হতে সময় লাগে।
+Liveness failure container restart trigger করে। Readiness failure-এর মতো শুধু endpoint eligibility সরায় না।
 
-## 6. Liveness ঠিক করো
+## 8. Liveness ঠিক করো
 
-```bash
+~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/path","value":"/"}]'
 kubectl rollout status deployment/web -n probe-lab
-```
+kubectl get pods -n probe-lab
+~~~
 
-## 7. Cleanup
+## 9. Cleanup
 
-```bash
+~~~bash
 kubectl delete namespace probe-lab
-```
+kubectl get namespace probe-lab
+~~~
 
 ## Checkpoint
 
-1. Readiness failure-এ restart count কেন বাড়ে না?
-2. Liveness failure-এ কী ঘটে?
-3. Startup probe অন্য probe-গুলোকে কখন পর্যন্ত delay করে?
-4. Probe endpoint database outage-এর ওপর নির্ভর করলে কী ঝুঁকি?
+1. Startup probe failure হলে readiness ও liveness probe কেন run করে না?
+2. Readiness failure-এ EndpointSlice-এর Ready condition কীভাবে বদলায়?
+3. Readiness failure-এ restart count কেন বাড়ে না?
+4. Liveness failure-এ কী ঘটে?
+5. Probe endpoint database outage-এর ওপর নির্ভর করলে কী ঝুঁকি?
