@@ -44,10 +44,10 @@ kubectl wait --for=delete namespace/networking-lab --timeout=60s
 Namespace না থাকলে Backend Deployment তৈরি করো:
 
 ```bash
-kubectl create namespace networking-lab
+kubectl create namespace networking-lab --dry-run=client -o yaml | kubectl apply -f -
 kubectl create deployment backend --image=kicbase/echo-server:1.0 -n networking-lab
 kubectl scale deployment/backend --replicas=2 -n networking-lab
-kubectl rollout status deployment/backend -n networking-lab
+kubectl rollout status deployment/backend -n networking-lab --timeout=120s
 kubectl get pods -n networking-lab -o wide --show-labels
 ```
 
