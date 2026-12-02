@@ -108,6 +108,8 @@ wget -S -O- http://<service-name>:<port>
 - DNS resolve করে IP দেয়, কিন্তু `wget` বা `curl` connection fail করে, তাহলে DNS layer পেরিয়ে গেছ। এবার Service endpoint, NetworkPolicy, port এবং application listener পরীক্ষা করো।
 - Connection establish হয় কিন্তু HTTP 404/500 আসে, তাহলে request application বা Ingress routing পর্যন্ত পৌঁছেছে কি না দেখো। HTTP status ও response body থেকে পরের hypothesis তৈরি করো।
 
+Connection refused সাধারণত বোঝায় destination-এ পৌঁছানো গেছে, কিন্তু ওই port-এ listener নেই বা connection reject হয়েছে। Timeout হলে route, firewall, NetworkPolicy বা packet drop-এর সম্ভাবনা পরীক্ষা করো। HTTP 404 route/path issue-এর clue হতে পারে, 503 proxy-এর কাছে usable backend না থাকার clue হতে পারে, আর 500 application error-এর clue হতে পারে। এগুলো diagnosis-এর starting point, নিশ্চিত root cause নয়।
+
 ## 7. Ingress layer
 
 ```bash
