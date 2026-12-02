@@ -41,7 +41,7 @@ Namespace না থাকলে Backend Deployment তৈরি করো:
 
 ```bash
 kubectl create namespace networking-lab --dry-run=client -o yaml | kubectl apply -f -
-kubectl create deployment backend --image=kicbase/echo-server:1.0 -n networking-lab
+kubectl create deployment backend --image=traefik/whoami:v1.11.0 -n networking-lab
 kubectl scale deployment/backend --replicas=2 -n networking-lab
 kubectl rollout status deployment/backend -n networking-lab --timeout=120s
 kubectl get pods -n networking-lab -o wide --show-labels
@@ -64,7 +64,7 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: 8080
+      targetPort: 80
       protocol: TCP
 ```
 
@@ -76,7 +76,7 @@ kubectl get service backend -n networking-lab
 kubectl describe service backend -n networking-lab
 ```
 
-Service port 80, কিন্তু Pod-এর targetPort 8080। Client Service-এর port 80-এ request পাঠাবে; Service data plane সেটি selected Pod-এর port 8080-এ forward করবে। ClusterIP-টি Pod IP থেকে আলাদা হবে। Service selector-এর `app: backend` label Deployment-এর Pod template label-এর সঙ্গে match করে।
+Service port 80, কিন্তু Pod-এর targetPort 8080। Client Service-এর port 80-এ request পাঠাবে; Service data plane সেটি selected Pod-এর port 80-এ forward করবে। ClusterIP-টি Pod IP থেকে আলাদা হবে। Service selector-এর `app: backend` label Deployment-এর Pod template label-এর সঙ্গে match করে।
 
 ## 4. EndpointSlice inspect করো
 
@@ -116,7 +116,7 @@ kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
 kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
 ```
 
-Echo server response-এ কোন Pod request serve করেছে তা দেখতে পাবে। Service একাধিক eligible endpoint-এর মধ্যে request পাঠাতে পারে, কিন্তু প্রতিবার একই Pod response দেবে এমন guarantee নেই।
+whoami response-এ কোন Pod request serve করেছে তা দেখতে পাবে। Service একাধিক eligible endpoint-এর মধ্যে request পাঠাতে পারে, কিন্তু প্রতিবার একই Pod response দেবে এমন guarantee নেই।
 
 ## 6. Pod replace হলে কী হয়?
 
