@@ -47,7 +47,7 @@ Virtual Machine (VM) হলো software দিয়ে তৈরি একটি �
 
 একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য resource bottleneck হতে পারে। Backend যখন Database-এ কাজ করতে চায়, তখন তাকে connection ব্যবহার করতে হয়; connection সীমিত বা ধীর হলে request অপেক্ষা করতে পারে। নির্দিষ্ট সময়ের মধ্যে response না এলে client timeout দেখাতে পারে। ফলে response ধীর হয়, request timeout হয়, কখনো application process crash করে।
 
-একটি উপায় হলো আরও CPU ও memory-সহ বড় machine নেওয়া। একে **Vertical Scaling** বা **Scale Up** বলে।
+যদি Backend machine-এর CPU বা memory-ই bottleneck হয়, তাহলে আরও CPU ও memory-সহ বড় machine নেওয়া একটি উপায়। একে **Vertical Scaling** বা **Scale Up** বলে। তবে bottleneck যদি Database-এর connection limit বা query performance হয়, শুধু Backend machine বড় করলে সেটি ঠিক হবে না। কোন resource আটকে আছে, আগে evidence দিয়ে সেটি বুঝতে হবে।
 
 কিন্তু বড় machine-এরও capacity limit আছে। আর application-এর সবকিছু এক machine-এর উপর নির্ভর করলে সেই machine unavailable হলে পুরো service বন্ধ হয়ে যাওয়ার ঝুঁকি থাকে।
 
