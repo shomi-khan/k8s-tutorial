@@ -144,7 +144,11 @@ Lab-এ তুমি:
 5. Port-forward দিয়ে local browser বা curl থেকে response পরীক্ষা করবে।
 6. Pod ও namespace cleanup করবে।
 
-## Optional deep dive: Cluster Architecture inspect করো\n\nপ্রথম workload চালানো ও তার behavior বোঝার পর Control Plane ও Node-এর component নিজের cluster-এ দেখতে চাইলে [Optional Lab: Kubernetes Architecture-এর ভেতরে উঁকি](labs/01-inspect-cluster.md) অনুসরণ করো। এটি মূল learning path-এর prerequisite নয়।\n\n## 8. এই পর্যায়ে Architecture থেকে কী জানা যথেষ্ট?
+## Optional deep dive: Cluster Architecture inspect করো
+
+প্রথম workload চালানো ও তার behavior বোঝার পর Control Plane ও Node-এর component নিজের cluster-এ দেখতে চাইলে [Optional Lab: Kubernetes Architecture-এর ভেতরে উঁকি](labs/01-inspect-cluster.md) অনুসরণ করো। এটি মূল learning path-এর prerequisite নয়।
+
+## 8. এই পর্যায়ে Architecture থেকে কী জানা যথেষ্ট?
 
 এখন পর্যন্ত চারটি ধারণা যথেষ্ট:
 
