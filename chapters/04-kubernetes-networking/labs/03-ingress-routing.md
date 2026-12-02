@@ -66,6 +66,8 @@ Traefik Pod Ready হওয়া পর্যন্ত অপেক্ষা ক�
 kubectl wait --for=condition=Ready pods \
   -l app.kubernetes.io/name=traefik \
   -n kube-system --timeout=180s
+kubectl get service traefik -n kube-system
+kubectl get ingressclass
 ~~~
 
 ## 3. Application ও Service তৈরি করো
