@@ -176,7 +176,9 @@ YAML syntax-এর আরও কয়েকটি নিয়ম:
 - **List marker `-`**: list-এর প্রতিটি item এভাবে শুরু হয়, যেমন `containers` list-এর `web` container।
 - **Document separator `---`**: একই file-এ একাধিক YAML document আলাদা করে।
 
-এখানে Pod-এর `metadata.namespace` হলো `bytebistro-ch01`; তাই Pod-টি ওই Namespace-এ তৈরি হবে। Namespace object নিজে cluster-scoped, তাই তার metadata-তে `namespace` field নেই। `labels` এখন Pod-কে চিহ্নিত করছে; পরের chapter-এ selector দিয়ে এই label ব্যবহার করে Pod খুঁজব।File-টি `bytebistro-first-pod.yaml` নামে save করে Lab 01 অনুসরণ করো।
+এখানে Pod-এর `metadata.namespace` হলো `bytebistro-ch01`; তাই Pod-টি ওই Namespace-এ তৈরি হবে। Namespace object নিজে cluster-scoped, তাই তার metadata-তে `namespace` field নেই। `labels` এখন Pod-কে চিহ্নিত করছে; পরের chapter-এ selector দিয়ে এই label ব্যবহার করে Pod খুঁজব।
+
+File-টি `bytebistro-first-pod.yaml` নামে save করে Lab 01 অনুসরণ করো।
 
 ## 8. Apply করার পর কী ঘটল?
 
