@@ -144,6 +144,8 @@ HPA scale-down-এর জন্য stabilization window ও cooldown-এর ক�
 
 ## 5. PDB তৈরি
 
+নিচের manifest-টি `pdb.yaml` নামে save করো:
+
 ```yaml
 apiVersion: policy/v1
 kind: PodDisruptionBudget
