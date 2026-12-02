@@ -1,109 +1,145 @@
 # Chapter 00: ByteBistro-এর গল্প শুরু
 
-> এই অধ্যায়ে Kubernetes-এর resource মুখস্থ করব না। আগে এমন একটি application-এর গল্প দেখব, যেটি ছোট থেকে বড় হচ্ছে এবং পরিচালনা করতে গিয়ে Engineering Team একের পর এক সমস্যায় পড়ছে।
+> Kubernetes-এর resource মুখস্থ করার আগে বুঝে নিই, ByteBistro-র মতো একটি application চালু রাখা কেন ধীরে ধীরে কঠিন হয়ে যায়। এই অধ্যায়ে আমরা application, server, container এবং orchestration-এর প্রয়োজনীয়তা তৈরি করব।
 
 [← Tutorial home](../../README.md)
 
 ## আমাদের গল্প: ByteBistro
 
-ByteBistro একটি Online Food Ordering service। শুরুতে অল্প কিছু মানুষ ব্যবহার করে। Engineering Team-এর কাছে একটি Backend application আছে, যেটি HTTP request নেয়, restaurant ও menu-এর তথ্য দেয় এবং order তৈরি করে।
+ByteBistro একটি online food-ordering service। শুরুতে অল্প কিছু মানুষ এটি ব্যবহার করে। Engineering Team-এর কাছে একটি Backend application আছে, যেটি HTTP request নেয়, restaurant ও menu-এর তথ্য দেয় এবং order তৈরি করে।
 
-প্রথম দিকে সবকিছু খুব সাধারণ। একজন developer নিজের computer-এ application চালায়। পরে সেটি একটি server-এ deploy করা হয়। User browser বা mobile app থেকে request পাঠায়, server-এর application response দেয়।
+প্রথম দিকে developer নিজের computer-এ application চালায়। পরে সেটি একটি server-এ deploy করা হয়। Customer browser বা mobile app থেকে request পাঠায়, server-এর application response দেয়।
 
-এই গল্পে তুমি ByteBistro-এর Engineering Team-এর একজন সদস্য। তোমার কাজ শুধু application চালু করা নয়; ব্যবহারকারী বাড়লেও service-টি নির্ভরযোগ্যভাবে চালু রাখা।
+এই গল্পে তুমি ByteBistro-র Engineering Team-এর একজন সদস্য। তোমার কাজ শুধু application একবার চালু করা নয়; ব্যবহারকারী বাড়লেও service-টি সচল ও নির্ভরযোগ্য রাখা।
 
 ## 1. Code লিখলেই application চালু হয় না
 
-ধরো, Backend Go দিয়ে লেখা। Source code-এ request handle করার logic আছে। কিন্তু code-কে execute করতে Go program build করতে হবে, Operating System-এ process হিসেবে চালাতে হবে, এবং network port-এ request শোনার ব্যবস্থা করতে হবে।
+ধরো, Backend Go দিয়ে লেখা। Source code-এ request handle করার logic আছে। কিন্তু code-কে execute করার উপযোগী করতে হবে। Go-এর ক্ষেত্রে সাধারণত source code build করে executable তৈরি করা হয়। Python-এর মতো interpreted language-এ interpreter program চালায়। তারপর Operating System-এ process হিসেবে application চলে এবং network port-এ request শোনে।
 
-একটি application চালাতে সাধারণত লাগে:
+Application চালাতে সাধারণত লাগে:
 
 - Application code বা executable
-- Language runtime ও প্রয়োজনীয় library
-- Configuration
-- Operating System-এর resource, যেমন CPU, memory ও network
+- Language runtime বা interpreter, যেখানে প্রয়োজন
+- প্রয়োজনীয় library ও dependency
+- Configuration, যেমন database address ও port
+- Operating System-এর resource, যেমন CPU, memory, disk ও network
 
-এই অংশগুলো আগে থেকে পরিষ্কার না হলে [Code থেকে Container: একটি Application কীভাবে চলে?](./01-from-code-to-container.md) পড়ো। সেখানে Process, Operating System, Server, Dependency ও Container Image-এর ভিত্তি তৈরি করা হয়েছে।
+এই বিষয়গুলোর কোনোটি অস্পষ্ট হলে [Code থেকে Container: একটি Application কীভাবে চলে?](./01-from-code-to-container.md) পাঠটি আগে পড়ো। সেখানে Process, Operating System, Server, Dependency ও Container Image-এর ভিত্তি তৈরি করা হয়েছে।
 
-## 2. প্রথম production setup
+## 2. ByteBistro-র প্রথম production setup
 
-ByteBistro-এর প্রথম release একটি Virtual Machine-এ চলছে।
+ByteBistro-র প্রথম release একটি Virtual Machine-এ চলছে।
 
-```mermaid
+~~~mermaid
 flowchart TD
-  U[Customer] -->|HTTP request| VM[Virtual Machine]
-  VM --> P[Backend process]
-  P --> DB[(Database)]
-```
+  U["Customer"] -->|"HTTP request"| VM["Virtual Machine"]
+  VM --> P["Backend process"]
+  P --> DB[("Database")]
+~~~
 
-এখন পর্যন্ত কাজ হচ্ছে। কিন্তু কয়েক মাস পর User বাড়তে শুরু করল।
+Virtual Machine (VM) হলো software দিয়ে তৈরি একটি আলাদা computer environment। এর নিজের Operating System থাকতে পারে। ByteBistro-র Backend process সেই Operating System-এর উপর চলে।
+
+এখন পর্যন্ত সব ঠিক আছে। কিন্তু কয়েক মাস পর customer বাড়তে শুরু করল।
 
 ### ঘটনা ১: Server ধীর হয়ে যাচ্ছে
 
-একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য resource bottleneck হতে পারে। ফলে response ধীর হয়, timeout হয়, কখনো process crash করে।
+একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য resource bottleneck হতে পারে। ফলে response ধীর হয়, request timeout হয়, কখনো application process crash করে।
 
-একটি উপায় হলো আরও CPU ও memory-সহ বড় machine নেওয়া। একে **Vertical Scaling** বা Scale Up বলে।
+একটি উপায় হলো আরও CPU ও memory-সহ বড় machine নেওয়া। একে **Vertical Scaling** বা **Scale Up** বলে।
 
-কিন্তু বড় machine-এরও capacity limit আছে। আর সবকিছু এক machine-এ থাকলে সেটি নষ্ট হওয়া মানে পুরো application বন্ধ হয়ে যাওয়ার ঝুঁকি।
+কিন্তু বড় machine-এরও capacity limit আছে। আর application-এর সবকিছু এক machine-এর উপর নির্ভর করলে সেই machine unavailable হলে পুরো service বন্ধ হয়ে যাওয়ার ঝুঁকি থাকে।
 
-### ঘটনা ২: একাধিক copy চালাতে হবে
+### ঘটনা ২: একাধিক application copy চালাতে হবে
 
-Engineering Team সিদ্ধান্ত নিল একই application-এর একাধিক copy চালাবে। এতে request ভাগ করা যায় এবং একটি copy সমস্যায় পড়লেও অন্যগুলো কাজ চালিয়ে যেতে পারে।
+Engineering Team সিদ্ধান্ত নিল একই application-এর একাধিক copy চালাবে। এতে একাধিক copy-তে request ভাগ করে দেওয়া যায় এবং একটি copy অচল হলে অন্য copy request নিতে পারে, যদি traffic-routing ব্যবস্থা সেটি বুঝে সঠিকভাবে কাজ করে।
 
 একই application-এর একাধিক running copy-কে সাধারণভাবে **instance** বলা হয়।
 
-```mermaid
+~~~mermaid
 flowchart TD
-  U[Customers] --> LB[Traffic distributor]
-  LB --> A[Backend copy A]
-  LB --> B[Backend copy B]
-  LB --> C[Backend copy C]
-  A --> DB[(Shared database)]
+  U["Customers"] --> LB["Traffic distributor"]
+  LB --> A["Backend copy A"]
+  LB --> B["Backend copy B"]
+  LB --> C["Backend copy C"]
+  A --> DB[("Shared database")]
   B --> DB
   C --> DB
-```
+~~~
 
-একাধিক copy চালালে capacity বাড়তে পারে। একে **Horizontal Scaling** বা Scale Out বলে।
+একাধিক copy চালিয়ে capacity বাড়ানোকে **Horizontal Scaling** বা **Scale Out** বলে।
 
-কিন্তু নতুন প্রশ্ন তৈরি হলো:
+তবে শুধু copy বাড়ালেই কাজ শেষ নয়। Application-কে এমনভাবে তৈরি করতে হতে পারে যেন একাধিক instance একসঙ্গে কাজ করতে পারে। যেমন, প্রতিটি instance-এর local memory-তে customer session রাখলে পরের request অন্য instance-এ গেলে session পাওয়া নাও যেতে পারে। Shared database বা উপযুক্ত session-management পদ্ধতি লাগতে পারে।
 
-- কোন server-এ নতুন copy চালাব?
-- কোনো copy বন্ধ হয়ে গেলে কে আবার চালু করবে?
-- Traffic যেন বন্ধ বা অপ্রস্তুত copy-তে না যায়, সেটা কে দেখবে?
+আরও কিছু প্রশ্ন তৈরি হলো:
+
+- কোন machine-এ নতুন copy চালাব?
+- কোনো copy বা machine বন্ধ হয়ে গেলে কে replacement চালু করবে?
+- কোন copy request নেওয়ার জন্য প্রস্তুত, তা কীভাবে বুঝব?
+- Traffic যেন অচল বা অপ্রস্তুত copy-তে না যায়, সেটা কে দেখবে?
 - নতুন version কীভাবে ধীরে ধীরে release করব?
 - User কমে গেলে অতিরিক্ত copy কীভাবে কমাব?
 
-Traffic ভাগ করা আর application copy তৈরি, monitor ও replace করা এক কাজ নয়। একটি load balancer একা এই সব দায়িত্ব নেয় না।
+একটি **Load Balancer** request একাধিক backend instance-এ পাঠাতে পারে। কিন্তু সেটি নিজে থেকে নতুন application instance তৈরি করে না, machine-এর capacity বাড়ায় না, বা সব ধরনের application failure সামলায় না। Traffic routing আর application-এর lifecycle পরিচালনা আলাদা দায়িত্ব।
 
 ## 3. Container সমস্যার কোন অংশ সমাধান করে?
 
-ধরো, developer-এর computer-এ application ঠিক চলছে, কিন্তু production server-এ গিয়ে library version বা configuration আলাদা হওয়ায় ব্যর্থ হলো।
+ধরো, developer-এর computer-এ application ঠিক চলছে, কিন্তু production server-এ গিয়ে library version বা runtime আলাদা হওয়ায় ব্যর্থ হলো।
 
-এই ধরনের পার্থক্য কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে Container তৈরি হয়। Container হলো isolated environment-এ চলমান application process এবং তার filesystem/configuration-এর runtime instance।
+এই ধরনের environment difference কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment-এ চলমান application process এবং তার প্রয়োজনীয় filesystem-এর runtime instance।
 
-```mermaid
+~~~mermaid
 flowchart LR
-  C[Application code] --> I[Container image]
-  D[Dependencies] --> I
-  I --> DEV[Developer machine]
-  I --> TEST[Test environment]
-  I --> PROD[Production server]
-```
+  C["Application code"] --> I["Container image"]
+  D["Dependencies"] --> I
+  I --> DEV["Developer machine"]
+  I --> TEST["Test environment"]
+  I --> PROD["Production server"]
+~~~
 
-Container Image-এর সুবিধা:
+একই image বিভিন্ন environment-এ চালানো যায়। এতে application release version করা সহজ হয় এবং deployment-এর সময় প্রতিটি machine-এ dependency আলাদাভাবে install করার অনিশ্চয়তা কমে।
 
-- একই image বিভিন্ন environment-এ চালানো যায়।
-- Application release version করা সহজ হয়।
-- Deployment-এর সময় dependency আলাদা করে install করার অনিশ্চয়তা কমে।
-- Application ও host environment-এর মধ্যে একটি নির্দিষ্ট boundary পাওয়া যায়।
+Container image সাধারণত application-এর file, প্রয়োজনীয় library এবং application চালানোর metadata বহন করে। কিন্তু image-এর মধ্যে production database password বা environment-specific address bake করে রাখা ভালো পদ্ধতি নয়। Environment অনুযায়ী configuration বাইরে থেকে দেওয়া যায়। Kubernetes-এ ConfigMap ও Secret দিয়ে এ ধরনের configuration সরবরাহ করার পদ্ধতি পরে শিখব।
+
+Container সাহায্য করে:
+
+- Application ও তার dependency একসঙ্গে package করতে।
+- বিভিন্ন environment-এ একই image চালাতে।
+- Release-কে image version দিয়ে চিহ্নিত করতে।
+- Host environment-এর অনেক পার্থক্য থেকে application-কে আলাদা রাখতে।
 
 কিন্তু Container image বানালেই production-এর সব সমস্যা মিটে যায় না। ৩০টি container কোন machine-এ চলবে, কোনটি crash করেছে, কতগুলো চালু রাখা দরকার, traffic কোথায় যাবে, এসবের জন্য আলাদা management দরকার।
 
 **Container application package ও run করতে সাহায্য করে; অনেক container-এর fleet পরিচালনা করার সম্পূর্ণ platform নয়।**
 
-## 4. এবার ByteBistro-এর আসল সমস্যা
+## 4. Container আর Virtual Machine কি একই জিনিস?
 
-ধরো, এখন ১২টি container চারটি machine-এ চলছে। রাতের বেলায় একটি machine বন্ধ হয়ে গেল। তার container-গুলোও আর চলছে না।
+দুটিই application-কে আলাদা environment-এ চালাতে সাহায্য করে, কিন্তু ভিতরের architecture এক নয়।
+
+একটি Virtual Machine সাধারণত নিজের guest Operating System চালায়। Container সাধারণত host Operating System-এর kernel share করে। Container isolation তৈরি করতে Linux-এ namespaces ও cgroups-এর মতো kernel feature ব্যবহার করা হয়। সহজভাবে, namespaces process-কে আলাদা view দেয়, আর cgroups resource usage সীমিত ও হিসাব করতে সাহায্য করে।
+
+~~~mermaid
+flowchart TD
+  subgraph VM["Virtual Machine approach"]
+    H1["Physical host"] --> HV["Hypervisor"]
+    HV --> V1["VM: Guest OS + App"]
+    HV --> V2["VM: Guest OS + App"]
+  end
+  subgraph CT["Container approach"]
+    H2["Physical host"] --> OS["Host OS kernel"]
+    OS --> C1["Container: App + files"]
+    OS --> C2["Container: App + files"]
+  end
+~~~
+
+এই diagram ধারণাগত, বাস্তবে container runtime ও অন্যান্য system component-ও থাকে।
+
+Container সাধারণত VM-এর তুলনায় কম overhead-এ দ্রুত start হতে পারে, কারণ প্রতিটি container-এর জন্য আলাদা guest OS boot করতে হয় না। তবে এর অর্থ এই নয় যে container-এর isolation সব পরিস্থিতিতে VM-এর সমান security boundary, অথবা যেকোনো Operating System-এর image যেকোনো host-এ সরাসরি চলবে। Container host kernel-এর উপর নির্ভরশীল।
+
+আরও বিস্তারিত জানতে [Code থেকে Container](./01-from-code-to-container.md) পাঠে ফিরে যেতে পারো।
+
+## 5. এবার ByteBistro-র আসল সমস্যা
+
+ধরো, এখন ByteBistro-র ১২টি container চারটি machine-এ চলছে। রাতের বেলায় একটি machine বন্ধ হয়ে গেল। সেই machine-এর container-গুলোও আর চলছে না।
 
 কেউ যদি শুধু একটি failed container restart করে, কিন্তু machine-টাই unavailable থাকে, তাহলে সমস্যার সমাধান হবে না। আবার machine ঠিক থাকলেও application process crash করতে পারে।
 
@@ -115,31 +151,31 @@ Engineering Team-এর এমন একটি system দরকার, যা:
 4. Application update করার সময় পুরোনো ও নতুন version সামলাবে।
 5. Application-এর network access ও configuration পরিচালনায় সাহায্য করবে।
 
-এই ধরনের কাজকে container orchestration বলা হয়।
+এই ধরনের কাজকে **Container Orchestration** বলা হয়।
 
-## 5. Kubernetes কেন এলো?
+## 6. Kubernetes কেন এলো?
 
 **Kubernetes হলো containerized application deploy, manage ও scale করার platform।** এটি application-এর কাঙ্ক্ষিত অবস্থা ঘোষণা করার interface দেয় এবং cluster-এর বিভিন্ন component সেই অবস্থা অর্জন ও বজায় রাখার চেষ্টা করে।
 
-এখানে এখন শুধু একটি ধারণা মনে রাখো:
+এখন শুধু একটি ধারণা মনে রাখো:
 
 > আমরা Kubernetes-কে বলব Application-টি কেমন অবস্থায় চাই। Kubernetes সেই অবস্থার দিকে system-কে নিয়ে যাওয়ার চেষ্টা করবে।
 
-এই ধারণাকে **Desired State** বলা হয়। বাস্তবে এই মুহূর্তে যা চলছে, সেটি **Actual State**। Desired ও Actual State-এর মধ্যে পার্থক্য থাকলে Kubernetes-এর control processes সেই gap কমানোর চেষ্টা করে। এর বিস্তারিত mechanism পরে শিখব।
+এই ধারণাকে **Desired State** বলা হয়। বাস্তবে এই মুহূর্তে যা চলছে, সেটি **Actual State**। Desired ও Actual State-এর মধ্যে পার্থক্য থাকলে Kubernetes-এর control processes সেই gap কমানোর চেষ্টা করে।
 
-```mermaid
+~~~mermaid
 flowchart LR
-  W[We declare desired state] --> K[Kubernetes]
-  K --> O[Observe actual state]
-  O --> D{Matches desired?}
-  D -->|No| A[Take corrective action]
+  W["Declare desired state"] --> K["Kubernetes"]
+  K --> O["Observe actual state"]
+  O --> D{"Matches desired?"}
+  D -->|"No"| A["Take corrective action"]
   A --> O
-  D -->|Yes| O
-```
+  D -->|"Yes"| O
+~~~
 
-এটি একটি high-level mental model। Kubernetes কোনো জাদুর বোতাম নয়। Machine capacity, application bug, database failure বা ভুল configuration নিজে থেকে সবসময় ঠিক করতে পারে না।
+এটি একটি high-level mental model। Kubernetes কোনো জাদুর বোতাম নয়। Machine capacity, application bug, database failure বা ভুল configuration নিজে থেকে সবসময় ঠিক করতে পারে না। যেমন, cluster-এ কোনো Node-এর capacity না থাকলে নতুন Pod চালানোর জায়গা Kubernetes তৈরি করে দিতে পারবে না, যদি না উপযুক্ত infrastructure integration ও capacity থাকে।
 
-## 6. এই Tutorial-এ ByteBistro-র পরের ঘটনাগুলো
+## 7. এই Tutorial-এ ByteBistro-র পরের ঘটনাগুলো
 
 আমরা একবারে সব Kubernetes শব্দ শিখব না। গল্পের পরবর্তী সমস্যার জন্য যতটুকু দরকার, ঠিক ততটুকুই শিখব।
 
@@ -151,28 +187,31 @@ flowchart LR
 | 04 | User-রা কীভাবে application-এ পৌঁছাবে? | Pod networking, Service, NodePort, LoadBalancer ও Ingress |
 | পরের অধ্যায়গুলো | Configuration, storage, capacity, security ও production operation | প্রয়োজন অনুযায়ী নতুন concept |
 
-Architecture-এর সব component Chapter 01-এ একসঙ্গে মুখস্থ করানো হবে না। Application চালাতে গিয়ে যে component-এর কাজ বোঝা জরুরি হবে, তখন সেটি ব্যাখ্যা করব। পরে আলাদা Architecture/Internals পাঠে পুরো ছবিটি একত্র করব।
+Architecture-এর সব component Chapter 01-এ একসঙ্গে মুখস্থ করানো হবে না। Application চালাতে গিয়ে যে component-এর কাজ বোঝা জরুরি হবে, তখন সেটি ব্যাখ্যা করব। পরে Chapter 10-এ Control Plane-এর component ও reconciliation process একত্রে দেখব।
 
-## 7. Lab: Application-কে Container হিসেবে চালাও
+## 8. Lab: Application-কে Container হিসেবে চালাও
 
 [Lab 00: ByteBistro-এর প্রথম Container](labs/00-first-container.md)
 
-এই Lab-এ Kubernetes ব্যবহার করব না। প্রথমে বুঝব Container Image থেকে Container কীভাবে চলে এবং সেটি host machine-এর সঙ্গে কীভাবে যুক্ত। Kubernetes শেখার আগে এই অভিজ্ঞতা কাজে লাগবে।
+এই Lab-এ Kubernetes ব্যবহার করব না। প্রথমে বুঝব Container Image থেকে Container কীভাবে চলে, Docker Client কীভাবে Docker Engine-কে নির্দেশ দেয়, এবং port mapping-এর মাধ্যমে host থেকে application-এ request কীভাবে পৌঁছায়। Kubernetes শেখার আগে এই অভিজ্ঞতা কাজে লাগবে।
 
 ## Checkpoint
 
 1. Source code আর running process-এর মধ্যে পার্থক্য কী?
 2. Traffic বেড়ে গেলে বড় machine নেওয়া এবং একাধিক application copy চালানোর মধ্যে পার্থক্য কী?
-3. Load balancer কেন একা failed application copy replace করতে পারে না?
-4. Container Image কোন সমস্যাটি কমায়? কোন সমস্যাগুলো সমাধান করে না?
-5. Container orchestration কেন প্রয়োজন হয়?
-6. Desired State আর Actual State-এর পার্থক্য কী?
+3. একাধিক copy চালালেই কি application স্বয়ংক্রিয়ভাবে request share করতে পারবে? কেন?
+4. Load Balancer কেন একা failed application copy replace করতে পারে না?
+5. Container Image কোন সমস্যাটি কমায়? কোন সমস্যাগুলো সমাধান করে না?
+6. Container ও Virtual Machine-এর Operating System ব্যবহারে মূল পার্থক্য কী?
+7. Container orchestration কেন প্রয়োজন হয়?
+8. Desired State আর Actual State-এর পার্থক্য কী?
 
 ## Key Takeaways
 
 - Application চালাতে code ছাড়াও runtime, dependency ও Operating System দরকার।
 - Vertical scaling machine বড় করে; horizontal scaling application-এর একাধিক copy চালায়।
-- Container Image application ও dependency-কে portable package-এ সাজায়।
+- একাধিক copy কার্যকর করতে application design ও traffic routing-ও বিবেচনা করতে হয়।
+- Container Image application ও তার প্রয়োজনীয় file/dependency package করে; host kernel image-এর অংশ নয়।
 - Container চালানো আর অনেক container পরিচালনা করা আলাদা সমস্যা।
 - Kubernetes desired state অনুযায়ী containerized workload পরিচালনা করতে সাহায্য করে।
 
