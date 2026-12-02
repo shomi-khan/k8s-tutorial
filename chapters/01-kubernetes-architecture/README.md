@@ -26,7 +26,7 @@ Kubernetes শুধু container start করার command-এর বিকল
 
 ## 2. Cluster ও Node কী?
 
-Kubernetes এক বা একাধিক machine ব্যবহার করে। এই machine-গুলোকে **Node** বলা হয়। Node physical machine বা Virtual Machine হতে পারে। এক বা একাধিক Node মিলে একটি **Cluster** তৈরি হয়।
+Kubernetes এক বা একাধিক machine ব্যবহার করে। এই machine-গুলোকে **Node** বলা হয়। সাধারণ cluster-এ Node physical machine বা Virtual Machine হতে পারে। Minikube-এর Docker driver ব্যবহার করলে Node একটি Docker container-এর মধ্যে তৈরি হয়, যা Kubernetes Node-এর মতো কাজ করে। এক বা একাধিক Node মিলে একটি **Cluster** তৈরি হয়।
 
 ~~~mermaid
 flowchart TD
@@ -107,7 +107,7 @@ Namespace resource organize করতে সাহায্য করে, কি
 
 ## 6. Minikube প্রস্তুত কি না যাচাই
 
-Chapter 00-এর Lab-এ Docker Engine সম্পর্কে ধারণা পেয়েছ। এখানে Minikube local Kubernetes cluster তৈরি করবে। আমরা Docker driver ব্যবহার করব, তাই Minikube Node-টি host-এর Docker Engine-এ container হিসেবে চলবে। কিন্তু Kubernetes-এর Pod container Node-এর ভিতরের Container Runtime দিয়ে চালানো হয়; Docker host-এর container আর Kubernetes Pod-এর container একই layer নয়। Optional inspection lab-এ এই পার্থক্য নিজে দেখতে পারবে।
+Chapter 00-এর Lab-এ Docker Engine সম্পর্কে ধারণা পেয়েছ। Minikube ও kubectl install না থাকলে repository root-এর [Learning environment](../../README.md#learning-environment) অংশ অনুসরণ করো। এখানে Minikube local Kubernetes cluster তৈরি করবে। আমরা Docker driver ব্যবহার করব, তাই Minikube Node-টি host-এর Docker Engine-এ container হিসেবে চলবে। কিন্তু Kubernetes-এর Pod container Node-এর ভিতরের Container Runtime দিয়ে চালানো হয়; Docker host-এর container আর Kubernetes Pod-এর container একই layer নয়। Optional inspection lab-এ এই পার্থক্য নিজে দেখতে পারবে।
 
 ~~~bash
 minikube start --driver=docker
