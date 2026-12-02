@@ -123,7 +123,7 @@ kubectl get nodes
 
 ## 7. ByteBistro-র প্রথম workload
 
-এখন NGINX image ব্যবহার করব। এটি ByteBistro-র আসল Backend নয়, বরং একটি ছোট stand-in web application। এতে container চালু হয়েছে কি না HTTP response দিয়ে পরীক্ষা করা সহজ হবে।
+এখন whoami server image ব্যবহার করব। এটি ByteBistro-র আসল Backend নয়, বরং একটি ছোট stand-in web application। এতে container চালু হয়েছে কি না HTTP response দিয়ে পরীক্ষা করা সহজ হবে।
 
 ~~~yaml
 apiVersion: v1
@@ -141,7 +141,7 @@ metadata:
 spec:
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       ports:
         - name: http
           containerPort: 80
