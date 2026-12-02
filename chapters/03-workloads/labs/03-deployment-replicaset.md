@@ -1,30 +1,46 @@
 # Lab 03: ByteBistro-এর Deployment, scaling ও rollout
 
-এই lab-এ ByteBistro-এর menu web workload-কে Deployment দিয়ে manage করব। Deployment → ReplicaSet → Pod relationship, self-healing, scaling, rolling update ও rollback পর্যবেক্ষণ করব।
+এই Lab-এ ByteBistro-এর menu web workload-কে Deployment দিয়ে manage করব। Deployment → ReplicaSet → Pod relationship, self-healing, scaling, rolling update ও rollback পর্যবেক্ষণ করব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `workload-lab` namespace তৈরি করবে। Cleanup শুধু এই namespace-এর resource মুছবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই Lab-এর Namespace হলো `workload-lab`; cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে।
 
 [← Chapter 03: Workloads](../README.md)
 
-## 1. Context যাচাই
+## 1. Context ও Namespace যাচাই
 
-```bash
+~~~bash
 kubectl config current-context
 kubectl get nodes
-```
+kubectl get namespace workload-lab
+~~~
 
 Context `minikube` এবং Node `Ready` হওয়া উচিত। অন্য context active থাকলে:
 
-```bash
+~~~bash
 kubectl config use-context minikube
 kubectl config current-context
-```
+~~~
 
 Output `minikube` না হলে থামো।
 
+যদি `workload-lab` Namespace আগে থেকেই থাকে, resource inspect করো:
+
+~~~bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n workload-lab
+~~~
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে cleanup করো:
+
+~~~bash
+kubectl delete namespace workload-lab
+kubectl wait --for=delete namespace/workload-lab --timeout=60s
+~~~
+
+Namespace না থাকলে পরের ধাপে যাও।
+
 ## 2. Deployment তৈরি
 
-```bash
+~~~bash
 cat > bytebistro-deployment.yaml <<'EOF'
 apiVersion: v1
 kind: Namespace
@@ -66,101 +82,120 @@ spec:
               cpu: 200m
               memory: 128Mi
 EOF
-```
+~~~
+
+Manifest-এ Deployment-এর তিনটি গুরুত্বপূর্ণ বিষয় দেখো:
+
+- `replicas: 3` তিনটি Pod চায়।
+- `selector.matchLabels` বলে Deployment কোন Pod manage করবে।
+- `template` নতুন Pod তৈরির blueprint।
+
+`maxSurge: 1` rollout-এর সময় desired count-এর বাইরে একটি অতিরিক্ত Pod তৈরি করতে দেয়। `maxUnavailable: 0` rollout চলাকালে available Pod-এর সংখ্যা desired count-এর নিচে নামতে দেয় না। তাই নতুন Pod চালানোর মতো অতিরিক্ত Node capacity থাকা দরকার।
+
+Container-এর CPU request 50m, অর্থাৎ 0.05 core; memory request 64Mi। Request scheduling-এর সময় বিবেচিত হয়। Limit container-এর usage cap করে।
 
 Manifest review করে apply করো:
 
-```bash
+~~~bash
 kubectl apply -f bytebistro-deployment.yaml
 kubectl rollout status deployment/menu-web -n workload-lab
-kubectl get deployment,rs,pods -n workload-lab -l app=menu-web -o wide
-```
+kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web -o wide
+~~~
 
-একটি Deployment, একটি ReplicaSet ও তিনটি Pod দেখতে পাওয়ার কথা। Ready হতে সময় লাগতে পারে।
+একটি Deployment, একটি ReplicaSet ও তিনটি Pod দেখতে পাওয়ার কথা। Ready হতে সময় লাগতে পারে। Deployment-এর `READY`, `UP-TO-DATE` ও `AVAILABLE` column দেখো। Desired replica count তিন হলেও capacity বা image issue থাকলে সবগুলো Ready/Available নাও হতে পারে।
 
 ## 3. Ownership inspect করো
 
-```bash
+~~~bash
 kubectl describe deployment menu-web -n workload-lab
 kubectl get rs -n workload-lab -l app=menu-web
 kubectl get pods -n workload-lab -l app=menu-web --show-labels
-kubectl get pods -n workload-lab -l app=menu-web -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].name}{" uid="}{.metadata.uid}{"\n"}{end}'
-```
+kubectl get pods -n workload-lab -l app=menu-web -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].name}{" uid="}{.metadata.uid}{"\\n"}{end}'
+~~~
 
-প্রতিটি Pod কোন ReplicaSet-এর owned, এবং Pod নামগুলো কেন একই prefix-এর তা ব্যাখ্যা করার চেষ্টা করো।
+প্রতিটি Pod কোন ReplicaSet-এর owned এবং Pod নামগুলো কেন একই prefix-এর তা ব্যাখ্যা করার চেষ্টা করো। Owner reference Kubernetes-কে জানায় কোন controller resource-টি manage করছে।
 
 ## 4. Self-healing observe করো
 
-```bash
+প্রথমে বর্তমান Pod-গুলো দেখো:
+
+~~~bash
 kubectl get pods -n workload-lab -l app=menu-web
-```
+~~~
 
 একটি Pod name নিয়ে delete করো:
 
-```bash
+~~~bash
 kubectl delete pod <pod-name> -n workload-lab
 kubectl get pods -n workload-lab -l app=menu-web -w
-```
+~~~
 
-Watch শেষ করতে Ctrl+C চাপো। নতুন Pod আসতে পারে, তার UID/name পুরোনো Pod-এর থেকে আলাদা হবে। ReplicaSet desired count পূরণের চেষ্টা করছে।
+Watch শেষ করতে Ctrl+C চাপো। নতুন Pod আসবে, তার UID ও নাম পুরোনো Pod-এর থেকে আলাদা হবে। ReplicaSet desired count পূরণের চেষ্টা করছে। পুরোনো Pod-এর container restart হয়নি; নতুন Pod object তৈরি হয়েছে।
 
 ## 5. Scale up ও down
 
-```bash
+~~~bash
 kubectl scale deployment/menu-web --replicas=5 -n workload-lab
-kubectl get deployment,rs,pods -n workload-lab -l app=menu-web
+kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl scale deployment/menu-web --replicas=2 -n workload-lab
-kubectl get deployment,rs,pods -n workload-lab -l app=menu-web
-```
+kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
+~~~
 
-প্রতিটি command-এর আগে অনুমান করো কত Pod তৈরি বা terminate হবে। Scale command desired replica count পরিবর্তন করে; controller-এর কাজ সম্পূর্ণ হতে সময় লাগে।
+প্রতিটি command-এর আগে অনুমান করো কত Pod তৈরি বা terminate হবে। Scale command Deployment-এর desired replica count পরিবর্তন করে। Controller-এর কাজ সম্পূর্ণ হতে কিছু সময় লাগে। এটি Node বা VM-এর সংখ্যা বাড়ায় না।
 
 ## 6. Rolling update
 
-```bash
+এখন ByteBistro নতুন NGINX version release করবে:
+
+~~~bash
 kubectl set image deployment/menu-web web=nginx:1.28 -n workload-lab
 kubectl rollout status deployment/menu-web -n workload-lab
-kubectl get deployment,rs,pods -n workload-lab -l app=menu-web
+kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl rollout history deployment/menu-web -n workload-lab
-```
+~~~
 
 Observe করো:
+
 - নতুন ReplicaSet তৈরি হয়েছে কি?
 - পুরোনো ও নতুন ReplicaSet কিছু সময় একসঙ্গে ছিল কি?
-- নতুন Pod Ready হওয়ার আগে rollout কেন এগোতে নাও পারে?
-- এই lab-এ readiness probe না থাকার সীমাবদ্ধতা কী?
+- নতুন Pod Available হওয়ার আগে rollout কেন এগোতে নাও পারে?
+- এই Lab-এ readiness probe না থাকার সীমাবদ্ধতা কী?
+
+এই Deployment-এ তিনটি replica চাওয়া হলেও তুমি আগের ধাপে scale down করে দুইটি করেছ। তাই rollout-এর সময় desired replica count দুই। নতুন ReplicaSet-এর Pod চালানোর মতো capacity না থাকলে `maxSurge: 1` থাকার পরও rollout আটকে যেতে পারে।
 
 Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, capacity ও dependency গুরুত্বপূর্ণ।
 
 ## 7. Rollback
 
-```bash
+নতুন version সমস্যা করলে আগের Deployment revision-এ ফিরে যাও:
+
+~~~bash
 kubectl rollout undo deployment/menu-web -n workload-lab
 kubectl rollout status deployment/menu-web -n workload-lab
 kubectl rollout history deployment/menu-web -n workload-lab
-kubectl get deployment,rs,pods -n workload-lab -l app=menu-web
-kubectl get deployment menu-web -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-```
+kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
+kubectl get deployment menu-web -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\\n"}'
+~~~
 
-Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। এটি application data বা external side effect reverse করে না।
+শেষ command-এ আগের image version `nginx:1.27` দেখা উচিত। Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। এটি application data, database migration বা external side effect reverse করে না।
 
 ## 8. Event investigation
 
-```bash
+~~~bash
 kubectl describe deployment menu-web -n workload-lab
 kubectl get events -n workload-lab --sort-by=.metadata.creationTimestamp
-```
+~~~
 
-কোনো Pod Pending/NotReady হলে তার describe output-এর Events অংশ দেখো। Cluster resource কম হলে experiment skip করতে পারো।
+কোনো Pod Pending বা NotReady হলে তার describe output-এর Events অংশ দেখো। Cluster resource কম হলে rollout আটকে যেতে পারে। Error message না পড়ে শুধু command আবার চালিয়ে যেও না।
 
 ## 9. Cleanup
 
-```bash
+~~~bash
 kubectl delete namespace workload-lab
 kubectl get namespace workload-lab
-```
+~~~
 
-Namespace delete হলে এর Deployment, ReplicaSet ও Pod-সহ namespaced resources মুছে যাবে।
+Namespace delete হলে এর Deployment, ReplicaSet ও Pod-সহ namespaced resources মুছে যাবে। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর জন্য ব্যবহার করেছ।
 
 ## Checkpoint
 
@@ -170,3 +205,4 @@ Namespace delete হলে এর Deployment, ReplicaSet ও Pod-সহ namespac
 - Image update-এর পর নতুন ReplicaSet কেন তৈরি হয়?
 - Rollback কোন state ফিরিয়ে আনে, আর কী ফিরিয়ে আনে না?
 - `maxSurge: 1` ও `maxUnavailable: 0` rollout-এ কী বোঝায়?
+- Readiness probe ছাড়া rollout-এর কী সীমাবদ্ধতা থাকে?
