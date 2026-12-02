@@ -2,7 +2,7 @@
 
 [← Chapter 06](../README.md)
 
-এই Lab-এ Minikube-এর StorageClass ব্যবহার করে PVC তৈরি করব। একটি Pod-এ file লিখে Pod delete করব, তারপর নতুন Pod-এ একই PVC mount করে file পড়ব। এতে বুঝবে Pod object-এর lifecycle এবং PVC-backed storage-এর lifecycle এক নয়।
+এই Lab-এ Minikube-এর StorageClass ব্যবহার করে একটি PVC তৈরি করব। প্রথমে একটি Pod থেকে storage-এ file লিখব। Pod delete করে নতুন Pod তৈরি করব এবং একই PVC mount করে file পড়ব। এতে Pod-এর lifecycle আর PVC-backed storage-এর lifecycle যে আলাদা, তা হাতে-কলমে বুঝবে।
 
 > **Safety:** Resource থাকবে `storage-lab` Namespace-এ। Namespace delete করলে PVC ও provisioned lab storage delete হতে পারে। এখানে production data রাখবে না।
 
@@ -17,7 +17,7 @@ kubectl get namespace storage-lab
 
 Context `minikube` না হলে `kubectl config use-context minikube` চালাও। Node Ready না হলে থামো।
 
-`kubectl get storageclass` output-এ কোন StorageClass default, তা দেখো। Minikube installation অনুযায়ী নাম `standard` হতে পারে; অন্য নাম হলে PVC manifest-এ সেটি ব্যবহার করতে হবে।
+`kubectl get storageclass` চালিয়ে কোন StorageClass default হিসেবে চিহ্নিত, তা দেখো। Minikube installation অনুযায়ী নাম `standard` হতে পারে; অন্য নাম হলে PVC manifest-এ সেটি ব্যবহার করতে হবে।
 
 Namespace `storage-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
@@ -63,7 +63,7 @@ SC=standard # pvc.yaml-এর storageClassName-এর সঙ্গে মিল�
 kubectl get storageclass "$SC" -o yaml
 ~~~
 
-PVC `Bound` হলে সেটি একটি PV-এর সঙ্গে যুক্ত হয়েছে। তবে StorageClass-এর `volumeBindingMode` যদি `WaitForFirstConsumer` হয়, PVC ব্যবহার করবে এমন Pod schedule না হওয়া পর্যন্ত PVC `Pending` থাকা স্বাভাবিক। তাই এখনই Pending দেখে Lab বন্ধ কোরো না। `Immediate` mode হলে PVC সাধারণত Pod তৈরি হওয়ার আগেই Bound হবে.
+PVC-এর status `Bound` হলে সেটি একটি PV-এর সঙ্গে যুক্ত হয়েছে। তবে StorageClass-এর `volumeBindingMode` যদি `WaitForFirstConsumer` হয়, PVC ব্যবহার করবে এমন Pod schedule না হওয়া পর্যন্ত status `Pending` থাকতে পারে। এটি স্বাভাবিক, তাই শুধু Pending দেখে Lab বন্ধ কোরো না। `Immediate` mode হলে সাধারণত Pod তৈরি হওয়ার আগেই PVC bind হয়ে যায়।
 
 ## 3. PVC mount করা Pod
 
@@ -89,7 +89,7 @@ spec:
         claimName: orders-data
 ~~~
 
-এখানে Pod-এর `volumes` section PVC reference করছে। Container-এর `volumeMounts` section সেই volume-কে `/data` path-এ mount করছে।
+এখানে Pod-এর `volumes` section-এ PVC-এর নাম দেওয়া হয়েছে। Container-এর `volumeMounts` section সেই volume-কে `/data` directory-তে mount করছে।
 
 Apply করো এবং Pod Ready হওয়া পর্যন্ত অপেক্ষা করো। Pod schedule হওয়ার পর `WaitForFirstConsumer` mode-এর PVC provision ও bind হতে পারে:
 
@@ -131,7 +131,7 @@ kubectl get pod data-writer -n storage-lab -o jsonpath='{.metadata.uid}{"\n"}'
 kubectl exec data-writer -n storage-lab -- cat /data/lab-proof.txt
 ~~~
 
-নতুন Pod-এর UID আগেরটির থেকে আলাদা হবে, কিন্তু file-এর content আগের মতো পাওয়া উচিত। কারণ নতুন Pod একই PVC claim mount করেছে, আর PVC একই PV-backed storage-এর সঙ্গে bound আছে।
+নতুন Pod-এর UID আগেরটির থেকে আলাদা হবে। কিন্তু file-এর content আগের মতোই পাওয়া উচিত। কারণ নতুন Pod একই PVC mount করেছে এবং PVC আগের PV-backed storage-এর সঙ্গেই যুক্ত আছে।
 
 ## 5. Kubernetes storage relationship inspect
 
@@ -144,7 +144,7 @@ kubectl get storageclass
 
 PVC-এর Bound PV-এর নাম, capacity, access mode, StorageClass ও reclaim policy inspect করো। Pod delete হলেও PVC ও PV binding অক্ষত আছে।
 
-Minikube-এর default StorageClass local hostPath-based storage ব্যবহার করতে পারে। তাই এই Lab Pod replacement-এর পর data persistence দেখায়, কিন্তু Node বা underlying disk নষ্ট হলেও data নিরাপদ থাকবে, এমন প্রমাণ করে না।
+Minikube-এর default StorageClass local `hostPath`-ভিত্তিক storage ব্যবহার করতে পারে। তাই এই Lab শুধু দেখায় যে Pod replace হলেও data টিকে থাকতে পারে। Node বা underlying disk নষ্ট হলেও data নিরাপদ থাকবে, এমন নিশ্চয়তা এটি দেয় না।
 
 ## 6. Cleanup
 
@@ -155,7 +155,7 @@ kubectl get namespace storage-lab
 kubectl get pv
 ~~~
 
-Namespace delete হলে PVC-ও delete হবে। PV-এর reclaim policy `Delete` হলে provisioner underlying lab storage delete করতে পারে। `Retain` হলে PV `Released` অবস্থায় থাকতে পারে। Lab-এর বাইরে অন্য PVC/PV delete কোরো না; Released PV থাকলে তার reclaim policy ও storage backend যাচাই করে তারপর cleanup করো।
+Namespace delete হলে PVC-ও delete হবে। PV-এর reclaim policy `Delete` হলে provisioner underlying lab storage-ও মুছে ফেলতে পারে। আর `Retain` হলে PV `Released` অবস্থায় থেকে যেতে পারে। Lab-এর বাইরের কোনো PVC বা PV delete কোরো না। `Released` PV থেকে গেলে তার reclaim policy ও storage backend যাচাই না করে সেটি delete কোরো না।
 
 ## Checkpoint
 
