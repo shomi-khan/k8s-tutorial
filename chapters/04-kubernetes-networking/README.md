@@ -21,8 +21,6 @@ ByteBistro-র Backend এখন Kubernetes-এ একাধিক Pod হিস
 
 ## 1. Pod Networking
 
-
-
 ByteBistro-র Frontend Pod-কে Backend Pod-এ request পাঠাতে হবে। কিন্তু Backend-এর Pod আজ যে Node-এ চলছে, কাল অন্য Node-এও চলতে পারে। Kubernetes কীভাবে Pod-গুলোর মধ্যে communication সম্ভব করে?
 
 ### Pod-এর network identity
@@ -141,8 +139,6 @@ spec:
 
 ## 2. Service দিয়ে Backend খুঁজে পাওয়া
 
-
-
 ByteBistro-র Frontend এখন Backend Pod-এর IP-তে request পাঠায়। Backend Deployment-এ তিনটি replica আছে। একটি Pod crash করলে Deployment নতুন Pod তৈরি করে, কিন্তু নতুন Pod-এর IP আগেরটির মতো নাও হতে পারে। Frontend-এর configuration কে update করবে?
 
 আমাদের দরকার Pod-এর সামনে একটি স্থায়ী পরিচয়। Kubernetes **Service** সেই abstraction দেয়।
@@ -246,8 +242,6 @@ DNS নামকে address-এ resolve করে। DNS HTTP path দেখে 
 
 
 ## 3. বাইরের Traffic: NodePort ও LoadBalancer
-
-
 
 ByteBistro-র Backend এখন ClusterIP Service দিয়ে cluster-এর ভেতরে reachable। কিন্তু Browser তো cluster-এর ভেতরে নেই। Internet-এর User কীভাবে application-এ পৌঁছাবে?
 
@@ -360,8 +354,6 @@ Minikube-এ `type: LoadBalancer` Service ও `minikube tunnel` দিয়ে Kub
 
 
 ## 4. Ingress ও Request Routing
-
-
 
 ByteBistro-তে Frontend, Backend API এবং Admin application আছে। প্রত্যেকটির জন্য আলাদা public LoadBalancer Service তৈরি করা যায়, কিন্তু এতে অনেক external load balancer ও public endpoint manage করতে হবে। আমাদের দরকার একটি shared HTTP entry point, যা hostname বা path দেখে request সঠিক application-এ পাঠাবে।
 
