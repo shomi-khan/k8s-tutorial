@@ -33,7 +33,7 @@ flowchart TD
   B --> K["Node-এর kubelet Pod চালানোর চেষ্টা করে"]
 ~~~
 
-Scheduler “যে Node-এ CPU usage সবচেয়ে কম” সেটি বেছে নেয়, এমন সরল নিয়ম নয়। Resource availability, affinity, taints, topology এবং Scheduler-এর configuration করা plugin বিবেচনায় আসে।
+Scheduler শুধু “যে Node-এ CPU usage সবচেয়ে কম” সেটি বেছে নেয় না। Pod-এর resource request, node affinity, taints/tolerations, topology এবং Scheduler-এর সক্রিয় plugin-গুলোর নিয়ম মিলিয়ে feasible Node-গুলো filter ও score করা হয়।
 
 Scheduler Pod-এর Node নির্বাচন করে; container চালায় না। Node-এর kubelet Pod specification দেখে Container Runtime-এর মাধ্যমে container চালায়। এই দায়িত্বের পার্থক্য Chapter 10-এ আবার দেখব।
 
