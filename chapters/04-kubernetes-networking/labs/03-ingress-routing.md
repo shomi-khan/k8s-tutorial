@@ -10,6 +10,18 @@
 
 ~~~bash
 minikube version
+minikube profile list
+~~~
+
+যদি `ingress-lab` profile আগে থেকেই থাকে, সেটি আগের এই Lab-এর leftover কি না নিশ্চিত হও। Profile-এ অন্য কাজের cluster/data থাকলে থামো। নিশ্চিত হও এটি শুধু আগের Lab-এর cluster, তাহলে fresh শুরু করতে:
+
+~~~bash
+minikube delete -p ingress-lab
+~~~
+
+এরপর isolated cluster তৈরি করো:
+
+~~~bash
 minikube start -p ingress-lab --driver=docker
 kubectl config use-context ingress-lab
 kubectl config current-context
@@ -27,7 +39,7 @@ kubectl get namespace bytebistro
 Namespace পাওয়া গেলে তবেই এর resource inspect করো:
 
 ~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n bytebistro
+kubectl get all,configmap,secret,pvc,serviceaccount,ingress,role,rolebinding,endpointslices -n bytebistro
 ~~~
 
 অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। যদি নিশ্চিত হও Namespace-টি শুধু আগের এই Lab-এর leftover resource ধারণ করছে, তাহলে:
@@ -59,13 +71,13 @@ kubectl wait --for=condition=Ready pods \
 ## 3. Application ও Service তৈরি করো
 
 ~~~bash
-kubectl create namespace bytebistro
+kubectl create namespace bytebistro --dry-run=client -o yaml | kubectl apply -f -
 kubectl create deployment frontend --image=kicbase/echo-server:1.0 -n bytebistro
 kubectl create deployment backend --image=kicbase/echo-server:1.0 -n bytebistro
 kubectl expose deployment frontend --name=frontend --port=80 --target-port=8080 -n bytebistro
 kubectl expose deployment backend --name=backend --port=80 --target-port=8080 -n bytebistro
-kubectl rollout status deployment/frontend -n bytebistro
-kubectl rollout status deployment/backend -n bytebistro
+kubectl rollout status deployment/frontend -n bytebistro --timeout=120s
+kubectl rollout status deployment/backend -n bytebistro --timeout=120s
 kubectl get pods,services -n bytebistro
 ~~~
 
