@@ -50,7 +50,11 @@ flowchart LR
 
 ## NetworkPolicy: যোগাযোগের অনুমতি
 
-NetworkPolicy দিয়ে কোন Pod থেকে কোন Pod-এ ingress বা egress traffic অনুমোদিত হবে তা নির্ধারণ করা যায়। উদাহরণ: `app` namespace-এর সব Pod-এর জন্য ingress isolation চালু করা, কিন্তু কোনো ingress allow rule না দেওয়া:
+NetworkPolicy দিয়ে কোন Pod-এ কোন দিক থেকে traffic ঢুকতে পারবে (**Ingress**) এবং Pod থেকে কোন দিকে traffic বের হতে পারবে (**Egress**) তা নিয়ন্ত্রণ করা যায়।
+
+এখানে একটি default behavior বোঝা জরুরি: কোনো Pod-এর জন্য Ingress বা Egress isolation চালু না থাকলে সেই direction-এ traffic সাধারণত allow থাকে। যে direction-এ policy দিয়ে isolation চালু করা হয়, সেই direction-এর traffic matching allow rule দিয়ে অনুমোদন করতে হয়।
+
+নিচের policy `app` Namespace-এর সব Pod-এর জন্য Ingress isolation চালু করছে, কিন্তু কোনো ingress allow rule দেয়নি। তাই ওই Pod-গুলোর দিকে inbound connection block হবে; Egress এখনো default-এ allow থাকবে।
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -66,14 +70,16 @@ spec:
 
 এটি শুধু ingress isolate করে; egress বন্ধ করে না। NetworkPolicy কার্যকর হতে cluster-এর network plugin-কে enforcement support করতে হবে। শুধু resource apply করলেই সব CNI-তে traffic block হবে না।
 
-Source Pod-এর egress policy এবং destination Pod-এর ingress policy দুটোই connection allow করতে হবে। একাধিক matching policy-র allowed traffic additive; একটি policy আরেকটিকে overwrite করে না।
+একটি Pod থেকে অন্য Pod-এ connection সফল হতে হলে দুই দিকের isolation বিবেচনা করতে হবে। Source Pod-এর Egress isolation চালু থাকলে তার Egress rule-এ connection allow থাকতে হবে। Destination Pod-এর Ingress isolation চালু থাকলে তার Ingress rule-এও connection allow থাকতে হবে। যে direction isolated নয়, সেখানে default behavior হলো allow।
+
+একাধিক matching NetworkPolicy-র allowed traffic additive; একটি policy আরেকটিকে overwrite করে না। তাই একটি policy-তে deny লিখে অন্য policy-র allow rule বাতিল করা যায় না।
 
 ## এই lesson-এর mental model
 
 - Pod IP হলো Pod-এর network identity, স্থায়ী application address নয়।
 - একই Pod-এর container-গুলো network namespace share করে।
 - CNI Pod network setup করে; Service বা Ingress routing করে না।
-- NetworkPolicy supported network implementation-এর মাধ্যমে Pod traffic সীমিত করে।
+- NetworkPolicy IP/port level-এ traffic সীমিত করে। এটি HTTP URL বা application-level user identity বোঝে না। Policy resource তৈরি করলেই enforcement হয় না; cluster-এর CNI/network plugin-কে NetworkPolicy support করতে হবে।
 
 পরের lesson-এ দেখব Pod IP বদলালেও Frontend কীভাবে Backend-কে একই address-এ খুঁজে পাবে।
 
