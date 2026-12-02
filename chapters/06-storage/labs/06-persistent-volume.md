@@ -99,6 +99,7 @@ Apply করো এবং Pod Ready হওয়া পর্যন্ত অপে
 ~~~bash
 kubectl apply -f writer.yaml
 kubectl wait --for=condition=Ready pod/data-writer -n storage-lab --timeout=120s
+kubectl get pvc orders-data -n storage-lab
 kubectl get pod data-writer -n storage-lab -o jsonpath='{.metadata.uid}{"\n"}'
 ~~~
 
