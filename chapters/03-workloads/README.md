@@ -109,7 +109,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: nginx:1.27
+          image: traefik/whoami:v1.10.3
           ports:
             - containerPort: 80
 ~~~
@@ -197,7 +197,7 @@ Rolling update কতগুলো অতিরিক্ত Pod তৈরি ক�
 Image update করতে:
 
 ~~~bash
-kubectl set image deployment/menu-web web=nginx:1.27-alpine -n bytebistro
+kubectl set image deployment/menu-web web=traefik/whoami:v1.11.0 -n bytebistro
 kubectl rollout status deployment/menu-web -n bytebistro
 ~~~
 
