@@ -75,6 +75,8 @@ spec:
           averageUtilization: 60
 ```
 
+এই YAML-এ `kind: HorizontalPodAutoscaler` HPA object তৈরি করে। `scaleTargetRef` বলে কোন workload-এর replica count পরিবর্তন করবে; এখানে `apiVersion`, `kind` ও `name` দিয়ে Deployment-কে চিহ্নিত করা হয়েছে। `minReplicas` ও `maxReplicas` scale-এর নিচের ও ওপরের সীমা। `metrics` একটি list, যেখানে কোন metric দেখে scale হবে তা বলা হয়। এখানে `type: Resource` এবং `name: cpu` CPU resource metric বেছে নিয়েছে; `averageUtilization: 60` target CPU utilization 60% বোঝায়।
+
 HPA controller বর্তমান metric এবং target metric তুলনা করে কতটি replica দরকার, তা হিসাব করে। একটি metric-এর ক্ষেত্রে সহজ হিসাবটি হলো:
 
 **desired replicas = ceil(current replicas × current metric / target metric)**
@@ -101,6 +103,8 @@ spec:
     matchLabels:
       app: menu-api
 ```
+
+এই YAML-এ `kind: PodDisruptionBudget` PDB object তৈরি করে। `spec.selector.matchLabels` বলে কোন workload-এর Pod-গুলো এই budget-এর আওতায় থাকবে। `minAvailable: 2` মানে voluntary eviction-এর পরও অন্তত দুইটি matching Pod available রাখতে হবে। এখানে `minAvailable`-এর বদলে `maxUnavailable`-ও ব্যবহার করা যায়, তবে একই PDB-তে দুটো একসঙ্গে দেওয়া যাবে না।
 
 PDB মূলত Eviction API ব্যবহার করে করা voluntary disruption-এর সময় বিবেচিত হয়। যেমন Node maintenance-এর জন্য `kubectl drain` চালালে Pod evict করার আগে PDB-এর শর্ত দেখা হয়। `minAvailable` বা `maxUnavailable` দিয়ে কত Pod available থাকতে হবে তা নির্ধারণ করা যায়; একটি PDB-তে দুটো একসঙ্গে ব্যবহার করা যায় না।
 

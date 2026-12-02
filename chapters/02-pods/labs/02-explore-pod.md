@@ -121,6 +121,8 @@ Phase `Running` হলেই Ready condition True হবে, এমন নয়।
 
 ## 5. Shared localhost পরীক্ষা
 
+এই command-এ `kubectl exec` Pod-এর ভেতরে command চালায়। `-c helper` বলে Pod-এর কোন container-এ command চালাতে হবে। `--`-এর পরের অংশটি container-এর command, এখানে `curl`। `-n pod-lab` Pod-টি কোন Namespace-এ আছে তা জানায়।
+
 ~~~bash
 kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/
 ~~~
@@ -151,6 +153,8 @@ kubectl exec pod-explorer -n pod-lab -c helper -- sh -c 'kill -KILL 1' || true
 Process বন্ধ করার পর container exit করবে, তাই `kubectl exec` error দেখাতে পারে। এই experiment-এ সেটি প্রত্যাশিত। Pod-এর `restartPolicy: Always` থাকায় kubelet একই Pod-এর মধ্যে helper container আবার চালু করার চেষ্টা করবে।
 
 Restart count বাড়া পর্যন্ত পর্যবেক্ষণ করো:
+
+এখানে `-w` (`--watch`) output-কে live update করে। Container restart count বাড়তে থাকলে তা দেখতে পাবে। Watch বন্ধ করতে `Ctrl+C` চাপো।
 
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -w
