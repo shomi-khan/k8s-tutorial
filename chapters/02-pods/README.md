@@ -79,6 +79,8 @@ spec:
 
 এখানে `metadata.name` Pod-এর নাম, `namespace` resource-টিকে আলাদা group-এ রাখে এবং `labels` key-value metadata দেয়। `spec.containers` বলে কোন image থেকে container চালাতে হবে।
 
+এখানে YAML-এর `metadata` অংশটি Pod-এর পরিচয়, আর `spec` অংশটি Pod-এর কাঙ্ক্ষিত configuration। `containers` একটি list, তাই প্রতিটি container-এর আগে `-` আছে। `ports`-ও list; এর `containerPort` application-এর ব্যবহৃত port-এর তথ্য ঘোষণা করে, নিজে থেকে port খুলে দেয় না। এই nesting-এ `name`, `image` ও `ports` প্রতিটি container item-এর child field।
+
 `spec`-এ তুমি কী চাও তা লেখা থাকে; `status`-এ Kubernetes বাস্তবে কী দেখছে তা থাকে। যেমন, `spec`-এ whoami server image চাইলেও image download ব্যর্থ হলে `status`-এ container এখনো চালু হয়নি দেখা যাবে। `status` edit করে application চালু করা যায় না।
 
 ## 4. Pod তৈরি হলে কী ঘটে?
@@ -104,6 +106,8 @@ sequenceDiagram
 ~~~
 
 এটি simplified flow। Scheduler container চালায় না; kubelet-ও API Server-এর বিকল্প নয়। প্রত্যেকের দায়িত্ব আলাদা। API Server, Scheduler ও Controller-এর বিস্তারিত Chapter 10-এ দেখব।
+
+JSONPath দিয়ে object-এর নির্দিষ্ট field বের করা যায়। যেমন `kubectl get pod menu-web -o jsonpath='{.metadata.uid}'` Pod-এর metadata থেকে UID বের করে। `{.metadata.uid}` হলো field-এর path: `metadata` object-এর ভেতরের `uid` field। `-o` output format বেছে নেয়; `jsonpath` পুরো object না দেখিয়ে শুধু চাওয়া value দেখায়।
 
 ## 5. Pod-এর container-গুলো কী share করে?
 
