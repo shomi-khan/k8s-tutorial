@@ -58,7 +58,7 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 
 ## Learning environment
 
-সব hands-on lab-এ **Minikube with Docker driver** ব্যবহার করব। Cloud account প্রয়োজন নেই।
+Kubernetes cluster-ভিত্তিক hands-on lab-এ **Minikube with Docker driver** ব্যবহার করব। প্রথম Container lab-এ Docker Engine সরাসরি ব্যবহার হবে; Cloud account প্রয়োজন নেই।
 
 | Tool | দায়িত্ব |
 |---|---|
@@ -119,19 +119,23 @@ k8s-tutorial/
 ├── README.md
 └── chapters/
     ├── 00-kubernetes-foundation/
-    │   ├── README.md
-    │   └── labs/
     ├── 01-kubernetes-architecture/
-    │   ├── README.md
-    │   └── labs/
     ├── 02-pods/
-    │   ├── README.md
-    │   └── labs/
     ├── 03-workloads/
-    │   ├── README.md
-    │   └── labs/
-    └── ...
+    ├── 04-kubernetes-networking/
+    │   └── lessons/
+    ├── 05-configuration/
+    ├── 06-storage/
+    ├── 07-scheduling/
+    ├── 08-health-probes/
+    ├── 09-security/
+    ├── 10-control-plane/
+    ├── 11-troubleshooting/
+    ├── 12-production/
+    └── 13-capstone/
 ```
+
+প্রতিটি chapter-এর README-তে মূল পাঠ, সংশ্লিষ্ট lab-এর link, checkpoint ও next-chapter navigation থাকবে। Chapter 04-এ networking-এর আলাদা lesson folder রয়েছে।
 
 ## শেখার workflow
 
