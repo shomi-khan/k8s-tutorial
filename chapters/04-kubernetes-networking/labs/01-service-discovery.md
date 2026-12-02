@@ -22,7 +22,26 @@ kubectl config use-context minikube
 
 Node `Ready` না হলে lab শুরু কোরো না।
 
-## 2. Backend Deployment তৈরি
+## 2. Namespace আগে থেকেই আছে কি না দেখো
+
+```bash
+kubectl get namespace networking-lab
+```
+
+Namespace আগে থেকেই থাকলে resource inspect করো:
+
+```bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n networking-lab
+```
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Networking Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+```bash
+kubectl delete namespace networking-lab
+kubectl wait --for=delete namespace/networking-lab --timeout=60s
+```
+
+Namespace না থাকলে Backend Deployment তৈরি করো:
 
 ```bash
 kubectl create namespace networking-lab
