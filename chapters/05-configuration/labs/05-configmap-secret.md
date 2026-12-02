@@ -34,7 +34,7 @@ Namespace না থাকলে পরের ধাপে যাও।
 ## 2. Namespace ও configuration তৈরি
 
 ~~~bash
-kubectl create namespace config-lab
+kubectl create namespace config-lab --dry-run=client -o yaml | kubectl apply -f -
 kubectl create configmap backend-config \
   --from-literal=APP_ENV=development \
   --from-literal=LOG_LEVEL=debug \
@@ -111,7 +111,7 @@ Apply ও Ready হওয়া পর্যন্ত অপেক্ষা কর�
 
 ~~~bash
 kubectl apply -f backend.yaml
-kubectl rollout status deployment/config-demo -n config-lab
+kubectl rollout status deployment/config-demo -n config-lab --timeout=120s
 kubectl get pods -n config-lab
 ~~~
 
@@ -146,12 +146,19 @@ kubectl create configmap backend-config \
   -n config-lab --dry-run=client -o yaml | kubectl apply -f -
 ~~~
 
-ConfigMap volume update হতে কিছু সময় লাগতে পারে। Kubelet-এর projected volume refresh হওয়ার জন্য অপেক্ষা করে mounted file আবার দেখো:
+ConfigMap volume update হতে কিছু সময় লাগতে পারে। Kubelet-এর projected volume refresh হওয়ার জন্য অপেক্ষা করে mounted file-এর value `info` হওয়া পর্যন্ত poll করো:
 
 ~~~bash
-kubectl exec "$POD" -n config-lab -- cat /etc/bytebistro/LOG_LEVEL
+for ((i=0; i<60; i++)); do
+  VALUE=$(kubectl exec "$POD" -n config-lab -- cat /etc/bytebistro/LOG_LEVEL)
+  [ "$VALUE" = "info" ] && break
+  sleep 2
+done
+printf 'Mounted LOG_LEVEL: %s\\n' "$VALUE"
 kubectl exec "$POD" -n config-lab -- printenv APP_ENV
 ~~~
+
+দুই মিনিটের মধ্যেও value না বদলালে Pod-এর volume mount ও ConfigMap Events inspect করো।
 
 Mounted file eventually `info` হতে পারে, কিন্তু environment variable এখনো `development` থাকবে। কারণ container চালু হওয়ার সময় environment variable-এর value সেট হয়েছিল। ConfigMap update চলমান process-এর environment বদলায় না।
 
@@ -178,6 +185,7 @@ kubectl get secret backend-credentials -n config-lab -o jsonpath='{.data.DATABAS
 
 ~~~bash
 kubectl delete namespace config-lab
+kubectl wait --for=delete namespace/config-lab --timeout=60s
 kubectl get namespace config-lab
 ~~~
 
