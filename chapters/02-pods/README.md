@@ -132,7 +132,7 @@ spec:
       image: traefik/whoami:v1.11.0
       volumeMounts:
         - name: shared-data
-          mountPath: /usr/share/nginx/html/shared
+          mountPath: /shared
     - name: helper
       image: busybox:1.36.1
       command: ["sh", "-c", "sleep 3600"]
