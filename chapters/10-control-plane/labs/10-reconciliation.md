@@ -18,13 +18,9 @@ kubectl get namespace control-lab
 
 Context `minikube` না হলে `kubectl config use-context minikube` করো। `kubectl get nodes` output-এ Node-এর STATUS `Ready` থাকতে হবে.
 
-Namespace `control-lab` আগে থেকেই থাকলে resource inspect করো:
+Namespace `control-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-```bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n control-lab
-```
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ```bash
 kubectl delete namespace control-lab
@@ -83,6 +79,7 @@ kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,UID:.meta
 
 ```bash
 kubectl get deployment,rs,pods -n control-lab
+kubectl describe rs -n control-lab
 kubectl get events -n control-lab --sort-by=.metadata.creationTimestamp
 kubectl describe deployment menu-api -n control-lab
 ```
