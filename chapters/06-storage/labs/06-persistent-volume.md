@@ -103,7 +103,7 @@ Apply করো এবং Pod Ready হওয়া পর্যন্ত অপে
 ~~~bash
 kubectl apply -f writer.yaml
 kubectl wait --for=condition=Ready pod/data-writer -n storage-lab --timeout=120s
-kubectl get pod data-writer -n storage-lab -o jsonpath='{.metadata.uid}{"\\n"}'
+kubectl get pod data-writer -n storage-lab -o jsonpath='{.metadata.uid}{"\n"}'
 ~~~
 
 এবার volume-এ proof file লিখে পড়ো:
@@ -133,7 +133,7 @@ kubectl get pods -n storage-lab
 ~~~bash
 kubectl apply -f writer.yaml
 kubectl wait --for=condition=Ready pod/data-writer -n storage-lab --timeout=120s
-kubectl get pod data-writer -n storage-lab -o jsonpath='{.metadata.uid}{"\\n"}'
+kubectl get pod data-writer -n storage-lab -o jsonpath='{.metadata.uid}{"\n"}'
 kubectl exec data-writer -n storage-lab -- cat /data/lab-proof.txt
 ~~~
 
