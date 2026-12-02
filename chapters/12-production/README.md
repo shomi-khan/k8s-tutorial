@@ -108,7 +108,7 @@ PDB involuntary failure আটকায় না। Node হঠাৎ crash কর
 
 ## 6. Graceful termination ও rollout
 
-Pod delete বা rollout হলে Kubernetes Pod-কে Terminating state-এ নেয়। সাধারণ flow-তে Pod-কে Service traffic থেকে সরানোর প্রক্রিয়া শুরু হয়, configured preStop hook চলতে পারে, তারপর container-এর PID 1 process-কে SIGTERM পাঠানো হয়। terminationGracePeriodSeconds-এর মধ্যে application exit না করলে kubelet শেষে SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds; preStop hook-ও এই সময়ের মধ্যে গণনা হয়.
+Pod delete বা rollout হলে Kubernetes Pod-কে Terminating state-এ নেয়। একই সময়ে EndpointSlice-এ Pod-টির endpoint terminating হিসেবে চিহ্নিত হয় এবং সাধারণত নতুন traffic-এর জন্য আর ready থাকে না। এই update ও traffic routing-এর পরিবর্তন সব component-এ এক মুহূর্তে সম্পন্ন হয় না। Configured `preStop` hook চলতে পারে; এরপর container-এর PID 1 process-কে SIGTERM পাঠানো হয়। `terminationGracePeriodSeconds` শেষ হওয়ার আগে application exit না করলে kubelet SIGKILL পাঠাতে পারে। Default grace period সাধারণত 30 seconds, এবং `preStop` hook-এর সময়ও এই grace period-এর মধ্যেই গণনা হয়।
 
 Application-কে:
 1. নতুন request গ্রহণ বন্ধ করতে হবে।
