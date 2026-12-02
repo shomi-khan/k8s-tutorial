@@ -18,7 +18,9 @@ kubectl config current-context
 kubectl get nodes
 ~~~
 
-Context `minikube` এবং Node `Ready` হতে হবে। অন্য context active থাকলে:
+Minikube cluster চালু থাকতে হবে এবং Node `Ready` হতে হবে। Minikube বা kubectl install না থাকলে repository root-এর [Learning environment](../../../README.md#learning-environment) অংশ অনুসরণ করো। Cluster বন্ধ থাকলে `minikube start --driver=docker` চালাও।
+
+Context `minikube` না হলে:
 
 ~~~bash
 kubectl config use-context minikube
