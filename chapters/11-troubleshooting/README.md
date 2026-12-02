@@ -18,7 +18,7 @@ flowchart TD
   POD --> APP["Application process"]
   APP --> DEP["Database / dependency"]
 
-  EP["EndpointSlice<br/>backend endpoint information"] -. "informs / configures" .-> DP
+  EP["EndpointSlice<br/>backend endpoint information"] -. "watched by" .-> DP["Service data plane<br/>kube-proxy or replacement"]
 ```
 
 Request যাত্রার যে ধাপে সমস্যা হচ্ছে, সেখান থেকেই diagnosis শুরু করো। Client যদি DNS resolve করতে না পারে, তাহলে Pod restart করে লাভ নেই। আবার DNS ঠিক থাকলেও Service-এর কোনো endpoint না থাকলে healthy application process-এও request পৌঁছাবে না। তাই আগে failure-এর layer খুঁজে বের করো, তারপর সেই layer-এর evidence পরীক্ষা করো।
