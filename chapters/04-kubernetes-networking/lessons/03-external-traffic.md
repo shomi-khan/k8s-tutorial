@@ -33,7 +33,9 @@ spec:
       nodePort: 30080
 ```
 
-Node-এর reachable IP-তে port 30080 দিয়ে request পাঠানো যায়। NodePort নিজে HTTP reverse proxy নয়; এটি Service-এ external access-এর mechanism। Public DNS, TLS policy, health-based routing বা host/path routing NodePort একা দেয় না।
+Node-এর reachable IP-তে port 30080 দিয়ে request পাঠানো যায়। মনে রেখো, NodePort **public IP তৈরি করে না** এবং নতুন VM-ও provision করে না। Node-এর IP client-এর network থেকে reachable হতে হবে এবং firewall/security group-এ ওই port-এর traffic allow থাকতে হবে। Node-এর শুধু private IP থাকলে বা firewall port block করলে Internet-এর user NodePort থাকা সত্ত্বেও access করতে পারবে না।
+
+NodePort নিজে HTTP reverse proxy নয়; এটি Service-এ external access-এর mechanism। Public DNS, TLS policy, health-based routing বা host/path routing NodePort একা দেয় না।
 
 ## Cloud Load Balancer কেন?
 
@@ -57,7 +59,7 @@ flowchart LR
 
 ## Service type LoadBalancer: Kubernetes কী অনুরোধ করে?
 
-তুমি যখন `type: LoadBalancer` Service তৈরি করো, তখন Kubernetes API-তে জানাও যে এই Service-এর জন্য external load-balancer exposure চাই। Kubernetes নিজে AWS/GCP/Azure-এর managed load balancer হয়ে যায় না।
+তুমি যখন `type: LoadBalancer` Service তৈরি করো, তখন Kubernetes API-তে জানাও যে এই Service-এর জন্য external load-balancer exposure চাই। Kubernetes নিজে AWS/GCP/Azure-এর managed load balancer হয়ে যায় না। Cluster-এর cloud controller manager বা অন্য provider integration Service object observe করে provisioning/configuration-এর কাজ করে.
 
 ```mermaid
 sequenceDiagram
@@ -66,7 +68,8 @@ sequenceDiagram
   participant C as Cloud/LB Controller
   participant P as Cloud Provider API
   U->>API: Create LoadBalancer Service
-  API-->>C: Service becomes observable
+  C->>API: Watch Services
+  API-->>C: Service observed
   C->>P: Provision/configure external LB
   P-->>C: Address and target details
   C->>API: Update Service status
@@ -95,7 +98,7 @@ YAML-এ Service তৈরি করলেই Internet থেকে Pod-এ pack
 
 ## Minikube-এ কী পরীক্ষা করা যায়?
 
-Minikube-এ `type: LoadBalancer` Service ও `minikube tunnel` দিয়ে Kubernetes-side behavior শেখা যায়। Tunnel local route ও external address দিতে সাহায্য করে। **এটি AWS/GCP/Azure-এর managed Load Balancer তৈরি করে না**, cloud health check বা target mode emulate-ও করে না।
+Minikube-এ `type: LoadBalancer` Service ও `minikube tunnel` দিয়ে Kubernetes-side behavior শেখা যায়। Tunnel local machine-এ route তৈরি করে এবং Service-এর external address assign করতে সাহায্য করে। **এটি AWS/GCP/Azure-এর managed Load Balancer তৈরি করে না**, cloud health check বা target mode emulate-ও করে না।
 
 ## নিজেকে যাচাই করো
 
