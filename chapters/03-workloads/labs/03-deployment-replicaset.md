@@ -98,7 +98,7 @@ Manifest review করে apply করো:
 
 ~~~bash
 kubectl apply -f bytebistro-deployment.yaml
-kubectl rollout status deployment/menu-web -n workload-lab
+kubectl rollout status deployment/menu-web -n workload-lab --timeout=120s
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web -o wide
 ~~~
 
@@ -167,7 +167,9 @@ Rolling update মানেই zero downtime guarantee নয়। Readiness probe
 
 ## 7. Rollback
 
-নতুন version সমস্যা করলে আগের Deployment revision-এ ফিরে যাও:
+এই Lab-এ `nginx:1.28` image valid, তাই rollout সফল হওয়ার পর আমরা ইচ্ছাকৃতভাবে আগের revision-এ ফিরে যাওয়ার সিদ্ধান্ত simulate করব। বাস্তবে নতুন version failure করলে একই rollback command ব্যবহার করা যায়। Image pull failure ও rollout stuck হওয়ার diagnosis Chapter 11-এ অনুশীলন করেছ.
+
+আগের Deployment revision-এ ফিরে যাও:
 
 ~~~bash
 kubectl rollout undo deployment/menu-web -n workload-lab
