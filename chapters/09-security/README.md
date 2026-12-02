@@ -20,7 +20,9 @@ flowchart LR
 - **Authorization:** authenticated identity এই action করতে পারবে?
 - **Admission:** request policy ও validation মেনে চলেছে?
 
-এগুলো একেকটি আলাদা ধাপ। RBAC authorization-এর একটি mechanism।
+এগুলো একেকটি আলাদা ধাপ। RBAC authorization-এর একটি mechanism; এটি login বা authentication system নয়।
+
+Kubernetes-এ human User সাধারণত আলাদা Kubernetes resource হিসেবে তৈরি হয় না। API Server client certificate, OIDC বা configured authenticator-এর মতো mechanism থেকে identity পায়। তাই RoleBinding-এ `qa-engineer` লিখলেই নতুন login user তৈরি হয় না; authentication system যে identity name দেয়, সেটির সঙ্গে মিলতে হবে।
 
 ## 2. RBAC: Role-Based Access Control
 
@@ -31,7 +33,9 @@ RBAC-এ চারটি resource গুরুত্বপূর্ণ:
 - **RoleBinding:** namespace-এর Role বা ClusterRole নির্দিষ্ট subject-কে bind করে।
 - **ClusterRoleBinding:** ClusterRole-কে cluster-wide subject-এর সঙ্গে bind করে।
 
-Kubernetes RBAC সাধারণত additive; explicit deny rule নেই। কোনো permission grant না থাকলে সেই permission পাওয়া যায় না।
+একটি গুরুত্বপূর্ণ পার্থক্য: RoleBinding যদি ClusterRole reference করে, তবুও সেই binding namespaced resource-এর permission শুধু RoleBinding-এর Namespace-এ দেয়। ClusterRoleBinding ব্যবহার করলে permission cluster-wide হয়। ClusterRole reusable permission set; binding-এর ধরন permission-এর scope নির্ধারণ করে।
+
+Kubernetes RBAC সাধারণত additive; explicit deny rule নেই। একাধিক RoleBinding থেকে permission যোগ হতে পারে। কোনো permission grant না থাকলে সেই permission পাওয়া যায় না।
 
 ## 3. Namespace-scoped developer access
 
@@ -73,6 +77,8 @@ roleRef:
 
 RoleBinding-এ User-এর নামটি authentication system যে identity দেয়, তার সঙ্গে match করতে হবে। YAML-এ arbitrary name লিখলেই সেই user তৈরি হয় না।
 
+RBAC rule পড়ার সময় `apiGroups` হলো resource-এর API group, `resources` হলো resource-এর নাম এবং `verbs` হলো অনুমোদিত action। যেমন Deployment-এর API group `apps`, কিন্তু Pod core API group-এ থাকে বলে `apiGroups: [""]` ব্যবহার হয়। `get`, `list`, `watch` read-oriented action; `create`, `update`, `patch`, `delete` পরিবর্তনকারী action।
+
 ## 4. ServiceAccount: Pod-এর পরিচয়
 
 User human বা external identity provider-এর identity হতে পারে। Pod-এর মধ্যে চলা application Kubernetes API access করতে চাইলে সাধারণত **ServiceAccount** identity ব্যবহার করে।
@@ -86,7 +92,9 @@ metadata:
 automountServiceAccountToken: false
 ```
 
-Pod spec-এ `serviceAccountName: order-reader` দিলে Pod ওই identity ব্যবহার করতে পারে। API access দরকার না হলে token mount বন্ধ রাখা ভালো। Access দরকার হলে least-privilege Role/RoleBinding দিতে হবে।
+Pod spec-এ `serviceAccountName: order-reader` দিলে Pod ওই identity ব্যবহার করতে পারে। কোনো ServiceAccount specify না করলে Namespace-এর `default` ServiceAccount ব্যবহার হয়।
+
+API access দরকার না হলে token auto-mount বন্ধ রাখা ভালো। Access দরকার হলে least-privilege Role/RoleBinding দিতে হবে। Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived projected token; token mount বন্ধ থাকলে RBAC permission থাকলেও Pod নিজে token ছাড়া API request authenticate করতে পারবে না।
 
 Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived, projected token হিসেবে পাওয়া যায়; পুরোনো long-lived Secret token pattern অকারণে ব্যবহার কোরো না।
 
