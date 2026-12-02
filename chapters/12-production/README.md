@@ -102,7 +102,7 @@ spec:
       app: menu-api
 ```
 
-PDB মূলত Eviction API দিয়ে হওয়া voluntary disruption নিয়ন্ত্রণ করে; যেমন `kubectl drain` Node maintenance-এর সময় Pod evict করতে গেলে PDB বিবেচনা করা হয়। `minAvailable` বা `maxUnavailable` দিয়ে কত Pod available থাকতে হবে তা নির্ধারণ করা যায়।
+PDB মূলত Eviction API দিয়ে হওয়া voluntary disruption নিয়ন্ত্রণ করে; যেমন `kubectl drain` Node maintenance-এর সময় Pod evict করতে গেলে PDB বিবেচনা করা হয়। `minAvailable` বা `maxUnavailable` দিয়ে কত Pod available থাকতে হবে তা নির্ধারণ করা যায়; একটি PDB-তে দুটো একসঙ্গে ব্যবহার করা যায় না।
 
 PDB involuntary failure আটকায় না। Node হঠাৎ crash করলে PDB Pod বাঁচাতে পারবে না। সরাসরি `kubectl delete pod` করলেও PDB সাধারণত সেটি আটকায় না। Deployment-এর rolling update নিজের `maxSurge` ও `maxUnavailable` strategy দিয়ে নিয়ন্ত্রিত হয়; PDB সেই rollout strategy-এর বিকল্প নয়। PDB ভুলভাবে strict হলে drain আটকে যেতে পারে।
 
