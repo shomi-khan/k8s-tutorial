@@ -4,7 +4,7 @@
 
 এই Lab-এ ByteBistro Backend-এর environment-specific setting ConfigMap থেকে এবং dummy credential Secret থেকে inject করব। এরপর ConfigMap update করে environment variable ও mounted file-এর update behavior পরীক্ষা করব।
 
-> **Safety:** সব resource `config-lab` Namespace-এ থাকবে। Secret-এর value কেবল dummy lab value, production credential নয়। Cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে।
+> **Safety:** সব resource `config-lab` Namespace-এ থাকবে। Secret-এর value কেবল dummy lab value, production credential নয়। Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর resource নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না।
 
 ## 1. Minikube context ও Namespace যাচাই
 
@@ -16,13 +16,9 @@ kubectl get namespace config-lab
 
 Context `minikube` না হলে `kubectl config use-context minikube` চালাও। Node Ready না হলে থামো।
 
-Namespace `config-lab` আগে থেকেই থাকলে resource inspect করো:
+Namespace `config-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n config-lab
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ~~~bash
 kubectl delete namespace config-lab
