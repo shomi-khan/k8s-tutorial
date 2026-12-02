@@ -16,12 +16,23 @@ kubectl config current-context
 kubectl get nodes
 ~~~
 
+এই profile-এ `bytebistro` Namespace আগে থেকে থাকলে resource inspect করো:
+
+~~~bash
+kubectl get namespace bytebistro
+kubectl get all,configmap,secret,pvc,serviceaccount -n bytebistro
+~~~
+
+অন্য কাজের resource থাকলে Lab চালিও না। যদি এটি শুধু আগের এই Lab-এর leftover Namespace হয়, profile-এর workload cleanup করে fresh start করো। Profile-টি শুধু এই Lab-এর জন্য হলে পুরো profile delete করে আবার তৈরি করাও সম্ভব।
+
 ## 2. Traefik addon enable করো
 
 ~~~bash
 minikube addons enable traefik -p ingress-lab
 kubectl get pods -n kube-system
 ~~~
+
+Traefik addon একটি Ingress Controller install করে। এই addon-এর Traefik Service Node-এর 80/443 port-এ hostPort binding ব্যবহার করে, তাই এই Lab-এ Node IP দিয়ে HTTP/HTTPS request পাঠানোর চেষ্টা করব। Traefik addon enable করার সময় third-party addon warning দেখাতে পারে।
 
 Traefik Pod Ready হওয়া পর্যন্ত অপেক্ষা করো:
 
