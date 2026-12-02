@@ -8,7 +8,7 @@ Developer-এর laptop-এ menu web container চলছে, কিন্তু 
 
 এই lab-এ Minikube cluster-এ আলাদা Namespace ও NGINX Pod তৈরি করব। এরপর Pod status, Events ও HTTP response inspect করব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab-এর Namespace হলো `bytebistro-ch01`। Apply করার আগে নিশ্চিত হও এই Namespace-এ আগের কোনো গুরুত্বপূর্ণ resource নেই। Cleanup-এ Namespace delete করলে তার সব namespaced resource-ও মুছে যাবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab-এর Namespace হলো `bytebistro-ch01`। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না। Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর Pod নয়।
 
 ## 1. Context ও cluster যাচাই
 
@@ -35,20 +35,16 @@ Output `minikube` না হলে থামো।
 kubectl get namespace bytebistro-ch01
 ~~~
 
-যদি Namespace পাওয়া যায়, আগে তার resource inspect করো:
+যদি Namespace পাওয়া যায়, থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` দেখে সিদ্ধান্ত নিও না, কারণ ওই command সব ধরনের namespaced resource দেখায় না।
 
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n bytebistro-ch01
-~~~
-
-যদি output-এ অন্য কাজের resource থাকে, Lab চালিও না এবং Namespace delete কোরো না। কেবল তখনই নিচের cleanup command চালাবে, যখন নিশ্চিত হয়েছ Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল এবং এতে অন্য কোনো প্রয়োজনীয় resource নেই:
+যদি নিশ্চিত হও যে Namespace-টি কেবল এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই নিচের command দিয়ে পরিষ্কার করতে পারো:
 
 ~~~bash
 kubectl delete namespace bytebistro-ch01
 kubectl wait --for=delete namespace/bytebistro-ch01 --timeout=60s
 ~~~
 
-Namespace delete হওয়ার পর পরের ধাপে যাও। Namespace না থাকলেও সরাসরি পরের ধাপে যেতে পারো।
+Namespace delete হওয়ার পর পরের ধাপে যাও। Namespace না থাকলে সরাসরি পরের ধাপে যেতে পারো।
 
 ## 3. Manifest তৈরি
 
@@ -104,7 +100,7 @@ Event দেখো:
 kubectl get events -n bytebistro-ch01 --sort-by=.metadata.creationTimestamp
 ~~~
 
-Pod Pending বা ImagePullBackOff হলে `describe` output-এর Events অংশ দেখো। Pending মানে Pod এখনো চালু হওয়ার জন্য প্রয়োজনীয় ধাপ শেষ করেনি। ImagePullBackOff মানে Kubernetes image download করতে পারছে না এবং retry করছে।
+Pod Pending বা ImagePullBackOff হলে `describe` output-এর Events অংশ দেখো। Pending মানে Pod এখনো চালু হওয়ার জন্য প্রয়োজনীয় ধাপ শেষ করেনি। ImagePullBackOff মানে Kubernetes image download করতে পারছে না এবং retry করছে। `kubectl wait` timeout হলে সেটি নিজে থেকে Pod-এর কারণ জানায় না; `describe` ও Events দিয়ে কারণ খুঁজে বের করো।
 
 ## 5. Application-এ request পাঠাও
 
@@ -155,7 +151,7 @@ kubectl delete namespace bytebistro-ch01
 kubectl get namespace bytebistro-ch01
 ~~~
 
-Namespace delete করলে এর সব namespaced resource-ও delete হবে। তাই নিশ্চিত হও Namespace-টি শুধু এই Lab-এর জন্যই ব্যবহার করেছ। দ্বিতীয় command-এ `NotFound` দেখালে Namespace delete হয়েছে।
+এই Namespace-এ Lab-এর বাইরে অন্য কোনো resource না থাকলেই কেবল delete করবে। Namespace delete করলে এর সব namespaced resource-ও delete হবে। দ্বিতীয় command-এ `NotFound` দেখালে Namespace delete হয়েছে।
 
 ## Checkpoint
 
