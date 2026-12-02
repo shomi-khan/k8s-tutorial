@@ -32,7 +32,7 @@ kubectl wait --for=delete namespace/troubleshooting-lab --timeout=60s
 Namespace না থাকলে তৈরি করো:
 
 ```bash
-kubectl create namespace troubleshooting-lab
+kubectl create namespace troubleshooting-lab --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 ## 3. Scenario A: Service-এর endpoint নেই
