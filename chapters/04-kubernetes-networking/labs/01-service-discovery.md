@@ -2,13 +2,14 @@
 
 এই lab-এ আমরা একটি Backend application deploy করব। তারপর Service দিয়ে stable endpoint তৈরি করব এবং একটি temporary client Pod থেকে Service-এর DNS name ব্যবহার করে request পাঠাব। শেষে একটি backend Pod delete করে দেখব Deployment replacement তৈরি করলে Service-এর backend list কীভাবে update হয়।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `networking-lab` namespace-এর resource তৈরি ও মুছবে। অন্য namespace বা application-এ এর কোনো cleanup command চালাবে না।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `networking-lab` namespace-এর resource এবং `minikube tunnel`-এর temporary route ব্যবহার করবে। Cleanup শুধু lab namespace মুছবে। Tunnel অন্য terminal-এ চালু থাকলে শেষে সেটি `Ctrl+C` দিয়ে বন্ধ করো।
 
 ## 1. Cluster context যাচাই
 
 ~~~bash
+minikube status -p minikube
+kubectl config get-contexts
 kubectl config current-context
-minikube status
 kubectl get nodes
 ~~~
 
@@ -19,7 +20,7 @@ kubectl config use-context minikube
 kubectl config current-context
 ~~~
 
-Node-এর status `Ready` না হলে lab শুরু করো।
+Node-এর status `Ready` না হলে lab শুরু করো না। Active context `minikube` না হলে পরের command চালানোর আগে `kubectl config use-context minikube` দিয়ে select করে আবার verify করো।
 
 ## 2. Lab namespace ও application তৈরি
 
@@ -64,7 +65,7 @@ kubectl rollout status deployment/backend -n networking-lab
 kubectl get pods -n networking-lab -o wide --show-labels
 ~~~
 
-দুটি Pod-এর label-এ `app=backend` আছে কি না দেখো। Pod-এর IP ও Node-ও লক্ষ্য করো।
+দুটি Pod-এর label-এ `app=backend` আছে কি না দেখো। Pod-এর IP ও Node-ও লক্ষ্য করো। এই lab-এর বাকি command-এ namespace স্পষ্টভাবে দেওয়া হয়েছে, যাতে অন্য namespace-এর একই নামের resource-এ ভুল করে কাজ না হয়।
 
 ## 3. Service তৈরি করো
 
@@ -110,7 +111,7 @@ EndpointSlice-এর `endpoints.addresses` এবং `conditions.ready` field �
 
 ## 5. Service DNS দিয়ে request পাঠাও
 
-একটি temporary client Pod চালু করো:
+একটি temporary client Pod চালু করো। এটি Service-এর DNS resolve ও HTTP request পাঠাবে:
 
 ~~~bash
 kubectl run dns-client   --namespace networking-lab   --image=busybox:1.36.1   --restart=Never   --command -- sleep 3600
@@ -188,7 +189,7 @@ Command যে URL দেখাবে সেটি copy করো। অন্�
 curl "PASTE_THE_URL_PRINTED_BY_MINIKUBE"
 ~~~
 
-কিছু driver বা operating system-এ `minikube service --url` command host-side tunnel চালু রেখে দেয়। সে ক্ষেত্রে প্রথম terminal খোলা রাখো যতক্ষণ request পরীক্ষা করছ। Linux Docker driver-এ সাধারণত আলাদা tunnel প্রয়োজন হয় না।
+কিছু driver বা operating system-এ `minikube service --url` command host-side tunnel চালু রেখে দেয়। সে ক্ষেত্রে URL দেখানো terminal খোলা রাখো যতক্ষণ request পরীক্ষা করছ। Linux Docker driver-এ সাধারণত আলাদা tunnel প্রয়োজন হয় না। URL-টি `http://127.0.0.1:...` হতে পারে, তাই শুধু NodePort number অনুমান করে request পাঠিও না।
 
 NodePort দিয়ে access করতে পারলেও এটি hostname/path অনুযায়ী application route করার সুবিধা দেয় না। পরের lab-এ Ingress Controller দিয়ে সেটি করব।
 
@@ -207,7 +208,7 @@ kubectl expose deployment backend \
 kubectl get service backend-loadbalancer -n networking-lab
 ~~~
 
-এবার **আলাদা terminal** খুলে tunnel চালু রাখো:
+এবার **আলাদা terminal** খুলে tunnel চালু রাখো। এটি local machine-এ route তৈরি করতে পারে এবং administrator permission চাইতে পারে:
 
 ~~~bash
 minikube tunnel
@@ -219,7 +220,7 @@ minikube tunnel
 kubectl get service backend-loadbalancer -n networking-lab
 ~~~
 
-`EXTERNAL-IP` Pending থেকে address-এ পরিবর্তিত হলে request পাঠাও:
+`EXTERNAL-IP` Pending থেকে address-এ পরিবর্তিত হলে request পাঠাও। Address assign হতে কিছু সময় লাগতে পারে, তাই কয়েকবার status check করো:
 
 ~~~bash
 LB_IP=$(kubectl get service backend-loadbalancer -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
@@ -238,11 +239,15 @@ NodePort ও LoadBalancer দুটোতেই access path আলাদা, ক
 kubectl delete namespace networking-lab
 ~~~
 
+Namespace `Terminating` থাকলে কিছুক্ষণ অপেক্ষা করো। `minikube tunnel` চালু থাকলে সেটি আলাদা terminal-এ বন্ধ করো।
+
 Namespace `Terminating` থাকলে কিছুক্ষণ অপেক্ষা করো:
 
 ~~~bash
 kubectl get namespace networking-lab
 ~~~
+
+যদি `minikube service --url` বা `minikube tunnel` আলাদা terminal-এ চালু রেখে থাকো, lab শেষে সেই process-ও `Ctrl+C` দিয়ে বন্ধ করো।
 
 ## নিজেকে যাচাই করো
 
@@ -251,3 +256,5 @@ kubectl get namespace networking-lab
 3. DNS lookup এবং HTTP request-এর কাজ কীভাবে আলাদা?
 4. Service port 80 এবং targetPort 8080 হলে request কোথায় যায়?
 5. EndpointSlice কেন দরকার, Service কি নিজে Pod-এর IP list স্থায়ীভাবে ধরে রাখে?
+6. `minikube service --url` কেন কিছু environment-এ terminal খোলা রাখতে বলে?
+7. `minikube tunnel` এবং `minikube service --url` কি একই কাজ করে?

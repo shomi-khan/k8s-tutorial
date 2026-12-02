@@ -63,7 +63,7 @@ flowchart TD
   NEW --> P4[Replacement Pod]
 ```
 
-ReplicaSet-এর selector অবশ্যই Pod template-এর labels-এর সঙ্গে সামঞ্জস্যপূর্ণ হতে হবে। Selector overlap করলে controller-গুলোর মধ্যে ownership conflict হতে পারে। ReplicaSet সাধারণত সরাসরি হাতে manage করার resource নয়; Deployment তার উপরে update management যোগ করে।
+ReplicaSet-এর selector অবশ্যই Pod template-এর labels-এর সঙ্গে সামঞ্জস্যপূর্ণ হতে হবে। Selector overlap করলে controller-গুলোর মধ্যে ownership conflict হতে পারে। Deployment-এর selector-ও তার Pod template-এর labels-এর সঙ্গে match করতে হবে। Deployment তৈরি হওয়ার পর তার selector immutable, অর্থাৎ পরে সাধারণ update দিয়ে selector বদলানো যায় না। তাই শুরুতেই এমন label বেছে নিতে হবে যা এই workload-কে অন্য workload থেকে আলাদা করে। ReplicaSet সাধারণত সরাসরি হাতে manage করার resource নয়; Deployment তার উপরে update management যোগ করে।
 
 ### ReplicaSet-এর সীমাবদ্ধতা
 
@@ -134,7 +134,7 @@ spec:
 | `maxSurge` | Update চলাকালে desired count-এর অতিরিক্ত কত Pod তৈরি হতে পারে |
 | `maxUnavailable` | Update চলাকালে desired count-এর তুলনায় কত Pod unavailable থাকতে অনুমোদিত |
 
-Selector-এর label অবশ্যই template-এর label-এর সঙ্গে match করতে হবে। এই example-এ `app: web`। Selector mismatch হলে API validation request reject করতে পারে।
+Selector-এর label অবশ্যই template-এর label-এর সঙ্গে match করতে হবে। এই example-এ `app: web`। Selector mismatch হলে API validation request reject করতে পারে। Deployment selector তৈরি হওয়ার পর immutable, তাই application-এর পরিচয় বোঝায় এমন stable label ব্যবহার করো; release version-এর মতো ঘন ঘন বদলানো label selector-এ রেখো না।
 
 ## 6. Self-healing: Pod delete করলে কী ঘটে?
 
@@ -191,7 +191,7 @@ RollingUpdate strategy-তে:
 - `maxSurge`: update চলাকালে desired replicas-এর উপরে কত অতিরিক্ত Pod অনুমোদিত।
 - `maxUnavailable`: update চলাকালে desired count-এর কত Pod unavailable থাকতে পারে।
 
-এগুলো rollout-এর concurrency ও capacity trade-off। `maxUnavailable: 0` এবং `maxSurge: 1` হলে Deployment নতুন Pod তৈরি করার সুযোগ রাখে এবং unavailable replica কমাতে চায় না; তবে নতুন Pod readiness-এ না পৌঁছালে rollout আটকে থাকতে পারে, এবং cluster capacity দরকার হবে।
+এগুলো rollout-এর concurrency ও capacity trade-off। `maxSurge` ও `maxUnavailable` integer অথবা percentage হতে পারে। `maxUnavailable: 0` এবং `maxSurge: 1` হলে Deployment নতুন Pod তৈরি করার সুযোগ রাখে এবং unavailable replica কমাতে চায় না; তবে নতুন Pod readiness-এ না পৌঁছালে rollout আটকে থাকতে পারে, এবং অতিরিক্ত Pod schedule করার মতো cluster capacity দরকার হবে। `maxSurge` ও `maxUnavailable` দুটোই zero করা যায় না।
 
 Rollout observe করো:
 
@@ -201,7 +201,7 @@ kubectl rollout history deployment/web
 kubectl get deployment,rs,pods -l app=web
 ```
 
-Rolling update downtime-এর guarantee নয়। Application readiness ঠিকভাবে configured না থাকলে, incompatible application changes বা external dependency failure থাকলে traffic disruption হতে পারে। Readiness probe ও health behavior Chapter 08-এ গভীরভাবে আসবে।
+Rolling update downtime-এর guarantee নয়। Readiness probe না থাকলে Kubernetes container running হওয়াকে availability-এর যথেষ্ট signal ধরে নিতে পারে, যদিও application তখনও request serve করার জন্য প্রস্তুত নয়। Readiness probe ঠিকভাবে configured না থাকলে, incompatible application changes বা external dependency failure থাকলে traffic disruption হতে পারে। Readiness probe ও health behavior Chapter 08-এ গভীরভাবে আসবে।
 
 ## 9. Rollback: আগের revision-এ ফিরে যাওয়া
 
@@ -267,6 +267,7 @@ Lab-এ Deployment create, ReplicaSet/Pod hierarchy observe, Pod delete কর�
 - Rolling update নিজে থেকেই zero downtime guarantee করে না।
 - Scale up মানেই Node বা EC2 instance বাড়ানো নয়।
 - Deployment-owned ReplicaSet সরাসরি edit করা উচিত নয়।
+- Deployment-এর selector immutable; workload-এর identity label শুরুতেই স্থির করে নেওয়া ভালো।
 
 ## Checkpoint
 
