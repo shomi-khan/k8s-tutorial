@@ -89,6 +89,8 @@ etcd ByteBistro-র order database নয়। এটি Kubernetes-এর cluster
 
 Deployment manifest-এ replicas: 3 থাকলে সেটি desired state। কিন্তু বাস্তবে Pod শূন্য বা দুইটি হতে পারে। Controller-গুলো desired state ও actual state-এর পার্থক্য দেখে action নেয়।
 
+**kube-controller-manager একটি process; Deployment controller বা ReplicaSet controller তার ভিতরে চলা আলাদা logical controller।** প্রতিটি controller নির্দিষ্ট resource type watch করে। Deployment controller Deployment-এর desired state দেখে ReplicaSet তৈরি/পরিচালনা করে; ReplicaSet controller Pod-এর সংখ্যা বজায় রাখে। এগুলো আলাদা API Server নয়, একই Kubernetes API-এর সঙ্গে কথা বলে।
+
 একটি controller loop:
 1. API থেকে resource state observe করে।
 2. Desired state-এর সঙ্গে তুলনা করে।
@@ -143,7 +145,7 @@ Component-গুলো API object watch করে পরিবর্তনের
 
 তাই event stream durable source of truth নয়। Desired state API object-এ থাকে; controller সেটির সঙ্গে actual state মেলানোর চেষ্টা করে।
 
-## 10. Lab 10: একটি Pod delete করে controller-এর কাজ দেখো
+## 9. Lab 10: একটি Pod delete করে controller-এর কাজ দেখো
 
 [Lab 10: Deployment reconciliation ও watch](labs/10-reconciliation.md)
 
