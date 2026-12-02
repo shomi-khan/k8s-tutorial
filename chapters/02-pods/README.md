@@ -118,6 +118,29 @@ flowchart LR
 
 Pod-এর container-গুলো volume দিয়ে file share করতে পারে। তবে volume declare করলেই সব container-এ স্বয়ংক্রিয়ভাবে mount হয় না। Pod specification-এ volume declare করতে হয় এবং যে container-এর দরকার, তার `volumeMounts`-এ mount করতে হয়।
 
+উদাহরণ হিসেবে, একই `emptyDir` volume দুই container-এ আলাদা path-এ mount করা যায়:
+
+~~~yaml
+spec:
+  volumes:
+    - name: shared-data
+      emptyDir: {}
+  containers:
+    - name: web
+      image: nginx:1.27
+      volumeMounts:
+        - name: shared-data
+          mountPath: /usr/share/nginx/html/shared
+    - name: helper
+      image: busybox:1.36.1
+      command: ["sh", "-c", "sleep 3600"]
+      volumeMounts:
+        - name: shared-data
+          mountPath: /data
+~~~
+
+এখন web container-এর `/usr/share/nginx/html/shared` এবং helper container-এর `/data` একই volume-এর আলাদা mount path। `emptyDir` Pod-এর সঙ্গে তৈরি হয়; container restart হলেও থাকে, কিন্তু Pod delete হলে মুছে যায়। Persistent storage-এর জন্য PVC লাগে, যা Chapter 06-এ শিখব।
+
 ## 6. Multi-container Pod কখন ব্যবহার করব?
 
 ধরো, ByteBistro-এর Backend container request handle করছে, আর একটি helper container একই Pod-এর shared log file পড়ে log collector-এ পাঠাচ্ছে। দুটির lifecycle একসঙ্গে থাকা এবং shared filesystem ব্যবহার করা যুক্তিসঙ্গত হতে পারে।
@@ -148,7 +171,7 @@ Web application-এর ক্ষেত্রে শুধু Running দেখ�
 
 ## 8. Container restart আর Pod replacement এক নয়
 
-ধরো, Pod-এর ভিতরে web container crash করল। Kubelet Pod-এর `restartPolicy` অনুযায়ী সেই container আবার চালানোর চেষ্টা করতে পারে। Default policy হলো `Always`। কিন্তু container restart হলেও Pod object একই থাকে।
+ধরো, Pod-এর ভিতরে web container crash করল। Kubelet Pod-এর `restartPolicy` অনুযায়ী সেই container আবার চালানোর চেষ্টা করতে পারে। Default policy হলো `Always`; `OnFailure` শুধু non-zero exit-এর পর restart করে, আর `Never` container exit করলে restart করে না। এই policy Pod-এর সব container-এর জন্য প্রযোজ্য। কিন্তু container restart হলেও Pod object একই থাকে।
 
 অন্যদিকে, Pod object delete হয়ে গেলে সেটি আর restart করা সম্ভব নয়। নতুন Pod তৈরি হলে তার UID নতুন হবে এবং Pod IP-ও বদলাতে পারে।
 
