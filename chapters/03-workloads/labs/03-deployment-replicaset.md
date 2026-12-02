@@ -41,6 +41,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: workload-lab
+  namespace: workload-lab
   labels:
     app: workload-lab
 spec:
@@ -77,7 +78,7 @@ Manifest review করে তারপর Apply এবং observe:
 
 ```bash
 kubectl apply -f workload-lab.yaml
-kubectl rollout status deployment/workload-lab -n workload-lab -n workload-lab
+kubectl rollout status deployment/workload-lab -n workload-lab
 kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab -o wide
 ```
 
@@ -104,7 +105,7 @@ kubectl get pods -n workload-lab -l app=workload-lab -o jsonpath='{range .items[
 একটি Pod নাম বের করো:
 
 ```bash
-kubectl get pods -l app=workload-lab
+kubectl get pods -n workload-lab -l app=workload-lab
 ```
 
 একটি Pod delete করো (নিচের command-এ actual Pod name বসাও)। নিশ্চিত হও নামটি `workload-lab` label-এর Pod থেকেই নেওয়া:
@@ -122,7 +123,7 @@ Watch শেষ করতে Ctrl+C চাপো। নতুন Pod আসত�
 kubectl scale deployment/workload-lab --replicas=5 -n workload-lab
 kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab
 kubectl scale deployment/workload-lab --replicas=2 -n workload-lab
-kubectl get deployment,rs,pods -l app=workload-lab
+kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab
 ```
 
 প্রতিটি command-এর আগে অনুমান করো: কত Pod তৈরি/terminate হবে? Scale command desired state পরিবর্তন করে; controller-এর কাজ সম্পূর্ণ হতে সময় লাগে।
@@ -133,7 +134,7 @@ Image version পরিবর্তন করো:
 
 ```bash
 kubectl set image deployment/workload-lab web=nginx:1.28 -n workload-lab
-kubectl rollout status deployment/workload-lab
+kubectl rollout status deployment/workload-lab -n workload-lab
 kubectl get deployment,rs,pods -l app=workload-lab
 kubectl rollout history deployment/workload-lab -n workload-lab
 ```
@@ -150,8 +151,8 @@ Observe করো:
 ```bash
 kubectl rollout undo deployment/workload-lab -n workload-lab
 kubectl rollout status deployment/workload-lab
-kubectl rollout history deployment/workload-lab
-kubectl get deployment,rs,pods -l app=workload-lab
+kubectl rollout history deployment/workload-lab -n workload-lab
+kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab
 ```
 
 Rollback-এর পর Deployment template কোন image version-এ আছে তা inspect করো:
@@ -167,7 +168,7 @@ Rollback application data বা external side effect reverse করে না; 
 Deployment status এবং event observe করো:
 
 ```bash
-kubectl describe deployment workload-lab
+kubectl describe deployment workload-lab -n workload-lab
 kubectl get events -n workload-lab --sort-by=.metadata.creationTimestamp
 ```
 
