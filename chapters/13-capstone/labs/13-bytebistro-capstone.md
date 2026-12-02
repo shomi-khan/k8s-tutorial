@@ -35,7 +35,7 @@ kubectl config use-context capstone-lab
 kubectl config current-context
 kubectl get nodes
 minikube addons enable traefik -p capstone-lab
-kubectl wait --for=condition=Ready pods \\
+kubectl wait --for=condition=Ready pods \
   -l app.kubernetes.io/name=traefik -n kube-system --timeout=180s
 kubectl get ingressclass
 ```
@@ -78,7 +78,7 @@ kubectl create secret generic backend-credentials -n bytebistro \
   --from-literal=DATABASE_USER=demo-user \
   --from-literal=DATABASE_PASSWORD=dummy-only
 kubectl create serviceaccount backend-identity -n bytebistro
-kubectl patch serviceaccount backend-identity -n bytebistro \\
+kubectl patch serviceaccount backend-identity -n bytebistro \
   --type=merge -p '{"automountServiceAccountToken":false}'
 ```
 
