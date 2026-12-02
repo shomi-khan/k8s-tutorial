@@ -66,7 +66,7 @@ kubectl get service backend-nodeport -n networking-lab
 kubectl describe service backend-nodeport -n networking-lab
 ~~~
 
-Output-এ `80:30xxx/TCP` ধরনের mapping দেখতে পাবে। এখানে 80 হলো Service port, আর 30xxx হলো NodePort।
+Output-এ `80:30xxx/TCP` ধরনের mapping দেখতে পাবে। এখানে 80 হলো Service port, আর 30xxx হলো NodePort। Client Node-এর reachable IP ও NodePort-এ request পাঠায়; Service data plane সেটি backend Pod-এ forward করে। NodePort কোনো public IP বা VM তৈরি করে না। Node IP-তে network route এবং firewall permission থাকতে হবে।
 
 Minikube helper দিয়ে reachable URL বের করো:
 
@@ -80,7 +80,7 @@ Command যে URL দেখায় সেটি অন্য terminal-এ curl �
 curl "PASTE_THE_URL_PRINTED_BY_MINIKUBE"
 ~~~
 
-কিছু driver/OS-এ helper command terminal-এ tunnel process চালু রাখে। Request পরীক্ষা করা পর্যন্ত ওই terminal খোলা রাখবে। NodePort number অনুমান করে localhost-এ request পাঠিও না; helper যে URL দেয় সেটিই ব্যবহার করো।
+Docker driver-এ host থেকে Node IP সরাসরি reachable না হলে `minikube service --url` host-এর জন্য access URL/tunnel তৈরি করতে পারে। কিছু OS-এ helper command terminal-এ tunnel process চালু রাখে। Request পরীক্ষা করা পর্যন্ত ওই terminal খোলা রাখবে। NodePort number অনুমান করে localhost-এ request পাঠিও না; helper যে URL দেয় সেটিই ব্যবহার করো।
 
 ## 4. LoadBalancer Service তৈরি করো
 
@@ -151,7 +151,7 @@ kubectl get services -n networking-lab
 kubectl delete namespace networking-lab
 ~~~
 
-যদি NodePort helper terminal এখনো চালু থাকে, সেটিও `Ctrl+C` দিয়ে বন্ধ করো। `minikube tunnel` বন্ধ আছে কি না নিশ্চিত করো।
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে। যদি NodePort helper terminal এখনো চালু থাকে, সেটিও `Ctrl+C` দিয়ে বন্ধ করো। `minikube tunnel` বন্ধ আছে কি না নিশ্চিত করো।
 
 ## নিজেকে যাচাই করো
 
