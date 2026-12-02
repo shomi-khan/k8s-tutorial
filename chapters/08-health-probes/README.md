@@ -86,7 +86,17 @@ readinessProbe:
 - **timeoutSeconds:** একটি probe response-এর জন্য সর্বোচ্চ কতক্ষণ অপেক্ষা করবে।
 - **failureThreshold:** পরপর কতটি failure হলে probe-কে failed ধরা হবে।
 
-YAML-এ `readinessProbe` হলো container specification-এর একটি field। এর ভেতরের `httpGet` বলে kubelet HTTP request দিয়ে পরীক্ষা করবে। `path` হলো request URL path এবং `port` হলো container-এর কোন port-এ request পাঠাবে। `initialDelaySeconds`, `periodSeconds`, `timeoutSeconds` ও `failureThreshold` probe-এর timing ও failure rule নির্ধারণ করে। একই ধরনের structure `startupProbe` এবং `livenessProbe`-এর জন্যও ব্যবহার করা যায়। Indentation খেয়াল করো: probe-টি নির্দিষ্ট container-এর field, Pod-এর root-level field নয়।
+Probe configuration-এর YAML structure এভাবে পড়বে:
+
+- **`readinessProbe`**: container specification-এর field; Pod-এর root-level field নয়।
+- **`httpGet`**: kubelet-কে HTTP request দিয়ে পরীক্ষা করতে বলে।
+- **`path`**: request-এর URL path।
+- **`port`**: container-এর কোন port-এ request পাঠানো হবে।
+- **`initialDelaySeconds`**: container শুরু হওয়ার পর প্রথম probe-এর আগে কতক্ষণ অপেক্ষা করবে।
+- **`periodSeconds`**: কতক্ষণ পরপর probe চালাবে।
+- **`timeoutSeconds`**: একটি probe response-এর জন্য সর্বোচ্চ কতক্ষণ অপেক্ষা করবে।
+- **`failureThreshold`**: পরপর কতটি failure হলে probe failed ধরা হবে।
+- একই ধরনের structure `startupProbe` ও `livenessProbe`-এর জন্যও ব্যবহার করা যায়। Indentation দেখে বোঝো probe-টি নির্দিষ্ট container-এর child field.
 
 Startup probe-এর `failureThreshold × periodSeconds` ব্যবহার করে startup-এর জন্য আনুমানিক failure window হিসাব করা যায়। তবে প্রথম probe কখন শুরু হচ্ছে এবং container কখন চালু হচ্ছে, তার ওপর বাস্তব সময় কিছুটা বদলাতে পারে।
 
