@@ -1,4 +1,4 @@
-# Lab 13: ByteBistro Full-stack Capstone
+# Lab 13: ByteBistro Kubernetes Application Stack Capstone
 
 [← Chapter 13](../README.md)
 
@@ -8,7 +8,7 @@ Release-এর আগে team জানে Frontend ও Backend আলাদা 
 
 প্রতিটি section একটি বাস্তব operational প্রয়োজনের সমাধান। আগে সমস্যাটি বুঝবে, তারপর Kubernetes resource তৈরি করবে, শেষে evidence দিয়ে যাচাই করবে।
 
-এই lab-এ isolated Minikube profile-এ Frontend, Backend, ConfigMap, dummy Secret, PVC, Ingress ও RBAC একত্রে deploy করব। Ingress controller-এর জন্য Minikube Traefik addon ব্যবহার করব।
+এই lab-এ isolated Minikube profile-এ whoami-ভিত্তিক Frontend ও Backend demo workload, ConfigMap, dummy Secret, PVC, Ingress ও RBAC একত্রে deploy করব। এটি Kubernetes resource ও request routing-এর capstone; বাস্তব commerce application নয়। Ingress controller-এর জন্য Minikube Traefik addon ব্যবহার করব।
 
 > **Safety:** `capstone-lab` নামে আলাদা Minikube profile ব্যবহার করব। Cleanup-এ শুধু এই profile delete হবে; default `minikube` cluster পরিবর্তন হবে না। শুরু করার আগে `minikube profile list` দিয়ে profile আছে কি না দেখো। Profile আগে থেকেই থাকলে সেটি তোমার আগের Capstone run-এর কি না নিশ্চিত হও; নিশ্চিত না হলে থামো। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। এটি third-party addon; Minikube maintainers এটি maintain বা verify করে না। [Official addon instructions](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/) দেখে version ও behavior যাচাই করো।
 
