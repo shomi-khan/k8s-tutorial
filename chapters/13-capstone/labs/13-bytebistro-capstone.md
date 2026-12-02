@@ -260,7 +260,7 @@ kubectl get pvc -n bytebistro -w
 
 PVC status `Bound` হলে watch বন্ধ করতে Ctrl+C চাপো। Pending থাকলে `kubectl describe pvc orders-data -n bytebistro` চালিয়ে Events দেখো।
 
-একটি writer Pod:
+একটি writer Pod তৈরি করব। Manifest-টি `data-writer.yaml` নামে save করো:
 
 ```yaml
 apiVersion: v1
@@ -362,7 +362,7 @@ Port-forward terminal খোলা রাখতে হবে; কাজ শে�
 
 ## Mission 6: Backend-এর permission সীমিত রাখো
 
-Backend-এর identity থাকবে, কিন্তু সেটি শুধু প্রয়োজনীয় Pod metadata পড়তে পারবে। Secret পড়ার permission পাবে না।
+Backend-এর জন্য ServiceAccount identity ও namespace-scoped permission define করব। `kubectl auth can-i` দিয়ে Pod list অনুমোদিত এবং Secret read নিষিদ্ধ কি না পরীক্ষা করব।
 
 ## 7. Least-privilege RBAC
 
