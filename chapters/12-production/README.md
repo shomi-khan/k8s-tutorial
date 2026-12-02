@@ -75,7 +75,15 @@ spec:
           averageUtilization: 60
 ```
 
-HPA replica count পরিবর্তন করে, কিন্তু Node capacity তৈরি করে না। Cluster autoscaler বা managed node autoscaling আলাদা infrastructure-level mechanism। Metric source unavailable হলে HPA কাজ করতে পারে না।
+HPA controller current metric ও target metric তুলনা করে desired replica count হিসাব করে। একটি metric-এর সহজ mental model:
+
+**desired replicas = ceil(current replicas × current metric / target metric)**
+
+তারপর ফল minReplicas ও maxReplicas-এর মধ্যে সীমাবদ্ধ হয়। একাধিক metric থাকলে HPA প্রতিটির desired count হিসাব করে এবং সাধারণত সবচেয়ে বড় count বেছে নেয়।
+
+CPU utilization হলো container-এর actual CPU usage, তার CPU request-এর তুলনায় percentage। তাই CPU utilization-based HPA-এর জন্য CPU request দরকার। Request না থাকলে utilization হিসাব করা যায় না। HPA Resource metrics ছাড়াও custom বা external metric ব্যবহার করতে পারে; এই example CPU metric ব্যবহার করছে।
+
+HPA replica count পরিবর্তন করে, কিন্তু Node capacity তৈরি করে না। Cluster autoscaler বা managed node autoscaling আলাদা infrastructure-level mechanism। Metric source unavailable হলে HPA সঠিকভাবে scale decision নিতে পারে না.
 
 ## 5. PodDisruptionBudget
 
@@ -94,7 +102,9 @@ spec:
       app: menu-api
 ```
 
-PDB involuntary failure আটকায় না। Node হঠাৎ crash করলে PDB Pod বাঁচাতে পারবে না। PDB ভুলভাবে strict হলে drain আটকে যেতে পারে।
+PDB মূলত Eviction API দিয়ে হওয়া voluntary disruption নিয়ন্ত্রণ করে; যেমন `kubectl drain` Node maintenance-এর সময় Pod evict করতে গেলে PDB বিবেচনা করা হয়। `minAvailable` বা `maxUnavailable` দিয়ে কত Pod available থাকতে হবে তা নির্ধারণ করা যায়।
+
+PDB involuntary failure আটকায় না। Node হঠাৎ crash করলে PDB Pod বাঁচাতে পারবে না। সরাসরি `kubectl delete pod` করলেও PDB সাধারণত সেটি আটকায় না। Deployment-এর rolling update নিজের `maxSurge` ও `maxUnavailable` strategy দিয়ে নিয়ন্ত্রিত হয়; PDB সেই rollout strategy-এর বিকল্প নয়। PDB ভুলভাবে strict হলে drain আটকে যেতে পারে।
 
 ## 6. Graceful termination ও rollout
 
@@ -148,7 +158,7 @@ Kubernetes manifest backup এবং application data backup আলাদা ব
 
 [Lab 12: Autoscaling ও disruption budget](labs/12-autoscaling-reliability.md)
 
-Lab-এ metrics-server enable করবে, CPU request-সহ Deployment তৈরি করবে, HPA configure করবে এবং load generator দিয়ে scale observe করবে। তারপর PDB তৈরি করে voluntary eviction behavior দেখবে। Single-node Minikube-এর সীমাবদ্ধতা নোট করবে।
+Lab-এ metrics-server enable করবে, CPU request-সহ Deployment তৈরি করবে, HPA configure করবে এবং load generator দিয়ে scale observe করবে। তারপর PDB তৈরি করে `currentHealthy`, `desiredHealthy` ও `disruptionsAllowed` status inspect করবে। Single-node Minikube-এ Node drain দিয়ে safe disruption experiment করা হবে না; এই সীমাবদ্ধতা বুঝে PDB status পড়বে।
 
 ## Checkpoint
 
