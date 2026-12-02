@@ -8,7 +8,7 @@ ByteBistro-র Backend এখন Deployment দিয়ে চলছে। নত�
 
 ## 1. Container filesystem কেন যথেষ্ট নয়?
 
-Container-এর writable layer নির্দিষ্ট container instance-এর সঙ্গে যুক্ত। Kubernetes container instance replace করে নতুন instance চালালে সেটি image-এর filesystem থেকে শুরু করে; আগের instance-এর writable layer-এর file নতুন instance-এ নির্ভরযোগ্যভাবে পাওয়া যায় না। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখলে তা নিরাপদ নয়.
+Container-এর writable layer নির্দিষ্ট container instance-এর সঙ্গে যুক্ত। Kubernetes container instance replace করে নতুন instance চালালে সেটি image-এর filesystem থেকে শুরু করে; আগের instance-এর writable layer-এর file নতুন instance-এ নির্ভরযোগ্যভাবে পাওয়া যায় না। তাই application-এর গুরুত্বপূর্ণ data শুধু container filesystem-এ রাখলে তা নিরাপদ নয়। Chapter 00-এর Docker Lab-এ `docker stop` করে একই container object `docker start` করেছিলে, তাই তার writable layer অক্ষত ছিল। Kubernetes kubelet container restart করলে নতুন container instance তৈরি হতে পারে; তাই Kubernetes workload-এ writable layer-কে persistent storage ধরে নেওয়া যাবে না.
 
 একই Pod-এর container-গুলোর মধ্যে temporary data ভাগ করতে `emptyDir` ব্যবহার করা যায়। Pod তৈরি হলে emptyDir volume তৈরি হয়। Pod-এর container restart হলেও data থাকে, কিন্তু Pod object delete হলে emptyDir-ও delete হয়।
 
