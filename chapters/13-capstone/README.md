@@ -4,7 +4,7 @@
 
 ## Incident: নতুন release-এর পর ByteBistro-তে order নেওয়া যাচ্ছে না
 
-ByteBistro নতুন release দিতে যাচ্ছে। Frontend customer-এর request নেবে, Backend menu ও order API চালাবে। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
+ByteBistro নতুন release-এর rehearsal করছে। বাস্তব Frontend বা order-processing Backend নয়, আমরা দুটি আলাদা demo workload দিয়ে Frontend ও Backend-এর network role simulate করব। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
 
 - Frontend কীভাবে Backend খুঁজে পাবে, যখন Pod IP বদলে যেতে পারে?
 - Application configuration কীভাবে image rebuild না করে বদলানো যাবে?
@@ -46,7 +46,7 @@ flowchart TD
 
 Architecture-টি learning-এর জন্য সরল করা। Local Minikube-এ Traefik Controller Node/host-এর HTTP entry point-এ expose হবে; বাস্তব cloud-এ সেটি সাধারণত NodePort বা LoadBalancer Service এবং cloud integration দিয়ে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
 
-এই capstone-এ Backend হলো whoami server, Frontend হলো whoami request-information response, আর data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend-এ route হবে, কিন্তু NGINX page নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; whoami server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
+এই capstone-এ Frontend ও Backend দুটোই `traefik/whoami` image চালাবে। আলাদা Deployment ও Service থাকার কারণে তাদের network identity ও routing আলাদা করে পরীক্ষা করা যাবে, কিন্তু তারা বাস্তব business logic বা পরস্পরের API call implement করে না। Data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend Service-এ route হবে, কিন্তু Frontend demo endpoint নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; whoami server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
 
 ## 3. Mission 1: Frontend ও Backend আলাদা workload
 
