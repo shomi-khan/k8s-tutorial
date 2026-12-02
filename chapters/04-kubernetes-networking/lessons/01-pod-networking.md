@@ -8,7 +8,7 @@ ByteBistro-র Frontend Pod-কে Backend Pod-এ request পাঠাতে �
 
 একটি Pod-এর নিজস্ব network namespace থাকে। একই Pod-এর container-গুলো সেই namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং একে অপরের সঙ্গে `localhost` দিয়ে কথা বলতে পারে। আলাদা Pod-এর network namespace আলাদা, তাই এক Pod-এর `localhost` অন্য Pod-কে বোঝায় না।
 
-Kubernetes networking model-এর লক্ষ্য হলো Pod-গুলোকে cluster network-এ addressable করা। সাধারণভাবে Pod-গুলো আলাদা Node-এ থাকলেও একে অপরের সঙ্গে communicate করতে পারে। NetworkPolicy দিয়ে সেই communication সীমিত করা যায়।
+Kubernetes networking model-এর লক্ষ্য হলো প্রতিটি Pod-কে cluster network-এ addressable করা। সাধারণত এক Pod সরাসরি অন্য Pod-এর IP-তে communicate করতে পারে, তারা একই Node-এ থাকুক বা আলাদা Node-এ। এই Pod-to-Pod communication-এর জন্য সাধারণত application-কে Node IP বা host port জানতে হয় না, এবং cluster network-এ Pod-to-Pod traffic-কে NAT ছাড়াই পৌঁছানোর কথা। বাস্তব packet path CNI implementation-এর ওপর নির্ভর করে। NetworkPolicy দিয়ে সেই communication সীমিত করা যায়।
 
 ## Pod IP কে তৈরি করে?
 
