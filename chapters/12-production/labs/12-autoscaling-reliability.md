@@ -21,13 +21,9 @@ Context `minikube` না হলে:
 kubectl config use-context minikube
 ```
 
-Metrics-server-এর বর্তমান state মনে রাখো। আগে enabled থাকলে lab শেষে disable করবে না। Namespace production-lab আগে থেকেই থাকলে resource inspect করো:
+Metrics-server-এর বর্তমান state মনে রাখো। আগে enabled থাকলে lab শেষে disable করবে না। Namespace `production-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না।
 
-```bash
-kubectl get all,configmap,secret,pvc,serviceaccount,hpa,pdb -n production-lab
-```
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ```bash
 kubectl delete namespace production-lab
