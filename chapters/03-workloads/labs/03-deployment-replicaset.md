@@ -183,8 +183,10 @@ kubectl delete namespace workload-lab
 Namespace delete হলে এর Deployment, managed ReplicaSet ও Pods-সহ namespaced resource cascading deletion-এ delete হবে। Verify:
 
 ```bash
-kubectl get deployment,rs,pods -l app=workload-lab
+kubectl get namespace workload-lab
 ```
+
+Namespace আর পাওয়া না গেলে cleanup সম্পন্ন হয়েছে।
 
 ## Checkpoint
 
