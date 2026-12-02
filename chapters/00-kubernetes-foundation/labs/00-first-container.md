@@ -69,7 +69,7 @@ NGINX container-এর ভিতরে port 80-এ listen করছে। Host-�
 curl -i http://localhost:8080
 ~~~
 
-NGINX-এর HTTP response ও HTML পাওয়া উচিত। Browser-এ `http://localhost:8080` খুললেও default welcome page দেখতে পারো।
+NGINX-এর HTTP response ও HTML পাওয়া উচিত। Browser-এ `http://localhost:8080` খুললেও default welcome page দেখতে পারো। `curl` install না থাকলে browser দিয়েই পরীক্ষা করো।
 
 ## 5. Host port আর container port
 
@@ -114,8 +114,8 @@ docker rm -f bytebistro-web
 
 - `docker stop` container-এর main process বন্ধ করে। Container object কিন্তু থেকে যায়।
 - `docker ps` শুধু running container দেখায়। `docker ps -a` stopped container-ও দেখায়।
-- `docker start` একই container object আবার চালু করে। NGINX ready হতে কয়েক মুহূর্ত লাগতে পারে; request খুব তাড়াতাড়ি পাঠালে retry করো।
-- `docker rm -f` container stop করে remove করে।
+- `docker start` একই container object আবার চালু করে। Container-এর writable layer-এ আগে করা পরিবর্তন stop/start-এর পরও থাকে। NGINX ready হতে কয়েক মুহূর্ত লাগতে পারে; request খুব তাড়াতাড়ি পাঠালে retry করো।
+- `docker rm -f` container stop করে remove করে। Container remove হলে তার writable layer-ও মুছে যায়।
 - Container remove করলেও image থেকে যায়। Image আলাদা resource।
 
 ## 8. Experiment: আগে অনুমান করো, তারপর পরীক্ষা করো
@@ -128,7 +128,19 @@ docker rm -f bytebistro-web
 4. `-p 8080:80` বাদ দিয়ে container চালালে host-এর `localhost:8080` দিয়ে NGINX-এ পৌঁছানো যাবে?
 5. প্রথম container চলমান থাকা অবস্থায় একই host port 8080-এ দ্বিতীয় container publish করতে গেলে কী হবে?
 
-পঞ্চম experiment করতে চাইলে প্রথম container-এর নামের পরিবর্তে অন্য নাম ব্যবহার করো। Port conflict-এর error দেখার পর দ্বিতীয় container তৈরি হয়ে থাকলে সেটিও remove করো।
+পঞ্চম experiment করতে চাইলে প্রথম container চালু থাকা অবস্থায় এই command চালাও:
+
+~~~bash
+docker run -d --name bytebistro-web-2 -p 8080:80 nginx:1.27
+~~~
+
+দ্বিতীয় container একই host port 8080 publish করতে চাইছে, তাই Docker port conflict-এর error দেবে। Container object তৈরি হয়ে থাকলে সেটি remove করো:
+
+~~~bash
+docker rm -f bytebistro-web-2
+~~~
+
+এখানে conflict container-এর ভিতরের port 80 নিয়ে নয়; host-এর একই port 8080 একাধিক container-কে একসঙ্গে publish করতে দেওয়া যায় না।
 
 ## 9. Cleanup যাচাই
 
