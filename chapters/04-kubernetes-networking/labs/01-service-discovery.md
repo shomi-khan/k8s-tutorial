@@ -80,7 +80,7 @@ kubectl get service backend -n networking-lab
 kubectl describe service backend -n networking-lab
 ```
 
-Service port 80, কিন্তু Pod-এর targetPort 8080। ClusterIP-টি Pod IP থেকে আলাদা হবে।
+Service port 80, কিন্তু Pod-এর targetPort 8080। Client Service-এর port 80-এ request পাঠাবে; Service data plane সেটি selected Pod-এর port 8080-এ forward করবে। ClusterIP-টি Pod IP থেকে আলাদা হবে। Service selector-এর `app: backend` label Deployment-এর Pod template label-এর সঙ্গে match করে।
 
 ## 4. EndpointSlice inspect করো
 
@@ -158,6 +158,8 @@ kubectl get service backend -n networking-lab
 ```bash
 kubectl delete namespace networking-lab
 ```
+
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
 
 ## নিজেকে যাচাই করো
 
