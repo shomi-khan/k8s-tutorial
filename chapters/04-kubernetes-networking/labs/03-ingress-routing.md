@@ -232,6 +232,8 @@ curl --cacert shop.local.crt \
 
 ## 8. Cleanup
 
+যদি HTTP বা HTTPS port-forward terminal এখনো চালু থাকে, আগে সেখানে Ctrl+C চাপো। এরপর profile cleanup করো:
+
 ~~~bash
 rm -f shop.local.key shop.local.crt
 minikube delete -p ingress-lab
