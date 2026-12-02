@@ -41,10 +41,10 @@ kubectl wait --for=delete namespace/networking-lab --timeout=60s
 Namespace না থাকলে Backend deploy করো:
 
 ~~~bash
-kubectl create namespace networking-lab
+kubectl create namespace networking-lab --dry-run=client -o yaml | kubectl apply -f -
 kubectl create deployment backend --image=kicbase/echo-server:1.0 -n networking-lab
 kubectl scale deployment/backend --replicas=2 -n networking-lab
-kubectl rollout status deployment/backend -n networking-lab
+kubectl rollout status deployment/backend -n networking-lab --timeout=120s
 kubectl get pods -o wide -n networking-lab
 ~~~
 
@@ -92,10 +92,14 @@ kubectl expose deployment backend \
   --target-port=8080 \
   -n networking-lab
 
-kubectl get service backend-public -n networking-lab -w
+kubectl get service backend-public -n networking-lab
 ~~~
 
-Local Minikube cluster-এ cloud provider-এর managed Load Balancer নেই। তাই সাধারণত external address Pending থাকবে, যতক্ষণ না local tunnel configure করছ।
+Local Minikube cluster-এ cloud provider-এর managed Load Balancer নেই। তাই সাধারণত external address Pending থাকবে, যতক্ষণ না local tunnel configure করছ। চাইলে status watch করতে আলাদা terminal-এ নিচের command চালাতে পারো; external address assign হলে Ctrl+C চাপো:
+
+~~~bash
+kubectl get service backend-public -n networking-lab -w
+~~~
 
 ## 5. Minikube tunnel চালাও
 
