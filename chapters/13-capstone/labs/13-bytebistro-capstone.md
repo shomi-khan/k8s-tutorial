@@ -255,8 +255,10 @@ Default StorageClass-এর নাম `standard` না হলে manifest-এ �
 ```bash
 kubectl get storageclass
 kubectl apply -f pvc.yaml
-kubectl get pvc -n bytebistro
+kubectl get pvc -n bytebistro -w
 ```
+
+PVC status `Bound` হলে watch বন্ধ করতে Ctrl+C চাপো। Pending থাকলে `kubectl describe pvc orders-data -n bytebistro` চালিয়ে Events দেখো।
 
 একটি writer Pod:
 
