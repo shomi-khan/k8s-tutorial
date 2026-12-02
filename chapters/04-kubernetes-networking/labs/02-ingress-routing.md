@@ -1,45 +1,42 @@
 # Lab 04.2: Ingress দিয়ে Host ও Path Routing
 
-এই lab-এ আমরা একাধিক application deploy করব এবং একটি Ingress resource দিয়ে একই Minikube cluster-এ hostname ও URL path অনুযায়ী traffic route করব। তারপর Traefik dashboard-এ তৈরি হওয়া router inspect করব এবং local TLS termination পরীক্ষা করব।
+এই lab-এ আমরা আলাদা `ingress-lab` Minikube profile তৈরি করব। সেই isolated cluster-এ একাধিক application deploy করে একটি Ingress resource দিয়ে hostname ও URL path অনুযায়ী traffic route করব। তারপর Traefik dashboard-এ তৈরি হওয়া router inspect করব এবং local TLS termination পরীক্ষা করব। আলাদা profile ব্যবহার করায় তোমার default `minikube` cluster ও তার Ingress Controller পরিবর্তন করতে হবে না।
 
 এখানে আমরা Minikube-এর **Traefik addon** ব্যবহার করব। এটি Traefik Labs-maintained third-party addon, Minikube maintainers এটি maintain বা verify করেন না। Minikube-এর documentation অনুযায়ী addon-টির জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। Legacy `ingress` addon এবং `traefik` addon একই সঙ্গে চালানো যায় না, কারণ দুটোই Node-এর 80 ও 443 port bind করে। Legacy ingress-nginx controller-টি unmaintained হওয়ায় নতুন lab-এ Traefik ব্যবহার করছি।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `ingress-lab` namespace-এর resource তৈরি ও মুছবে। Traefik addon cluster-level component, তাই cleanup-এর সময় সেটি স্বয়ংক্রিয়ভাবে disable করা হবে না। অন্য lab বা project Traefik ব্যবহার করলে সেটি বন্ধ করা যাবে না।
+> **Safety:** এই lab-এর জন্য আলাদা Minikube profile `ingress-lab` ব্যবহার করো। Traefik একটি cluster-level addon, তাই shared cluster-এ এটি enable/disable করলে অন্য application-এর ingress traffic প্রভাবিত হতে পারে। Isolated profile-টি lab শেষে delete করব।
 
-## 1. Minikube ও context যাচাই
+## 1. আলাদা Minikube profile তৈরি ও context যাচাই
+
+এই lab-এর Traefik addon Node-এর 80 ও 443 port ব্যবহার করবে। তাই তোমার default cluster-এ আগে থেকেই Ingress Controller থাকলে সেটির সঙ্গে port conflict হতে পারে। আলাদা profile ব্যবহার করলে এই lab-এর cluster-level change অন্য cluster-কে স্পর্শ করবে না।
+
+প্রথমে version যাচাই করো:
 
 ~~~bash
 minikube version
+~~~
+
+Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। এরপর আলাদা cluster তৈরি করো:
+
+~~~bash
+minikube start -p ingress-lab --driver=docker
+~~~
+
+Context স্পষ্টভাবে select ও verify করো:
+
+~~~bash
+kubectl config use-context ingress-lab
 kubectl config current-context
-minikube status
+minikube status -p ingress-lab
 kubectl get nodes
 ~~~
 
-Active context `minikube` না হলে:
-
-~~~bash
-kubectl config use-context minikube
-kubectl config current-context
-~~~
-
-Minikube version v1.39.0 বা পরবর্তী হতে হবে। পুরোনো version হলে আগে Minikube upgrade করো.
-
-আগে থেকে Minikube-এর `ingress` addon enabled আছে কি না দেখো:
-
-~~~bash
-minikube addons list | grep -E 'ingress|traefik'
-~~~
-
-যদি `ingress` addon enabled থাকে, এবং সেটি অন্য কোনো lab বা application ব্যবহার না করে, তাহলে Traefik চালু করার আগে disable করো:
-
-~~~bash
-minikube addons disable ingress
-~~~
+`kubectl config current-context`-এ `ingress-lab` এবং Node-এর status `Ready` না দেখা পর্যন্ত পরের ধাপে যেও না।
 
 ## 2. Traefik Ingress Controller চালু করো
 
 ~~~bash
-minikube addons enable traefik
+minikube addons enable traefik -p ingress-lab
 ~~~
 
 প্রথমবার Traefik image ও chart install হতে কয়েক মিনিট লাগতে পারে। Pod Ready হওয়া পর্যন্ত অপেক্ষা করো:
@@ -255,13 +252,13 @@ Host header এবং path একসঙ্গে routing decision-এ অংশ 
 Minikube Node IP বের করো:
 
 ~~~bash
-minikube ip
+minikube ip -p ingress-lab
 ~~~
 
 Traefik addon Node-এর port 80 ও 443-এ `hostPort` দিয়ে request গ্রহণ করে। Minikube-এর Traefik addon documentation অনুযায়ী Node IP ব্যবহার করেই application access করা যায়। Host machine থেকে test করো:
 
 ~~~bash
-IP=$(minikube ip)
+IP=$(minikube ip -p ingress-lab)
 
 curl -i -H "Host: shop.local" "http://$IP/"
 curl -i -H "Host: shop.local" "http://$IP/api"
@@ -281,7 +278,7 @@ curl --resolve "admin.local:80:$IP" http://admin.local/
 ## 7. Traefik Controller-এর routing configuration inspect করো
 
 ~~~bash
-minikube addons open traefik
+minikube addons open traefik -p ingress-lab
 ~~~
 
 Dashboard-এ HTTP Routers ও HTTP Services অংশ দেখো। `shop.local`, `admin.local`, `/api` এবং frontend/backend/admin Service-এর জন্য controller কী routing configuration তৈরি করেছে তা মিলিয়ে দেখো।
@@ -349,18 +346,14 @@ curl --cacert shop.local.crt \
 
 ## 9. Cleanup
 
-শুধু lab namespace মুছে ফেলো:
+এই lab-এর জন্য আলাদা Minikube profile তৈরি করেছিলে। তাই পুরো profile delete করলেই namespace, application, Traefik addon এবং cluster-level resource-গুলো মুছে যাবে:
 
 ~~~bash
-kubectl delete namespace ingress-lab
 rm -f shop.local.key shop.local.crt
+minikube delete -p ingress-lab
 ~~~
 
-Traefik addon cluster-level component। অন্য lab-এ ব্যবহার করার পরিকল্পনা না থাকলে এবং এটি আর প্রয়োজন না হলে তবেই disable করো:
-
-~~~bash
-minikube addons disable traefik
-~~~
+এটি default `minikube` profile বা অন্য Minikube profile মুছবে না। চাইলে delete করার আগে `kubectl delete namespace ingress-lab` চালিয়ে namespaced application resource আলাদাভাবে remove করতে পারো, তবে profile delete করলে সেটি প্রয়োজন নেই।
 
 ## Troubleshooting
 
