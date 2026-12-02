@@ -201,8 +201,11 @@ kubectl get events -n workload-lab --sort-by=.metadata.creationTimestamp
 
 ~~~bash
 kubectl delete namespace workload-lab
+kubectl wait --for=delete namespace/workload-lab --timeout=60s
 kubectl get namespace workload-lab
 ~~~
+
+Namespace delete request দেওয়ার পর Kubernetes cleanup শেষ করতে কিছু সময় নিতে পারে। তাই `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালানোর আগে cleanup কেন আটকে আছে তা খুঁজে বের করো।
 
 Namespace delete হলে এর Deployment, ReplicaSet ও Pod-সহ namespaced resources মুছে যাবে। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর জন্য ব্যবহার করেছ।
 
