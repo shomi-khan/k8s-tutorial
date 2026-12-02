@@ -14,19 +14,33 @@ Release-এর আগে team জানে Frontend ও Backend আলাদা 
 
 ## 1. Isolated cluster তৈরি
 
+প্রথমে existing profile যাচাই করো:
+
+```bash
+minikube version
+minikube profile list
+```
+
+যদি `capstone-lab` আগের interrupted Capstone run থেকে থাকে এবং তাতে অন্য কাজের data না থাকে, fresh শুরু করতে:
+
+```bash
+minikube delete -p capstone-lab
+```
+
+এরপর cluster তৈরি করো:
+
 ```bash
 minikube start -p capstone-lab --driver=docker
 kubectl config use-context capstone-lab
 kubectl config current-context
 kubectl get nodes
 minikube addons enable traefik -p capstone-lab
+kubectl wait --for=condition=Ready pods \\
+  -l app.kubernetes.io/name=traefik -n kube-system --timeout=180s
+kubectl get ingressclass
 ```
 
-Traefik Ready হওয়া পর্যন্ত:
-
-```bash
-kubectl get pods -n kube-system
-```
+Traefik addon একটি third-party Ingress Controller install করে। Local addon Node-এর HTTP/HTTPS entry point expose করে; এটি cloud Load Balancer তৈরি করে না।
 
 ## Mission 1: Environment ও configuration-এর ভিত্তি
 
@@ -34,8 +48,29 @@ kubectl get pods -n kube-system
 
 ## 2. Namespace ও configuration
 
+এই profile-এ `bytebistro` Namespace আগে থেকে আছে কি না দেখো:
+
 ```bash
-kubectl create namespace bytebistro
+kubectl get namespace bytebistro
+```
+
+Namespace পাওয়া গেলে তবেই resource inspect করো:
+
+```bash
+kubectl get all,configmap,secret,pvc,serviceaccount,ingress,role,rolebinding -n bytebistro
+```
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। যদি নিশ্চিত হও এগুলো শুধু আগের Capstone run-এর resource, তাহলে:
+
+```bash
+kubectl delete namespace bytebistro
+kubectl wait --for=delete namespace/bytebistro --timeout=60s
+```
+
+Namespace না থাকলে বা আগের lab resource নিরাপদে cleanup হলে তৈরি করো:
+
+```bash
+kubectl create namespace bytebistro --dry-run=client -o yaml | kubectl apply -f -
 kubectl create configmap backend-config -n bytebistro \
   --from-literal=APP_ENV=capstone \
   --from-literal=LOG_LEVEL=info
@@ -43,6 +78,8 @@ kubectl create secret generic backend-credentials -n bytebistro \
   --from-literal=DATABASE_USER=demo-user \
   --from-literal=DATABASE_PASSWORD=dummy-only
 kubectl create serviceaccount backend-identity -n bytebistro
+kubectl patch serviceaccount backend-identity -n bytebistro \\
+  --type=merge -p '{"automountServiceAccountToken":false}'
 ```
 
 এই Secret-এর value dummy। কোনো real credential ব্যবহার করবে না।
@@ -213,7 +250,7 @@ spec:
       storage: 1Gi
 ```
 
-Default StorageClass-এর নাম ভিন্ন হলে সেটি ব্যবহার করো:
+Default StorageClass-এর নাম `standard` না হলে manifest-এ তোমার cluster-এর উপযুক্ত StorageClass-এর নাম বসাও:
 
 ```bash
 kubectl get storageclass
@@ -246,10 +283,12 @@ spec:
 ```bash
 kubectl apply -f data-writer.yaml
 kubectl wait --for=condition=Ready pod/data-writer -n bytebistro --timeout=120s
+kubectl get pod data-writer -n bytebistro -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
 kubectl exec data-writer -n bytebistro -- sh -c 'echo "capstone order proof" > /data/order-proof.txt'
 kubectl delete pod data-writer -n bytebistro
 kubectl apply -f data-writer.yaml
 kubectl wait --for=condition=Ready pod/data-writer -n bytebistro --timeout=120s
+kubectl get pod data-writer -n bytebistro -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
 kubectl exec data-writer -n bytebistro -- cat /data/order-proof.txt
 ```
 
@@ -386,6 +425,8 @@ kubectl get events -n bytebistro --sort-by=.metadata.creationTimestamp
 নিজেকে প্রশ্ন করো: কোন resource desired state, কোনটি backend endpoint, কোনটি runtime status, কোনটি access policy?
 
 ## 10. Cleanup
+
+যদি port-forward terminal এখনো চালু থাকে, আগে Ctrl+C চাপো। এরপর profile cleanup করো:
 
 ```bash
 kubectl config use-context minikube
