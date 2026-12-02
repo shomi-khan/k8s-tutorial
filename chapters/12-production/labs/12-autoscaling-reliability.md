@@ -11,6 +11,7 @@
 ```bash
 kubectl config current-context
 kubectl get nodes
+kubectl get namespace production-lab
 minikube addons list | grep metrics-server
 ```
 
@@ -19,6 +20,22 @@ Context `minikube` না হলে:
 ```bash
 kubectl config use-context minikube
 ```
+
+Metrics-server-এর বর্তমান state মনে রাখো। আগে enabled থাকলে lab শেষে disable করবে না। Namespace production-lab আগে থেকেই থাকলে resource inspect করো:
+
+```bash
+kubectl get all,configmap,secret,pvc,serviceaccount,hpa,pdb -n production-lab
+```
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+```bash
+kubectl delete namespace production-lab
+kubectl get namespace production-lab
+kubectl wait --for=delete namespace/production-lab --timeout=60s
+```
+
+Namespace না থাকলে বা নিরাপদে পরিষ্কার থাকলে পরের ধাপে যাও।
 
 Metrics-server আগে enabled না থাকলে enable করো:
 
@@ -33,7 +50,7 @@ kubectl top nodes
 ## 2. Deployment তৈরি
 
 ```bash
-kubectl create namespace production-lab
+kubectl create namespace production-lab --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 `menu-api.yaml`:
@@ -142,6 +159,7 @@ spec:
 kubectl apply -f pdb.yaml
 kubectl get pdb -n production-lab
 kubectl describe pdb menu-api -n production-lab
+kubectl get pdb menu-api -n production-lab -o yaml
 ```
 
 PDB voluntary disruption/eviction-এ প্রযোজ্য। এটি involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে।
