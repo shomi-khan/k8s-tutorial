@@ -24,8 +24,9 @@ Team নতুন release deploy করতে kubectl apply চালাল। �
 flowchart TD
   U["Engineer: kubectl apply"] --> API["API Server"]
   API <--> ETCD[("etcd: cluster state")]
-  API <--> D["Deployment Controller"]
-  API <--> R["ReplicaSet Controller"]
+  API <--> CM["kube-controller-manager"]
+  CM --> D["Deployment Controller"]
+  CM --> R["ReplicaSet Controller"]
   API <--> S["Scheduler"]
   API <--> K["Node kubelet"]
   K --> CRI["Container Runtime"]
@@ -34,19 +35,57 @@ flowchart TD
 
 Diagram-টি conceptual। Component-গুলো সাধারণত API Server-এর মাধ্যমে resource read/watch/update করে। সব component সরাসরি etcd access করে না।
 
-## 2. API Server: request গ্রহণ ও যাচাই
+## 2. Control Plane-এর component-গুলো
+
+Kubernetes-এর **Control Plane** cluster-এর desired state ও management decision সামলায়। এর প্রধান component:
+
+- **kube-apiserver:** Kubernetes API-র entry point। kubectl ও অন্যান্য component API Server-এর সঙ্গে কথা বলে।
+- **etcd:** Kubernetes cluster-এর persistent key-value store।
+- **kube-scheduler:** যেসব Pod-এর Node এখনো নির্ধারিত হয়নি, তাদের জন্য উপযুক্ত Node বেছে নেয়।
+- **kube-controller-manager:** Deployment, ReplicaSet, Node ও Job-এর মতো resource manage করার controller loop চালায়।
+
+Cloud environment-এ **cloud-controller-manager** cloud provider-এর সঙ্গে integration-এর কাজ করতে পারে। এটি সব cluster-এ একইভাবে উপস্থিত থাকবে, এমন নয়।
+
+Node-এর নিজস্ব component-ও আছে:
+
+- **kubelet:** Node-এ assigned Pod-এর desired state দেখে container চালু রাখার কাজ করে।
+- **Container Runtime:** container image pull ও container lifecycle পরিচালনা করে।
+- **kube-proxy:** Service traffic forwarding-এর জন্য data-plane rule পরিচালনা করতে পারে; কিছু cluster-এ eBPF-based alternative এটি replace করে। Networking chapter-এ এ নিয়ে আলোচনা হয়েছে।
+
+~~~mermaid
+flowchart TB
+  subgraph CP["Control Plane"]
+    API["kube-apiserver"]
+    ETCD[("etcd")]
+    SCH["kube-scheduler"]
+    CM["kube-controller-manager"]
+    API <--> ETCD
+    SCH <--> API
+    CM <--> API
+  end
+  subgraph NODE["Worker Node"]
+    K["kubelet"]
+    CR["Container Runtime"]
+    K --> CR
+  end
+  K <--> API
+~~~
+
+Control Plane component-গুলো API Server-এর মাধ্যমে resource observe ও update করে। Production cluster-এ Control Plane ও Worker Node আলাদা machine-এ থাকতে পারে। Minikube-এর local learning cluster-এ একই Node-এ Control Plane ও workload component চলতে পারে।
+
+## 3. API Server: request গ্রহণ ও যাচাই
 
 Kubernetes API Server হলো cluster-এর প্রধান API endpoint। kubectl YAML-কে API request হিসেবে পাঠায়। API Server authentication, authorization, admission processing, validation এবং persistence workflow পরিচালনা করে।
 
 API Server resource গ্রহণ করলেই container চালু হয় না। এটি desired state update করার প্রবেশদ্বার।
 
-## 3. etcd: Kubernetes-এর state কোথায় থাকে?
+## 4. etcd: Kubernetes-এর state কোথায় থাকে?
 
 API Server-এর মাধ্যমে Kubernetes cluster-এর state etcd-তে সংরক্ষিত হয়। etcd একটি distributed key-value store। Kubernetes component-গুলো সাধারণত API Server-এর মাধ্যমে resource read/watch/update করে।
 
 etcd ByteBistro-র order database নয়। এটি Kubernetes-এর cluster state রাখে। Production-এ etcd backup, encryption, quorum, latency ও recovery গুরুত্বপূর্ণ।
 
-## 4. Controller: “তিনটি Pod চাই” কথাটিকে বাস্তব করা
+## 5. kube-controller-manager ও Controller: “তিনটি Pod চাই” কথাটিকে বাস্তব করা
 
 Deployment manifest-এ replicas: 3 থাকলে সেটি desired state। কিন্তু বাস্তবে Pod শূন্য বা দুইটি হতে পারে। Controller-গুলো desired state ও actual state-এর পার্থক্য দেখে action নেয়।
 
@@ -69,37 +108,42 @@ sequenceDiagram
   participant K as kubelet
   U->>API: Create Deployment replicas=3
   API->>DB: Persist desired state
-  D->>API: Observe Deployment
+  D->>API: Watch Deployment objects
+  API-->>D: Deployment observed
   D->>API: Create ReplicaSet
-  R->>API: Observe ReplicaSet
+  R->>API: Watch ReplicaSets
+  API-->>R: ReplicaSet observed
   R->>API: Create 3 Pods
-  S->>API: Assign Nodes
-  K->>API: Observe assigned Pod
+  S->>API: Watch unscheduled Pods
+  API-->>S: Pod observed
+  S->>API: Bind Pod to a Node
+  K->>API: Watch Pods assigned to this Node
+  API-->>K: Assigned Pod observed
   K->>K: Ask runtime to start containers
   K->>API: Report Pod status
 ~~~
 
 Controller একবারের script নয়। এটি বারবার observe করে, কারণ Pod delete, Node failure বা user update-এ actual state বদলাতে পারে।
 
-## 5. Scheduler: Pod-এর জন্য Node বেছে নেওয়া
+## 6. Scheduler: Pod-এর জন্য Node বেছে নেওয়া
 
 ReplicaSet Pod তৈরি করার পর সেগুলোর Node assignment না-ও থাকতে পারে। Scheduler resource request ও placement constraints দেখে feasible Node বেছে নেয় এবং Pod-কে সেই Node-এর সঙ্গে bind করে। Scheduler container চালায় না।
 
 Resource request, affinity ও taint-এর বিস্তারিত Chapter 07-এ শিখেছ।
 
-## 6. kubelet ও Container Runtime: Node-এ workload চালানো
+## 7. kubelet ও Container Runtime: Node-এ workload চালানো
 
 প্রতিটি Worker Node-এ kubelet থাকে। kubelet API Server থেকে তার Node-এ assigned Pod-এর desired specification observe করে এবং Container Runtime-এর সঙ্গে মিলে Pod চালায়।
 
 Container Runtime image pull ও container lifecycle manage করে। CRI (Container Runtime Interface) হলো kubelet ও runtime-এর integration interface। Runtime হিসেবে containerd বা CRI-O থাকতে পারে।
 
-## 7. Watch: component পরিবর্তন জানে কীভাবে?
+## 8. Watch: component পরিবর্তন জানে কীভাবে?
 
 Component-গুলো API object watch করে পরিবর্তনের খবর পেতে পারে। Watch event notification দেয়। কিন্তু event হারিয়ে গেলে বা component restart হলে controller current state আবার read করে কাজ চালিয়ে যেতে পারে।
 
 তাই event stream durable source of truth নয়। Desired state API object-এ থাকে; controller সেটির সঙ্গে actual state মেলানোর চেষ্টা করে।
 
-## 8. Lab 10: একটি Pod delete করে controller-এর কাজ দেখো
+## 10. Lab 10: একটি Pod delete করে controller-এর কাজ দেখো
 
 [Lab 10: Deployment reconciliation ও watch](labs/10-reconciliation.md)
 
