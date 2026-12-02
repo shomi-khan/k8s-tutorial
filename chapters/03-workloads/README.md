@@ -191,7 +191,9 @@ kubectl rollout status deployment/menu-web -n bytebistro
 
 Pod template-এ image-এর মতো কোনো field পরিবর্তন হলে Deployment নতুন ReplicaSet তৈরি করে। শুধু `replicas` count পরিবর্তন করলে নতুন version তৈরি হয় না।
 
-Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, resource capacity ও dependency-এর অবস্থা গুরুত্বপূর্ণ। Readiness probe না থাকলে Kubernetes সাধারণত container running হলেই সেটিকে ready হিসেবে বিবেচনা করতে পারে; application সত্যিই request serve করার মতো প্রস্তুত কি না, সেটি আলাদাভাবে যাচাই নাও হতে পারে। Readiness probe Chapter 08-এ শিখব।
+Rolling update হলো Deployment-এর default strategy। আরেকটি strategy হলো **Recreate**: নতুন Pod তৈরি করার আগে পুরোনো Deployment Pod-গুলো terminate করা হয়। এতে পুরোনো ও নতুন version একসঙ্গে চলে না, কিন্তু transition-এর সময় downtime হতে পারে। দুই version একসঙ্গে চলতে না পারলে Recreate দরকার হতে পারে.
+
+Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, resource capacity ও dependency-এর অবস্থা গুরুত্বপূর্ণ. Readiness probe না থাকলে Kubernetes সাধারণত container running হলেই সেটিকে ready হিসেবে বিবেচনা করতে পারে; application সত্যিই request serve করার মতো প্রস্তুত কি না, সেটি আলাদাভাবে যাচাই নাও হতে পারে। Readiness probe Chapter 08-এ শিখব।
 
 ## 8. Rollback: আগের version-এ ফিরে যাওয়া
 
@@ -202,6 +204,8 @@ kubectl rollout history deployment/menu-web -n bytebistro
 kubectl rollout undo deployment/menu-web -n bytebistro
 kubectl rollout status deployment/menu-web -n bytebistro
 ~~~
+
+Pod template-এ image, command, environment বা অন্য template field বদলালে Deployment নতুন revision তৈরি করে। শুধু `replicas` count পরিবর্তন করলে নতুন revision তৈরি হয় না। Deployment-এর `revisionHistoryLimit` কতটি পুরোনো ReplicaSet revision রাখা হবে তা নিয়ন্ত্রণ করে; default value 10।
 
 Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। যেমন আগের image version আবার চালু হতে পারে। কিন্তু Database migration, external API call বা application-এর তৈরি করা data নিজে থেকে reverse হয় না। তাই application rollback করলেই পুরো system আগের অবস্থায় ফিরে যাবে, এমন ধরে নেওয়া যাবে না।
 
