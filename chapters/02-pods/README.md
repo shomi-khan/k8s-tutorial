@@ -4,47 +4,64 @@
 
 [← Tutorial home](../../README.md) · [← Chapter 01](../01-kubernetes-architecture/README.md)
 
+## ByteBistro-র নতুন প্রশ্ন: Web application-এর পাশে helper চালাতে হবে
+
+ByteBistro-র menu web application এখন একটি Pod-এ চলছে। Team চাইছে এর পাশে একটি ছোট helper process চালাতে, যেটি একই Pod-এর network ব্যবহার করে web application-এর health endpoint পরীক্ষা করবে।
+
+Helper-টি যদি আলাদা machine বা আলাদা Pod-এ চলে, তাহলে সেটিকে web application-এর address খুঁজে নিতে হবে এবং network দিয়ে connect করতে হবে। কিন্তু helper আর web application যদি একই lifecycle-এ থাকে এবং তাদের একে অপরের সঙ্গে localhost দিয়ে কথা বলার প্রয়োজন হয়, তাহলে Kubernetes-এ কোন unit-এ রাখা উচিত?
+
+এই প্রশ্নের উত্তর বুঝতে Pod-এর ভিতরের গঠন জানতে হবে।
+
 ## 1. Container থাকলে Pod কেন?
 
-আমরা Chapter 01-এ একটি NGINX container-কে Pod-এর মধ্যে চালিয়েছি। প্রশ্ন হলো, Kubernetes সরাসরি container-কে deployable unit বানাল না কেন?
+Chapter 01-এ আমরা একটি NGINX container-কে Pod-এর মধ্যে চালিয়েছি। প্রশ্ন হলো, Kubernetes সরাসরি container-কে deployable unit বানাল না কেন?
 
-Container একটি application process ও তার runtime environment দেয়। কিন্তু Kubernetes-কে container-এর চারপাশে আরও কিছু shared resource ও lifecycle boundary দিতে হয়। যেমন:
+একটি container application process ও তার filesystem/runtime environment দেয়। কিন্তু বাস্তব application-এ কখনো একাধিক closely related process একসঙ্গে কাজ করে। তাদের একই network identity, shared file বা lifecycle boundary দরকার হতে পারে।
 
-- Network identity: Pod-এর container-গুলো একই network namespace share করে।
-- Shared storage: প্রয়োজনে একই Pod-এর container-গুলো shared volume ব্যবহার করতে পারে।
-- Lifecycle: Kubernetes একটি Pod-কে scheduling ও lifecycle-এর unit হিসেবে বিবেচনা করে।
+Kubernetes এই সম্পর্কিত container-গুলোকে একটি **Pod**-এর মধ্যে রাখে। Pod-কে একটি ছোট execution environment হিসেবে ভাবতে পারো, যার মধ্যে এক বা একাধিক container একসঙ্গে চলে।
 
-তাই **Pod হলো এক বা একাধিক closely related container-এর group, যেগুলো একই network identity এবং নির্দিষ্ট shared resource ব্যবহার করে।**
+Pod-এর গুরুত্বপূর্ণ বৈশিষ্ট্য:
 
-সাধারণ application-এর ক্ষেত্রে একটি Pod-এ একটি container রাখাই সবচেয়ে প্রচলিত। একাধিক container তখনই রাখব, যখন তাদের একই lifecycle ও localhost/network/storage context share করার যৌক্তিক প্রয়োজন আছে।
+- **একটি network identity:** Pod-এর container-গুলো একই network namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং localhost দিয়ে একে অপরের application-এ connect করতে পারে।
+- **Shared storage ব্যবহারের সুযোগ:** Pod-এ volume declare করা যায়। যে container-এর volume mount দরকার, তার specification-এ সেটি আলাদাভাবে mount করতে হয়।
+- **একটি scheduling ও lifecycle boundary:** Scheduler Pod-কে একটি unit হিসেবে Node-এ place করে। Pod-এর container-গুলো একই Node-এ চলে এবং Pod-এর lifecycle-এর অংশ হয়।
+
+তাই **Pod হলো এক বা একাধিক closely related container-এর group, যারা একই network identity এবং নির্দিষ্ট shared resource ব্যবহার করে।**
+
+সাধারণ application-এর ক্ষেত্রে একটি Pod-এ একটি container রাখাই সবচেয়ে প্রচলিত। একাধিক container তখনই রাখব, যখন তাদের একই lifecycle ও network/storage context share করার বাস্তব প্রয়োজন আছে।
 
 ## 2. Pod-এর mental model
 
-```mermaid
+~~~mermaid
 flowchart TD
-  N[Node] --> P[Pod: menu-web]
-  P --> NET[Shared network namespace]
-  P --> C1[Application container]
-  P --> V[Optional shared volume]
-  C1 --> PORT[Container listens on port 80]
-```
+  N["Node"] --> P["Pod: menu-web"]
+  P --> NET["Shared network namespace"]
+  NET --> IP["One Pod IP"]
+  P --> C1["Application container"]
+  P --> C2["Optional helper container"]
+  P --> V["Optional shared volume"]
+  C1 --> PORT["Listens on port 80"]
+  C2 --> LOCAL["Can connect to localhost:80"]
+~~~
 
-Pod কোনো VM নয়। Pod-এর container-গুলো Node-এর Operating System kernel share করে, কিন্তু Pod-এর জন্য আলাদা network namespace ও resource boundary তৈরি হয়।
+Pod কোনো Virtual Machine নয়। Pod-এর container-গুলো Node-এর Operating System kernel share করে। তবে Kubernetes container runtime-এর মাধ্যমে Pod-এর জন্য আলাদা network namespace এবং প্রয়োজনীয় isolation তৈরি হয়। Chapter 01-এ VM ও container-এর kernel sharing-এর ধারণা দেখেছ।
+
+একটি Pod সাধারণত একটি Node-এ চলে। Pod-কে অন্য Node-এ সরিয়ে না নিয়ে একই Pod object-এর container restart হতে পারে। কিন্তু Pod delete করে নতুন Pod তৈরি করলে সেটি নতুন identity-র object।
 
 ## 3. Pod object: metadata, spec, status
 
 Kubernetes-এ Pod একটি API object। এর তিনটি গুরুত্বপূর্ণ অংশ:
 
-- **metadata:** নাম, namespace, label-এর মতো পরিচিতি।
-- **spec:** তুমি কী চাও, যেমন container image, command, volume, resource request।
-- **status:** Kubernetes বর্তমানে Pod সম্পর্কে কী জানে, যেমন phase, Pod IP, container state ও condition।
+- **metadata:** নাম, Namespace, label ও UID-এর মতো পরিচিতি।
+- **spec:** তুমি কী চাও, যেমন container image, command, volume, resource request ও restart policy।
+- **status:** Kubernetes বর্তমানে Pod সম্পর্কে কী observe করেছে, যেমন phase, Pod IP, container state ও condition।
 
-```yaml
+~~~yaml
 apiVersion: v1
 kind: Pod
 metadata:
   name: menu-web
-  namespace: bytebistro
+  namespace: bytebistro-ch01
   labels:
     app: menu-web
 spec:
@@ -52,16 +69,19 @@ spec:
     - name: web
       image: nginx:1.27
       ports:
-        - containerPort: 80
-```
+        - name: http
+          containerPort: 80
+~~~
 
-`spec` হলো desired configuration; `status` হলো observed information। Status হাতে edit করে application চালু করা যায় না।
+এখানে `metadata.name` Pod-এর নাম, `namespace` resource-টিকে আলাদা group-এ রাখে এবং `labels` key-value metadata দেয়। `spec.containers` বলে কোন image থেকে container চালাতে হবে।
+
+`spec` হলো desired configuration; `status` হলো observed information। যেমন তুমি `spec`-এ NGINX image চেয়েছ, কিন্তু image pull ব্যর্থ হলে `status`-এ container এখনো চালু হয়নি দেখা যাবে। Status হাতে edit করে application চালু করা যায় না।
 
 ## 4. Pod তৈরি হলে কী ঘটে?
 
-Pod manifest API Server-এ পাঠালে API Server object validate করে store করে। নতুন Pod-এর Node নির্ধারিত না থাকলে Scheduler উপযুক্ত Node বেছে নেয়। সেই Node-এর kubelet Pod-এর specification দেখে container চালানোর ব্যবস্থা করে। Container Runtime image pull ও container start করতে সাহায্য করে।
+Pod manifest API Server-এ পাঠালে API Server object validate করে এবং Kubernetes API-তে সংরক্ষণের workflow পরিচালনা করে। Pod-এর Node নির্ধারিত না থাকলে Scheduler API object watch করে এবং উপযুক্ত Node বেছে নিয়ে Pod-কে সেই Node-এর সঙ্গে bind করে। সেই Node-এর kubelet Pod-এর specification দেখে Container Runtime-কে container চালাতে বলে।
 
-```mermaid
+~~~mermaid
 sequenceDiagram
   participant U as kubectl
   participant A as API Server
@@ -69,97 +89,108 @@ sequenceDiagram
   participant K as kubelet
   participant R as Container Runtime
   U->>A: Create Pod
-  A->>S: Pod needs a Node
-  S->>A: Assign suitable Node
-  K->>A: Observe assigned Pod
-  K->>R: Ensure container is running
+  S->>A: Watch for unscheduled Pods
+  A-->>S: New Pod observed
+  S->>A: Bind Pod to suitable Node
+  K->>A: Watch Pods assigned to this Node
+  A-->>K: Assigned Pod observed
+  K->>R: Ensure Pod containers are running
   R-->>K: Container state
-  K->>A: Update Pod status
-```
+  K->>A: Report Pod status
+~~~
 
-এই flow-টি simplified। Scheduler container চালায় না; kubelet-ও API Server-এর বিকল্প নয়। প্রত্যেকের দায়িত্ব আলাদা।
+এটি simplified flow। Scheduler container চালায় না; kubelet-ও API Server-এর বিকল্প নয়। প্রত্যেকের দায়িত্ব আলাদা। API Server, Scheduler ও Controller-এর বিস্তারিত Chapter 10-এ দেখব।
 
 ## 5. Pod-এর container-গুলো কী share করে?
 
-একটি Pod-এর সব container একই Pod IP ব্যবহার করে। তারা `localhost` দিয়ে একে অপরের application port-এ connect করতে পারে। তাই একই Pod-এর দুই container একই port-এ listen করতে পারবে না, কারণ port conflict হবে।
+একটি Pod-এর সব container একই Pod IP ব্যবহার করে। তারা `localhost` দিয়ে একে অপরের application port-এ connect করতে পারে। যেমন web container port 80-এ listen করলে helper container `http://127.0.0.1:80` ব্যবহার করে সেটিতে পৌঁছাতে পারে।
 
-```mermaid
+~~~mermaid
 flowchart LR
-  P[One Pod IP] --> N[Shared network namespace]
-  N --> A[Container A: localhost:8080]
-  N --> B[Container B: localhost:9000]
-```
+  P["One Pod IP"] --> N["Shared network namespace"]
+  N --> A["Web container: port 80"]
+  N --> B["Helper: localhost:80"]
+~~~
 
-Pod-এর container-গুলো volume mount করে file share করতে পারে। তবে volume নিজে থেকে সব container-এ mount হয় না; Pod specification-এ প্রত্যেক container-এর জন্য mount declare করতে হয়।
+যেহেতু তারা একই network namespace share করে, তাই একই IP address ও port space ব্যবহার করে। ফলে দুই container একই IP-তে একই port bind করতে চাইলে port conflict হবে।
+
+Pod-এর container-গুলো volume দিয়ে file share করতে পারে। তবে volume declare করলেই সব container-এ স্বয়ংক্রিয়ভাবে mount হয় না। Pod specification-এ volume declare করতে হয় এবং যে container-এর দরকার, তার `volumeMounts`-এ mount করতে হয়।
 
 ## 6. Multi-container Pod কখন ব্যবহার করব?
 
-ধরো, ByteBistro-এর Backend container request handle করছে, আর একটি helper container একই Pod-এর shared log file থেকে log পাঠাচ্ছে। দুটির lifecycle একসঙ্গে থাকা এবং shared filesystem ব্যবহার করা যুক্তিসঙ্গত হতে পারে।
+ধরো, ByteBistro-এর Backend container request handle করছে, আর একটি helper container একই Pod-এর shared log file পড়ে log collector-এ পাঠাচ্ছে। দুটির lifecycle একসঙ্গে থাকা এবং shared filesystem ব্যবহার করা যুক্তিসঙ্গত হতে পারে।
 
 এ ধরনের pattern-এর উদাহরণ:
 
 - **Sidecar:** মূল application-এর পাশে logging, proxy বা telemetry helper।
-- **Adapter:** application-এর output অন্য format-এ রূপান্তর।
-- **Ambassador:** application-এর network communication-এ helper হিসেবে কাজ।
+- **Adapter:** application-এর output অন্য format-এ রূপান্তর করে।
+- **Ambassador:** application-এর network communication-এ helper হিসেবে কাজ করে।
 
-শুধু দুটি container আছে বলে একই Pod-এ রাখতে হবে, এমন নয়। আলাদা scaling, আলাদা deployment বা আলাদা lifecycle দরকার হলে আলাদা Pod ভালো।
+তবে শুধু দুটি container আছে বলে একই Pod-এ রাখতে হবে, এমন নয়। আলাদা scaling, আলাদা deployment বা আলাদা lifecycle দরকার হলে আলাদা Pod ভালো। একই Pod-এর container-গুলো আলাদা করে scale করা যায় না; Pod-ই scheduling unit।
 
 ## 7. Pod lifecycle: Running মানেই Ready নয়
 
-Pod সাধারণত Pending, Running, Succeeded, Failed বা Unknown phase-এ থাকতে পারে। এগুলো Pod-এর সামগ্রিক phase। Container-এর নিজস্ব state যেমন Waiting, Running ও Terminated।
+Pod-এর `status.phase` Kubernetes-এর চোখে Pod-এর বড় lifecycle অবস্থাটি জানায়। সাধারণত পাঁচটি phase দেখা যায়:
 
-গুরুত্বপূর্ণ পার্থক্য:
+| Phase | অর্থ |
+|---|---|
+| Pending | Pod API-তে তৈরি হয়েছে, কিন্তু এখনো সব container চালু হয়নি। Scheduling বা image download-এর জন্য অপেক্ষা করতে পারে। |
+| Running | Pod একটি Node-এ bind হয়েছে এবং সব container তৈরি হয়েছে; অন্তত একটি container চলছে, start হচ্ছে বা restart হচ্ছে। |
+| Succeeded | Pod-এর সব container সফলভাবে শেষ হয়েছে। |
+| Failed | Pod-এর সব container শেষ হয়েছে এবং অন্তত একটি failure status নিয়ে শেষ হয়েছে। |
+| Unknown | Node-এর সঙ্গে যোগাযোগ না হওয়ায় Pod-এর অবস্থা নির্ধারণ করা যাচ্ছে না। |
 
-- **Running:** Pod কোনো Node-এ bind হয়েছে এবং অন্তত একটি container চলছে বা start হচ্ছে। এটি application request serve করার নিশ্চয়তা নয়।
-- **Ready:** Pod traffic গ্রহণের জন্য প্রস্তুত বলে condition প্রকাশ করছে।
-- **Succeeded:** Pod-এর সব container সফলভাবে শেষ হয়েছে।
-- **Failed:** Pod-এর সব container শেষ হয়েছে এবং অন্তত একটি failure-এ শেষ হয়েছে।
+এবার আরেকটি গুরুত্বপূর্ণ বিষয়: **Ready Pod phase নয়, এটি একটি condition।** Ready condition জানায় Pod traffic নেওয়ার জন্য প্রস্তুত কি না। একটি Pod-এর phase Running হতে পারে, কিন্তু application এখনো প্রস্তুত না হওয়ায় Ready condition False থাকতে পারে।
 
-Web application-এর ক্ষেত্রে শুধু Running দেখেই সফলতা ঘোষণা করব না। Readiness probe পরবর্তী health chapter-এ বিস্তারিত শিখব।
+Web application-এর ক্ষেত্রে শুধু Running দেখেই সফলতা ঘোষণা করব না। Readiness probe কীভাবে এই condition-এ প্রভাব ফেলে, Chapter 08-এ বিস্তারিত শিখব।
 
 ## 8. Container restart আর Pod replacement এক নয়
 
-একটি container crash করলে kubelet Pod-এর `restartPolicy` অনুযায়ী container restart করতে পারে। কিন্তু Pod object delete হয়ে গেলে সেটি একই Pod-এর container restart নয়। Pod-এর identity, UID এবং সাধারণত IP বদলে যায়।
+ধরো, Pod-এর ভিতরে web container crash করল। Kubelet Pod-এর `restartPolicy` অনুযায়ী সেই container আবার চালানোর চেষ্টা করতে পারে। Default policy হলো `Always`। কিন্তু container restart হলেও Pod object একই থাকে।
 
-Standalone Pod-এর জন্য Kubernetes স্বয়ংক্রিয়ভাবে নতুন Pod তৈরি করার কোনো higher-level replica controller থাকে না। পরে Deployment ব্যবহার করলে controller হারানো Pod-এর replacement তৈরি করতে পারে।
+অন্যদিকে, Pod object delete হয়ে গেলে সেটি আর restart করা সম্ভব নয়। নতুন Pod তৈরি হলে তার UID নতুন হবে এবং Pod IP-ও বদলাতে পারে।
 
-এটাই পরের অধ্যায়ের গল্পের সূচনা।
+Standalone Pod-এর জন্য Kubernetes স্বয়ংক্রিয়ভাবে replacement Pod তৈরি করার কোনো higher-level replica controller থাকে না। Deployment ব্যবহার করলে controller desired replica count বজায় রাখার চেষ্টা করে এবং হারানো Pod-এর replacement তৈরি করতে পারে। Chapter 03-তে এই behavior শিখব।
 
-## 9. Resources-এর প্রাথমিক ধারণা
+## 9. Pod-এর CPU ও memory resource
 
-Pod-এর container CPU ও memory ব্যবহার করে। Container specification-এ `resources.requests` দিলে Kubernetes scheduling-এর সময় প্রয়োজনীয় resource বিবেচনা করতে পারে। `limits` resource usage-এর সীমা নির্ধারণে ব্যবহৃত হয়।
+Pod-এর container CPU ও memory ব্যবহার করে। Kubernetes-কে আগে থেকে জানানো যায় container-এর জন্য কত resource প্রয়োজন। এ জন্য **request** ও **limit** ব্যবহার করা হয়।
 
-এগুলো শুধু একটি Pod চালানোর জন্য নয়, cluster-এর capacity পরিকল্পনার জন্যও গুরুত্বপূর্ণ। বিস্তারিত Scheduling অধ্যায়ে আসবে। আপাতত মনে রাখো, Node-এ পর্যাপ্ত capacity না থাকলে Pod Pending থাকতে পারে।
+- **Request:** Scheduler Pod কোন Node-এ চলতে পারবে তা হিসাব করার সময় এই পরিমাণ resource ধরে। Request actual usage নয়, আবার dedicated CPU core reserve করাও নয়।
+- **Limit:** Container-এর resource usage-এর upper bound নির্ধারণ করে। CPU limit ছাড়ালে throttling হতে পারে; memory limit ছাড়ালে container OOMKilled হতে পারে।
+
+যেমন `100m` CPU মানে 0.1 CPU core এবং `64Mi` memory মানে 64 mebibytes। Scheduling chapter-এ request, limit ও Node capacity বিস্তারিত শিখব।
 
 ## 10. Lab: Pod-এর আচরণ পর্যবেক্ষণ
 
 [Lab 02: Pod-এর network, lifecycle ও identity](labs/02-explore-pod.md)
 
 এই Lab-এ:
-1. একটি Pod deploy করবে।
+1. একটি Namespace-এ দুই container-সহ Pod deploy করবে।
 2. Pod-এর metadata, spec ও status inspect করবে।
 3. একই Pod-এর দুই container-এর localhost communication পরীক্ষা করবে।
-4. Container restart এবং Pod identity-এর পার্থক্য দেখবে।
+4. একটি container বন্ধ করে restart count ও Pod UID পর্যবেক্ষণ করবে।
 5. Pod delete করে দেখবে standalone Pod নিজে replacement তৈরি করে কি না।
 
 ## Checkpoint
 
 1. Pod এবং Container-এর সম্পর্ক কী?
-2. Pod-এর container-গুলো কোন network resource share করে?
-3. একই Pod-এর দুই container একই port-এ listen করতে পারে না কেন?
-4. Pod-এর spec ও status-এর পার্থক্য কী?
-5. Scheduler এবং kubelet-এর দায়িত্ব আলাদা কীভাবে?
-6. Container restart হলে কি Pod-এর IP বদলায়?
-7. Standalone Pod delete করলে replacement কেন নিজে থেকে তৈরি হয় না?
-8. Running এবং Ready এক জিনিস নয় কেন?
+2. Kubernetes সরাসরি container-এর বদলে Pod schedule করে কেন?
+3. Pod-এর container-গুলো কোন network resource share করে?
+4. একই Pod-এর দুই container একই port-এ listen করতে পারে না কেন?
+5. Pod-এর spec ও status-এর পার্থক্য কী?
+6. Scheduler এবং kubelet-এর দায়িত্ব আলাদা কীভাবে?
+7. Container restart হলে কি Pod-এর UID বদলায়?
+8. Running phase এবং Ready condition এক জিনিস নয় কেন?
+9. Standalone Pod delete করলে replacement কেন নিজে থেকে তৈরি হয় না?
 
 ## Key Takeaways
 
-- Pod হলো Kubernetes-এর সবচেয়ে ছোট deployable unit।
+- Pod হলো Kubernetes-এর সবচেয়ে ছোট deployable ও scheduling unit।
 - একটি Pod-এ এক বা একাধিক closely related container থাকতে পারে।
-- Pod-এর container-গুলো network namespace share করে; প্রয়োজনে volume share করতে পারে।
+- Pod-এর container-গুলো network namespace share করে; প্রয়োজন হলে volume mount করে file share করতে পারে।
 - Pod-এর lifecycle ও identity container-এর lifecycle থেকে আলাদা।
-- Standalone Pod replica count বজায় রাখে না।
+- Standalone Pod নিজে replica count বজায় রাখে না।
 - Application availability-এর জন্য শুধু container Running হওয়া যথেষ্ট নয়।
 
 ## Next Chapter
