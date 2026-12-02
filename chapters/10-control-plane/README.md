@@ -93,9 +93,11 @@ Deployment manifest-এ replicas: 3 থাকলে সেটি desired state�
 
 একটি controller loop:
 1. API থেকে resource state observe করে।
-2. Desired state-এর সঙ্গে তুলনা করে।
+2. Desired state-এর সঙ্গে actual state তুলনা করে।
 3. পার্থক্য থাকলে API-তে action নেয়।
 4. আবার observe করে।
+
+Desired state ও actual state-এর পার্থক্য কমিয়ে আনার এই চলমান প্রক্রিয়াকে **reconciliation** বলা হয়। Controller কোনো একবারের command চালিয়ে থেমে যায় না; বারবার reconcile করে, যতক্ষণ না actual state desired state-এর কাছাকাছি আসে বা কোনো বাধা থাকে.
 
 ~~~mermaid
 sequenceDiagram
