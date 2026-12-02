@@ -233,7 +233,7 @@ Pod-এর writable container filesystem স্থায়ী storage নয়। PV
 
 ## 5. PVC ও persistent data
 
-``pvc.yaml``:
+`pvc.yaml`:
 
 ```yaml
 apiVersion: v1
