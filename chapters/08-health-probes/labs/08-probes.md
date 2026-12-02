@@ -16,13 +16,9 @@ kubectl get namespace probe-lab
 
 Context **minikube** না হলে **kubectl config use-context minikube** চালাও। Node Ready না হলে থামো।
 
-Namespace **probe-lab** আগে থেকেই থাকলে resource inspect করো:
+Namespace **probe-lab** আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n probe-lab
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ~~~bash
 kubectl delete namespace probe-lab
@@ -94,7 +90,7 @@ Service-এর selector **app: web** label-যুক্ত Pod খুঁজে �
 
 ## 3. Startup probe failure তৈরি
 
-Startup probe-এর path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
+Deployment-এর Pod template patch করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod rollout শুরু হয়। পুরোনো Pod-গুলো replacement Ready না হওয়া পর্যন্ত traffic নিতে পারে। এবার Startup probe-এর path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
@@ -133,7 +129,7 @@ kubectl patch deployment web -n probe-lab --type=json \
 kubectl get pods -n probe-lab -w
 ~~~
 
-নতুন Pod-গুলোর Ready condition False হওয়া পর্যন্ত অপেক্ষা করো। পুরোনো Ready Pod rollout-এর সময় traffic নিতে পারে। Watch বন্ধ করতে Ctrl+C চাপো। এরপর:
+নতুন ReplicaSet-এর তৈরি হওয়া Pod-টির Ready condition False হওয়া পর্যন্ত অপেক্ষা করো। পুরোনো Ready Pod-গুলো rollout-এর সময় traffic নিতে পারে। Watch বন্ধ করতে Ctrl+C চাপো। এরপর:
 
 ~~~bash
 kubectl get pods -n probe-lab
@@ -158,7 +154,7 @@ kubectl get endpointslice -n probe-lab \
 
 ## 7. Liveness failure তৈরি
 
-Liveness path ভুল করে update করো:
+এবার Liveness path ভুল করে update করো। Deployment আবার নতুন Pod rollout করবে; নতুন Pod startup ও readiness pass করার পর liveness failure-এর কারণে container restart হবে:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
