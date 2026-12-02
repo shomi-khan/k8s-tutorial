@@ -48,13 +48,24 @@ architecture-lab
 
 এই context active না থাকলে পরের ধাপে যাওয়ার আগে অবশ্যই select করো। এতে lab-এর command default `minikube` profile বা অন্য কোনো cluster-এ চলে যাওয়ার ঝুঁকি কমবে।
 
-যদি তোমার machine-এ অন্য context active হয়ে যায়, পরের command চালানোর আগে সঠিক context select করো:
+এখন lab-এর জন্য context স্পষ্টভাবে select করো:
 
 ```bash
 kubectl config use-context architecture-lab
+kubectl config current-context
 ```
 
+দ্বিতীয় command-এর output `architecture-lab` না হলে পরের কোনো `kubectl` command চালিও না। এতে ভুল করে অন্য cluster inspect বা পরিবর্তন করার ঝুঁকি কমে।
+
 ## 3. Cluster ও Node inspect করো
+
+প্রথমে cluster-এর API Server endpoint দেখো:
+
+```bash
+kubectl cluster-info
+```
+
+এবার Node list দেখো:
 
 ```bash
 kubectl get nodes -o wide
@@ -107,25 +118,73 @@ kubectl get pods -n kube-system -o wide | grep -E 'kube-apiserver|etcd-|kube-con
 
 Minikube-এর default single-node cluster-এ Control Plane component এবং Node-level agent একই Minikube node container-এর ভিতরে থাকতে পারে। Logical role আলাদা হলেও physical machine/container আলাদা হওয়া বাধ্যতামূলক নয়।
 
-## 5. Minikube Node container-এর ভেতরে runtime inspect করো
+### এগুলো Static Pod কেন?
 
-Docker driver ব্যবহার করায় Minikube Node Docker container হিসেবে চলে। Docker থেকে সেগুলো দেখো:
+Minikube-এর এই kubeadm-ভিত্তিক setup-এ API Server, etcd, Scheduler ও Controller Manager সাধারণত **Static Pod** হিসেবে চলে। Static Pod-এর manifest Node-এর filesystem-এ থাকে। kubelet সেই manifest পড়ে Pod চালু রাখে; তাই এগুলো চালানোর জন্য আগে থেকে অন্য কোনো Deployment বা controller দরকার হয় না।
+
+চাইলে Node-এর manifest directory inspect করো:
+
+```bash
+minikube -p architecture-lab ssh -- sudo ls -1 /etc/kubernetes/manifests
+```
+
+এখানে Control Plane component-এর manifest file দেখতে পারো। Minikube version বা bootstrap configuration ভেদে path বা file-এর তালিকা বদলাতে পারে। Static Pod-এর lifecycle এই lab-এর scope-এর বাইরে।
+
+## 5. Docker Node আর Pod-এর container: দুইটি আলাদা layer
+
+Docker driver ব্যবহার করায় Minikube Node local machine-এর Docker Engine-এ একটি container হিসেবে চলে। কিন্তু এর অর্থ এই নয় যে Kubernetes-এর application container-গুলোও Docker Engine চালায়। Node-এর ভেতরে Kubernetes সাধারণত `containerd`-এর মতো CRI-compatible runtime ব্যবহার করে Pod-এর container চালায়।
+
+```mermaid
+flowchart TB
+    H["Host Machine"]
+    D["Docker Engine"]
+    N["Minikube Node Container"]
+    CR["containerd"]
+    P1["Pod A"]
+    P2["Pod B"]
+    C1["Application Container"]
+    C2["Application Container"]
+
+    H --> D
+    D --> N
+    N --> CR
+    CR --> P1
+    CR --> P2
+    P1 --> C1
+    P2 --> C2
+```
+
+অর্থাৎ Docker Engine Minikube Node container চালায়; Node-এর container runtime Kubernetes Pod-এর container চালায়। দুইটি আলাদা layer।
+
+প্রথমে Host-এর Docker Engine-এ Minikube Node container দেখো:
 
 ```bash
 docker ps --filter "name=architecture-lab"
 ```
 
-এবার Minikube-এর SSH command দিয়ে Node-এর container runtime-এ চলা container list দেখো:
+এবার Node-এর ভেতরে CRI runtime-এর Pod sandbox দেখো:
+
+```bash
+minikube -p architecture-lab ssh -- crictl pods
+```
+
+তারপর runtime-এ চলমান container দেখো:
 
 ```bash
 minikube -p architecture-lab ssh -- crictl ps
 ```
 
-এখানে Kubernetes system Pod-এর container-ও দেখতে পারবে। `kubectl get pods` API-level object দেখায়; `crictl ps` node-এর container runtime-এ চলা container দেখায়।
+তিনটি command-এর scope আলাদা:
 
-এ দুটি output একই abstraction level-এর নয়।
+| Command | কী দেখায় |
+|---|---|
+| `docker ps` | Host Docker Engine-এ চলা Minikube Node container |
+| `crictl pods` | Node-এর CRI runtime-এ থাকা Pod sandbox |
+| `crictl ps` | Node-এর CRI runtime-এ চলমান container |
 
-> যদি `crictl` command পাওয়া না যায়, Minikube node image বা runtime tooling-এর version ভিন্ন হতে পারে। সে ক্ষেত্রে আগের `kubectl` ও `docker ps` inspection দিয়েই lab-এর মূল লক্ষ্য পূরণ করা যাবে।
+আর `kubectl get pods -n kube-system` Kubernetes API Server-এর Pod object দেখায়। CRI Pod sandbox হলো runtime-level representation, Kubernetes API object নয়। সাধারণত একটি Kubernetes Pod-এর জন্য একটি sandbox থাকে, কিন্তু দুইটি output আলাদা abstraction layer থেকে আসে এবং তাদের নাম/তালিকা হুবহু একই হবে এমন ধরে নিও না।
+
+> যদি `crictl` command পাওয়া না যায়, Minikube node image বা runtime tooling-এর version ভিন্ন হতে পারে। সে ক্ষেত্রে `kubectl` ও `docker ps` দিয়ে lab-এর বাকি অংশ চালিয়ে যাও।
 
 ## 6. Node lease inspect করো
 
@@ -174,9 +233,11 @@ API Server-এর readiness check-এর ফলাফল দেখবে। স�
 2. Control Plane-এর কোন component-গুলো `kube-system` namespace-এ দেখা যাচ্ছে?
 3. System Pod-গুলো কোন Node-এ চলছে?
 4. Docker-এর কাছে Minikube Node কী হিসেবে দেখা যাচ্ছে?
-5. `kubectl get pods` ও `crictl ps` কী আলাদা তথ্য দেখাচ্ছে?
-6. Node-এর Lease object-এর নাম কী?
-7. API Server readiness endpoint কী ফল দিয়েছে?
+5. `docker ps`, `crictl pods` ও `crictl ps` কোন কোন layer-এর resource দেখাচ্ছে?
+6. `kubectl get pods`-এ দেখা একটি system Pod-এর সঙ্গে `crictl pods`-এ থাকা sandbox কীভাবে সম্পর্কিত? নাম ও তালিকা কি হুবহু এক?
+7. Node-এর Lease object-এর নাম কী?
+8. API Server readiness endpoint কী ফল দিয়েছে?
+9. Control Plane component-গুলো Static Pod হিসেবে কীভাবে চালু থাকে?
 
 একবারে একটি command চালাও এবং output পর্যবেক্ষণ করো। শুধু expected output copy করাই lab-এর উদ্দেশ্য নয়।
 
@@ -198,6 +259,8 @@ minikube delete -p architecture-lab
 - Control Plane-এর Pod এবং Node-level runtime container-এর মধ্যে সম্পর্ক কী?
 - API Server, etcd, Scheduler ও kubelet-এর দায়িত্ব কীভাবে আলাদা?
 - `kubectl` এবং `crictl` কেন ভিন্ন ধরনের তথ্য দেখায়?
+- Docker Engine-এর Minikube Node container এবং Node-এর `containerd` runtime-এর দায়িত্ব কীভাবে আলাদা?
+- Control Plane component-গুলো Static Pod হিসেবে কীভাবে চলে?
 - Control Plane component-এর নাম `kube-system` namespace-এ দেখা গেলেই কি সব cluster-এ একই deployment topology থাকবে?
 
 পরের chapter-এ আমরা Pod-এর ভেতরের structure, shared network namespace, container relationship এবং lifecycle নিয়ে কাজ করব।
