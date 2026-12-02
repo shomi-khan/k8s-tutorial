@@ -68,16 +68,16 @@ kubectl get ingressclass
 
 ~~~bash
 kubectl create namespace bytebistro --dry-run=client -o yaml | kubectl apply -f -
-kubectl create deployment frontend --image=kicbase/echo-server:1.0 -n bytebistro
-kubectl create deployment backend --image=kicbase/echo-server:1.0 -n bytebistro
-kubectl expose deployment frontend --name=frontend --port=80 --target-port=8080 -n bytebistro
-kubectl expose deployment backend --name=backend --port=80 --target-port=8080 -n bytebistro
+kubectl create deployment frontend --image=traefik/whoami:v1.11.0 -n bytebistro
+kubectl create deployment backend --image=traefik/whoami:v1.11.0 -n bytebistro
+kubectl expose deployment frontend --name=frontend --port=80 --target-port=80 -n bytebistro
+kubectl expose deployment backend --name=backend --port=80 --target-port=80 -n bytebistro
 kubectl rollout status deployment/frontend -n bytebistro --timeout=120s
 kubectl rollout status deployment/backend -n bytebistro --timeout=120s
 kubectl get pods,services -n bytebistro
 ~~~
 
-দুটি Service-ই ClusterIP। External traffic প্রথমে Traefik controller-এ আসবে; Traefik rule অনুযায়ী Service-গুলোর দিকে route করবে। এখানে echo server ব্যবহার করছি, যাতে response দেখে কোন application request পেয়েছে বোঝা যায়।
+দুটি Service-ই ClusterIP। External traffic প্রথমে Traefik controller-এ আসবে; Traefik rule অনুযায়ী Service-গুলোর দিকে route করবে। এখানে whoami server ব্যবহার করছি, যাতে response দেখে কোন application request পেয়েছে বোঝা যায়।
 
 ## 4. Ingress Resource তৈরি করো
 
