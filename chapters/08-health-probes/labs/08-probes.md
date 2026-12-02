@@ -85,7 +85,7 @@ Apply করো:
 
 ~~~bash
 kubectl apply -f probe-demo.yaml
-kubectl rollout status deployment/web -n probe-lab
+kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl expose deployment web --name=web --port=80 --target-port=80 -n probe-lab
 kubectl get pods,services -n probe-lab
 ~~~
@@ -117,7 +117,7 @@ Startup probe fail থাকা অবস্থায় readiness ও liveness pro
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/path","value":"/"}]'
-kubectl rollout status deployment/web -n probe-lab
+kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl get pods -n probe-lab
 ~~~
 
@@ -148,7 +148,7 @@ EndpointSlice-এর **conditions.ready** field দেখো। Readiness fail �
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
-kubectl rollout status deployment/web -n probe-lab
+kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl get pods -n probe-lab
 kubectl get endpointslice -n probe-lab \
   -l kubernetes.io/service-name=web -o yaml
@@ -180,7 +180,7 @@ Liveness failure container restart trigger করে। Readiness failure-এর
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/path","value":"/"}]'
-kubectl rollout status deployment/web -n probe-lab
+kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl get pods -n probe-lab
 ~~~
 
@@ -188,6 +188,7 @@ kubectl get pods -n probe-lab
 
 ~~~bash
 kubectl delete namespace probe-lab
+kubectl wait --for=delete namespace/probe-lab --timeout=60s
 kubectl get namespace probe-lab
 ~~~
 
