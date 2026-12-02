@@ -4,9 +4,9 @@
 
 ## ByteBistro-র incident
 
-Lunch rush-এ নতুন order worker replica তৈরি হয়েছে, কিন্তু একটি Pod Pending। আমরা প্রথমে একটি valid worker চালাব, তারপর ভুল Node selector দিয়ে একই failure পুনরায় তৈরি করব। Scheduler Events থেকে কারণ বের করে configuration ঠিক করব।
+Lunch rush-এ order worker-এর নতুন replica তৈরি হয়েছে, কিন্তু একটি Pod `Pending` অবস্থায় আছে। প্রথমে সঠিক configuration দিয়ে worker চালাব। এরপর ভুল Node selector দিয়ে ইচ্ছাকৃতভাবে একই সমস্যা তৈরি করব, Scheduler-এর Events থেকে কারণ খুঁজে বের করব এবং configuration ঠিক করব।
 
-এই lab-এ Minikube Node-এ একটি dedicated label, Deployment-এ resource requests/limits ও nodeSelector ব্যবহার করব।
+এই Lab-এ Minikube Node-এ একটি আলাদা label যোগ করব। Deployment-এ resource request, limit এবং `nodeSelector` ব্যবহার করে Pod placement পরীক্ষা করব।
 
 > **Safety:** Lab resource থাকবে `scheduling-lab` Namespace-এ। Node-এ শুধু এই Lab-এর জন্য `bytebistro_scheduling` label যোগ হবে এবং cleanup-এ সেটি remove করা হবে। এই label আগে থেকে থাকলে Lab শুরু কোরো না। অন্য কোনো Node label পরিবর্তন কোরো না। Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর resource নয়।
 
@@ -46,14 +46,14 @@ echo "$NODE"
 kubectl get node "$NODE" --show-labels
 ~~~
 
-এই Lab-এর label আগে থেকেই আছে কি না পরীক্ষা করো:
+Node-এ এই Lab-এর জন্য নির্ধারিত label আগে থেকেই আছে কি না পরীক্ষা করো:
 
 ~~~bash
 EXISTING_LABEL=$(kubectl get node "$NODE" -o jsonpath='{.metadata.labels.bytebistro_scheduling}')
 echo "$EXISTING_LABEL"
 ~~~
 
-যদি `EXISTING_LABEL` খালি না হয়, থামো। Label-টি অন্য কাজের হতে পারে, তাই overwrite বা delete কোরো না। যদি নিশ্চিত হও এটি আগের interrupted Lab run-এর leftover label, তাহলে শুধু এই Lab-এর label remove করো:
+যদি `EXISTING_LABEL`-এ কোনো value থাকে, থামো। Label-টি অন্য কোনো কাজের জন্য ব্যবহৃত হতে পারে। তাই যাচাই না করে overwrite বা delete কোরো না। যদি নিশ্চিত হও এটি আগের interrupted Lab run-এর leftover label, তাহলে শুধু এই Lab-এর label remove করো:
 
 ~~~bash
 kubectl label node "$NODE" bytebistro_scheduling-
@@ -68,7 +68,7 @@ kubectl label node "$NODE" bytebistro_scheduling=general
 kubectl get nodes --show-labels
 ~~~
 
-এই label শুধু Lab-এর Node placement experiment-এর জন্য।
+এই label শুধু Lab-এর Node placement experiment-এ ব্যবহার হবে। অন্য কোনো কাজে এটি ব্যবহার কোরো না।
 
 ## 4. Deployment schedule করো
 
@@ -119,7 +119,7 @@ kubectl get pods -n scheduling-lab -o wide
 kubectl describe node "$NODE"
 ~~~
 
-Pod কোন Node-এ schedule হয়েছে এবং Node-এর Allocated resources অংশে requests কীভাবে যোগ হয়েছে দেখো। দুইটি Pod-এর মোট CPU request 200m এবং memory request 128Mi।
+Pod দুটি কোন Node-এ schedule হয়েছে, তা `NODE` column-এ দেখো। `describe node` output-এর `Allocated resources` অংশে request-গুলো কীভাবে যোগ হয়েছে, সেটিও দেখো। দুইটি Pod-এর মোট CPU request `200m` এবং memory request `128Mi`।
 
 ## 5. ভুল selector দিয়ে Pending তৈরি করো
 
@@ -154,7 +154,7 @@ kubectl describe pod impossible-placement -n scheduling-lab
 kubectl get events -n scheduling-lab --sort-by=.metadata.creationTimestamp
 ~~~
 
-Scheduler Events-এ দেখবে কোনো Node-এর `bytebistro_scheduling=gpu-only` label নেই, তাই Pod schedule করা যাচ্ছে না।
+Scheduler Events-এ এমন message দেখতে পাবে যে `bytebistro_scheduling=gpu-only` শর্ত পূরণ করে এমন কোনো Node নেই। তাই Pod schedule করা যাচ্ছে না।
 
 ## 6. Selector-এর শর্ত পূরণ করো
 
@@ -169,7 +169,7 @@ Pod schedule হলে watch বন্ধ করো। এবার Node label �
 kubectl label node "$NODE" bytebistro_scheduling=general --overwrite
 ~~~
 
-লক্ষ করো, আগে থেকে চলমান Deployment Pod-গুলো Node label বদলানোর কারণে evict হয়নি। Node selector scheduling-এর সময় পরীক্ষা করা হয়; এটি চলমান Pod-কে label পরিবর্তনের পর স্বয়ংক্রিয়ভাবে সরায় না।
+খেয়াল করো, Node-এর label বদলানোর পরও আগে থেকে চলমান Deployment Pod-গুলো সরানো হয়নি। কারণ `nodeSelector` Pod schedule করার সময় পরীক্ষা করা হয়। পরে Node-এর label বদলালে চলমান Pod স্বয়ংক্রিয়ভাবে অন্য Node-এ সরে যায় না।
 
 ## 7. Resource request-এর কারণে Pending তৈরি করো
 
@@ -194,7 +194,7 @@ spec:
           memory: 32Mi
 ~~~
 
-`cpu: "100"` মানে 100 CPU core request। Minikube Node-এ এত Allocatable CPU নেই, তাই Pod schedule হওয়ার কথা নয়।
+`cpu: "100"` মানে 100টি CPU core request করা হয়েছে। একটি সাধারণ Minikube Node-এর Allocatable CPU এর চেয়ে অনেক কম, তাই এই Pod schedule হওয়ার কথা নয়।
 
 Apply ও inspect করো:
 
@@ -211,7 +211,7 @@ kubectl get events -n scheduling-lab --sort-by=.metadata.creationTimestamp
 kubectl delete pod cpu-hungry -n scheduling-lab
 ~~~
 
-Events-এ `Insufficient cpu` খুঁজে দেখো। এটি দেখায় Scheduler actual CPU usage নয়, declared request ও Node-এর Allocatable capacity বিবেচনা করে।
+Events-এ `Insufficient cpu` message খুঁজে দেখো। এটি বোঝায়, Scheduler placement-এর সময় actual CPU usage নয়, Pod-এর declared request এবং Node-এর Allocatable capacity বিবেচনা করে।
 
 ## 8. Resource request ও actual usage
 
@@ -220,7 +220,7 @@ kubectl get pods -n scheduling-lab
 kubectl describe node "$NODE"
 ~~~
 
-Node-এর Allocatable ও Allocated resources অংশ তুলনা করো। Request হলো scheduling-এর input; এটি actual CPU usage বা guaranteed dedicated core নয়। Limit হলো runtime enforcement boundary।
+Node-এর Allocatable ও Allocated resources অংশ তুলনা করো। Request Scheduler-কে Pod placement-এর হিসাব করতে সাহায্য করে। এটি actual CPU usage নয় এবং dedicated CPU core পাওয়ার নিশ্চয়তাও দেয় না। Limit container চলার সময় resource usage-এর সীমা নির্ধারণ করে।
 
 ঐচ্ছিকভাবে metrics-server enable থাকলে:
 
@@ -238,7 +238,7 @@ kubectl delete namespace scheduling-lab
 kubectl wait --for=delete namespace/scheduling-lab --timeout=60s
 ~~~
 
-তারপর শুধু Lab-এর dedicated label remove করো। নতুন terminal-এ cleanup করলে Node name আবার বের করো:
+এরপর Node থেকে শুধু এই Lab-এর label-টি সরিয়ে ফেলো। অন্য terminal থেকে cleanup করলে Node-এর নাম আবার বের করে নাও:
 
 ~~~bash
 NODE=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
