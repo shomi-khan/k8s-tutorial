@@ -16,7 +16,7 @@ Helper-টি যদি আলাদা machine বা আলাদা Pod-এ �
 
 ## 1. Container থাকলে Pod কেন?
 
-Chapter 01-এ আমরা একটি NGINX container-কে Pod-এর মধ্যে চালিয়েছি। প্রশ্ন হলো, Kubernetes সরাসরি container-কে deployable unit বানাল না কেন?
+Chapter 01-এ আমরা একটি whoami server container-কে Pod-এর মধ্যে চালিয়েছি। প্রশ্ন হলো, Kubernetes সরাসরি container-কে deployable unit বানাল না কেন?
 
 একটি container application process ও তার filesystem/runtime environment দেয়। কিন্তু বাস্তব application-এ কখনো একাধিক closely related process একসঙ্গে কাজ করে। তাদের একই network identity, shared file বা lifecycle boundary দরকার হতে পারে।
 
@@ -71,7 +71,7 @@ metadata:
 spec:
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       ports:
         - name: http
           containerPort: 80
@@ -79,7 +79,7 @@ spec:
 
 এখানে `metadata.name` Pod-এর নাম, `namespace` resource-টিকে আলাদা group-এ রাখে এবং `labels` key-value metadata দেয়। `spec.containers` বলে কোন image থেকে container চালাতে হবে।
 
-`spec` হলো desired configuration; `status` হলো observed information। যেমন তুমি `spec`-এ NGINX image চেয়েছ, কিন্তু image pull ব্যর্থ হলে `status`-এ container এখনো চালু হয়নি দেখা যাবে। Status হাতে edit করে application চালু করা যায় না।
+`spec` হলো desired configuration; `status` হলো observed information। যেমন তুমি `spec`-এ whoami server image চেয়েছ, কিন্তু image pull ব্যর্থ হলে `status`-এ container এখনো চালু হয়নি দেখা যাবে। Status হাতে edit করে application চালু করা যায় না।
 
 ## 4. Pod তৈরি হলে কী ঘটে?
 
@@ -129,7 +129,7 @@ spec:
       emptyDir: {}
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       volumeMounts:
         - name: shared-data
           mountPath: /usr/share/nginx/html/shared
