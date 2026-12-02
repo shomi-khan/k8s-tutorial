@@ -220,7 +220,7 @@ minikube tunnel
 kubectl get service backend-loadbalancer -n networking-lab
 ~~~
 
-`EXTERNAL-IP` Pending থেকে address-এ পরিবর্তিত হলে request পাঠাও:
+`EXTERNAL-IP` Pending থেকে address-এ পরিবর্তিত হলে request পাঠাও। Address assign হতে কিছু সময় লাগতে পারে, তাই কয়েকবার status check করো:
 
 ~~~bash
 LB_IP=$(kubectl get service backend-loadbalancer -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
@@ -246,6 +246,8 @@ Namespace `Terminating` থাকলে কিছুক্ষণ অপেক্
 ~~~bash
 kubectl get namespace networking-lab
 ~~~
+
+যদি `minikube service --url` বা `minikube tunnel` আলাদা terminal-এ চালু রেখে থাকো, lab শেষে সেই process-ও `Ctrl+C` দিয়ে বন্ধ করো।
 
 ## নিজেকে যাচাই করো
 
