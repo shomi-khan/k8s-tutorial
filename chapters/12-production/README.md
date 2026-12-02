@@ -17,6 +17,8 @@ Production readiness মানে অনেক YAML যোগ করা নয়�
 
 **SLI (Service Level Indicator)** হলো reliability মাপার metric, যেমন successful request ratio বা latency percentile। **SLO (Service Level Objective)** হলো সেই metric-এর target। **SLA** হলো customer-এর সঙ্গে service commitment, অনেক সময় contractual consequence-সহ।
 
+উদাহরণ: ByteBistro ঠিক করল, এক মাসে successful request ratio কমপক্ষে 99.9% রাখতে হবে। এটি SLO; successful request ratio হলো SLI। Target-এর বাইরে যতটুকু failure অনুমোদিত, সেটিই error budget। Error budget শেষ হয়ে গেলে নতুন feature release-এর চেয়ে reliability improvement-কে অগ্রাধিকার দেওয়া যুক্তিযুক্ত হতে পারে। SLA-তে একই target customer-এর সঙ্গে contractual commitment হতে পারে, যেখানে breach হলে নির্দিষ্ট consequence থাকে।
+
 Availability শুধু Pod count নয়। Database, DNS, Load Balancer, network, external dependency এবং application correctness সবই end-to-end reliability-তে প্রভাব ফেলে।
 
 ## 2. Replica ও failure domain
@@ -118,6 +120,8 @@ Kubernetes core metrics ও event দেয়, কিন্তু production obser
 ## 8. Backup ও disaster recovery
 
 PVC থাকলেই backup হয় না। Persistent storage disk loss, accidental deletion, ransomware বা logical corruption থেকে data নিজে রক্ষা করে না।
+
+ধরো ByteBistro-র RPO 15 মিনিট এবং RTO 1 ঘণ্টা। এর অর্থ incident হলে সর্বোচ্চ 15 মিনিটের data loss গ্রহণযোগ্য, আর service 1 ঘণ্টার মধ্যে ফিরিয়ে আনতে হবে। Backup frequency, point-in-time recovery এবং restore procedure এই objective পূরণ করতে হবে।
 
 Database-এর জন্য:
 - Application-consistent backup ও restore পরীক্ষা।
