@@ -134,7 +134,7 @@ Diagram-টি ইচ্ছাকৃতভাবে simplified। বাস্�
 
 ## 7. Lab: প্রথম Application চালাও
 
-[Lab 01: ByteBistro-এর প্রথম Kubernetes workload](labs/01-inspect-cluster.md)
+[Lab 01: ByteBistro-এর প্রথম Kubernetes workload](labs/01-first-workload.md)
 
 Lab-এ তুমি:
 1. Minikube context যাচাই করবে।
