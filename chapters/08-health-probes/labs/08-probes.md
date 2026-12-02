@@ -170,7 +170,7 @@ Liveness probe প্রতি 10 সেকেন্ডে পরীক্ষা
 
 ~~~bash
 kubectl describe pods -n probe-lab
-kubectl get pods -n probe-lab -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount
+kubectl get pods -n probe-lab -o 'custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount'
 ~~~
 
 Liveness failure container restart trigger করে। Readiness failure-এর মতো শুধু endpoint eligibility সরায় না।
