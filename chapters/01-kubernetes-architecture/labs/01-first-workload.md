@@ -6,7 +6,7 @@
 
 Developer-এর laptop-এ menu web container চলছে, কিন্তু team-এর অন্য engineer-রা একইভাবে environment তৈরি করতে পারছে না। হাতে-কলমে একটি repeatable Kubernetes workload তৈরি করে দেখি, manifest থেকে running Pod পর্যন্ত কী ঘটে।
 
-এই lab-এ Minikube cluster-এ আলাদা Namespace ও NGINX Pod তৈরি করব। এরপর Pod status, Events ও HTTP response inspect করব।
+এই lab-এ Minikube cluster-এ আলাদা Namespace ও whoami server Pod তৈরি করব। এরপর Pod status, Events ও HTTP response inspect করব।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab-এর Namespace হলো `bytebistro-ch01`। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না। Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর Pod নয়।
 
@@ -65,7 +65,7 @@ metadata:
 spec:
   containers:
     - name: web
-      image: nginx:1.27
+      image: traefik/whoami:v1.11.0
       ports:
         - name: http
           containerPort: 80
@@ -76,7 +76,7 @@ Manifest-এ দুটি object আছে। প্রথমটি Namespace �
 
 Pod specification-এ image, label ও container port declare করা হয়েছে। Label হলো key-value metadata, যা পরে Service ও controller-কে Pod খুঁজে পেতে সাহায্য করে। এই Lab-এ label-টি inspect করব; Service-এর সঙ্গে এর ব্যবহার Chapter 04-তে শিখব।
 
-`containerPort: 80` manifest-এ ঘোষণা করে যে container-এর application port 80 ব্যবহার করার কথা। এটি NGINX-কে port 80-এ listen করায় না; NGINX image-এর নিজস্ব configuration-ই listening port নির্ধারণ করে। এই field নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access এবং Service-এর `targetPort` Chapter 04-তে শিখব।
+`containerPort: 80` manifest-এ ঘোষণা করে যে container-এর application port 80 ব্যবহার করার কথা। এটি whoami server-কে port 80-এ listen করায় না; whoami server image-এর নিজস্ব configuration-ই listening port নির্ধারণ করে। এই field নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access এবং Service-এর `targetPort` Chapter 04-তে শিখব।
 
 ## 4. Apply এবং observe
 
@@ -138,7 +138,7 @@ Pod IP ও stable Service discovery Chapter 04-তে বিস্তারি�
 
 আগে অনুমান করো, তারপর পরীক্ষা করো:
 
-1. `containerPort` value 80 থেকে 8080 করলে NGINX কি নিজে 8080-এ listen করবে? কেন?
+1. `containerPort` value 80 থেকে 8080 করলে whoami server কি নিজে 8080-এ listen করবে? কেন?
 2. `kubectl get pods -n bytebistro-ch01` আর `kubectl get pods -A`-এর পার্থক্য কী?
 3. `kubectl describe`-এর Events থেকে Pod তৈরি হওয়ার ধাপগুলো খুঁজে দেখো।
 4. Pod Ready হওয়ার আগে HTTP request পাঠালে কী হতে পারে?
