@@ -100,7 +100,7 @@ API access দরকার না হলে token auto-mount বন্ধ রা
 
 - Application Pod-কে cluster-admin দেবে না।
 - Namespace অনুযায়ী permission সীমিত করো।
-- Secret access আলাদা permission হিসেবে বিবেচনা করো।
+- Secret access আলাদা permission হিসেবে বিবেচনা করো। তবে শুধু `get secrets` permission না দিলেই Secret পুরোপুরি সুরক্ষিত হয় না: কোনো user যদি Pod create করতে বা Deployment update করতে পারে, সে একই Namespace-এর Secret Pod-এ mount করে data পড়ার চেষ্টা করতে পারে। আবার Secret-সহ চলা Pod-এ `exec` permission থাকলেও data প্রকাশ পেতে পারে। তাই workload create/update ও Pod exec permission-ও carefully সীমিত করো।
 - প্রয়োজন নেই এমন ServiceAccount token mount কোরো না।
 - Container security context-এ non-root user, read-only filesystem, dropped capabilities বিবেচনা করো।
 - NetworkPolicy দিয়ে workload-to-workload traffic সীমিত করো।
