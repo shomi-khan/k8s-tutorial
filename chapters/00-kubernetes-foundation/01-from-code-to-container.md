@@ -10,7 +10,7 @@
 
 Language অনুযায়ী execution-এর পদ্ধতি আলাদা হতে পারে। Go-এর source code সাধারণত build করে executable তৈরি করা হয়। Python-এর ক্ষেত্রে Python interpreter source code execute করে।
 
-**Program** বলতে এখানে computer-কে কাজ করানোর নির্দেশনা বা executable application বোঝাচ্ছি। Program execute হলে Operating System তার জন্য একটি **process** তৈরি করে।
+**Program** হলো computer-কে কাজ করানোর নির্দেশনার সমষ্টি। Build করা program-এর executable file সরাসরি চালানো যায়; Python-এর মতো ক্ষেত্রে interpreter source code বা bytecode execute করে। Program execute হলে Operating System তার জন্য একটি **process** তৈরি করে।
 
 সহজ করে:
 
