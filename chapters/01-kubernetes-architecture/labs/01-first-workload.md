@@ -39,7 +39,7 @@ kubectl get namespace bytebistro-ch01
 kubectl get all,configmap,secret,pvc,serviceaccount -n bytebistro-ch01
 ~~~
 
-এই Namespace-এ অন্য কাজের resource থাকলে Lab চালিও না। যদি এটি আগের run-এর Namespace হয় এবং output-এ শুধু এই Lab-এর resource থাকে, তাহলে আগের run সরিয়ে নতুন করে শুরু করো:
+যদি output-এ অন্য কাজের resource থাকে, Lab চালিও না এবং Namespace delete কোরো না। কেবল তখনই নিচের cleanup command চালাবে, যখন নিশ্চিত হয়েছ Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল এবং এতে অন্য কোনো প্রয়োজনীয় resource নেই:
 
 ~~~bash
 kubectl delete namespace bytebistro-ch01
@@ -124,7 +124,7 @@ HTTP response পাওয়া উচিত। কাজ শেষে port-forwar
 
 ~~~bash
 kubectl get pod menu-web -n bytebistro-ch01 -o yaml
-kubectl get pod menu-web -n bytebistro-ch01 -o jsonpath='{.metadata.uid}{"\\n"}{.status.podIP}{"\\n"}{.spec.nodeName}{"\\n"}'
+kubectl get pod menu-web -n bytebistro-ch01 -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}{.spec.nodeName}{"\n"}'
 kubectl get nodes -o wide
 ~~~
 
