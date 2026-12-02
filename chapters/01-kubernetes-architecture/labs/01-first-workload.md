@@ -74,6 +74,8 @@ EOF
 
 Manifest-এ দুটি Kubernetes object আছে। প্রথম object-টি Namespace তৈরি করে। দ্বিতীয় object-টি সেই Namespace-এর মধ্যে Pod তৈরি করে। YAML-এর `---` চিহ্ন একাধিক document আলাদা করে।
 
+প্রথম object-এ `apiVersion: v1` বলে core API group-এর version ব্যবহার হচ্ছে, আর `kind: Namespace` বলে Namespace object তৈরি হবে। `metadata.name` হলো Namespace-এর নাম। দ্বিতীয় object-এ `kind: Pod`; `metadata.name` Pod-এর নাম এবং `metadata.namespace` বলে Pod-টি কোন Namespace-এ থাকবে। `metadata.labels`-এ `app: menu-web` একটি key-value label। `spec`-এর মধ্যে Pod-এর desired configuration থাকে, আর `containers` list-এ container-এর নাম ও image দেওয়া হয়েছে। YAML-এর indentation দেখে বোঝো কোন field কোন object-এর অংশ।
+
 Pod specification-এ image, label ও container port declare করা হয়েছে। Label হলো key-value metadata, যা পরে Service ও controller-কে Pod খুঁজে পেতে সাহায্য করে। এই Lab-এ label-টি inspect করব; Service-এর সঙ্গে এর ব্যবহার Chapter 04-তে শিখব।
 
 `containerPort: 80` manifest-এ ঘোষণা করে যে container-এর application port 80 ব্যবহার করার কথা। এটি whoami server-কে port 80-এ listen করায় না; whoami server image-এর নিজস্ব configuration-ই listening port নির্ধারণ করে। এই field নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access এবং Service-এর `targetPort` Chapter 04-তে শিখব।
@@ -86,6 +88,8 @@ kubectl get namespace bytebistro-ch01
 kubectl get pods -n bytebistro-ch01 -o wide
 kubectl describe pod menu-web -n bytebistro-ch01
 ~~~
+
+Command-এ `-f` মানে file: Kubernetes-কে এই YAML manifest পড়তে বলছে। `-n` মানে Namespace: কোন Namespace-এ Pod খুঁজবে তা নির্দিষ্ট করছে। `-o wide` মানে output-এর অতিরিক্ত column দেখাবে, যেমন Pod IP ও Node। এগুলো `kubectl`-এর option বা flag; YAML-এর অংশ নয়।
 
 প্রথমবার image download করতে কিছুটা সময় লাগতে পারে। Pod `Ready` না হওয়া পর্যন্ত অপেক্ষা করো:
 
