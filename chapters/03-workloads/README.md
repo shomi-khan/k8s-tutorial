@@ -188,6 +188,8 @@ Rolling update কতগুলো অতিরিক্ত Pod তৈরি ক�
 - **maxSurge:** Desired replica count-এর বাইরে rollout চলাকালে সর্বোচ্চ কতটি অতিরিক্ত Pod তৈরি করা যাবে।
 - **maxUnavailable:** Rollout চলাকালে desired replica count-এর তুলনায় সর্বোচ্চ কতটি Pod unavailable থাকতে পারবে।
 
+দুটির value integer অথবা percentage হতে পারে। যেমন `maxSurge: 25%` হলে desired replica count-এর এক-চতুর্থাংশের কাছাকাছি অতিরিক্ত Pod তৈরি করা যায়; Kubernetes integer rounding rule ব্যবহার করে। `maxSurge` ও `maxUnavailable` দুটোই 0 করা যায় না।
+
 যেমন তিনটি replica-র Deployment-এ `maxSurge: 1` ও `maxUnavailable: 0` হলে rollout-এর সময় একটি অতিরিক্ত Pod তৈরি করা যাবে, কিন্তু Deployment ইচ্ছাকৃতভাবে available Pod-এর সংখ্যা তিনের নিচে নামাবে না। নতুন Pod available না হলে rollout আটকে থাকতে পারে। এর জন্য Node-এ অতিরিক্ত resource capacity-ও দরকার।
 
 Image update করতে:
