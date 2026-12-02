@@ -4,7 +4,7 @@
 
 ## ByteBistro-র সমস্যা
 
-Developer-এর laptop-এ menu web container চলছে, কিন্তু team-এর অন্য engineer-রা একইভাবে environment তৈরি করতে পারছে না। হাতে-কলমে একটি repeatable Kubernetes workload তৈরি করে দেখি, manifest থেকে running Pod পর্যন্ত কী ঘটে।
+Developer-এর laptop-এ menu web container চলছে, কিন্তু team-এর অন্য engineer-রা একইভাবে environment তৈরি করতে পারছে না। হাতে-কলমে একটি Kubernetes workload তৈরি করে দেখি, manifest জমা দেওয়ার পর কীভাবে একটি Pod running অবস্থায় পৌঁছায়।
 
 এই lab-এ Minikube cluster-এ আলাদা Namespace ও whoami server Pod তৈরি করব। এরপর Pod status, Events ও HTTP response inspect করব।
 
@@ -18,7 +18,7 @@ kubectl config current-context
 kubectl get nodes
 ~~~
 
-Minikube cluster চালু থাকতে হবে এবং Node `Ready` হতে হবে। Minikube বা kubectl install না থাকলে repository root-এর [Learning environment](../../../README.md#learning-environment) অংশ অনুসরণ করো। Cluster বন্ধ থাকলে `minikube start --driver=docker` চালাও।
+Minikube cluster চালু থাকতে হবে এবং Node-এর status `Ready` হতে হবে। Minikube বা kubectl install না থাকলে repository root-এর [Learning environment](../../../README.md#learning-environment) অংশ অনুসরণ করো। Cluster বন্ধ থাকলে `minikube start --driver=docker` চালাও।
 
 Context `minikube` না হলে:
 
@@ -35,7 +35,7 @@ Output `minikube` না হলে থামো।
 kubectl get namespace bytebistro-ch01
 ~~~
 
-যদি Namespace পাওয়া যায়, থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` দেখে সিদ্ধান্ত নিও না, কারণ ওই command সব ধরনের namespaced resource দেখায় না।
+যদি Namespace-টি আগে থেকেই থাকে, এখানে থামো। এটি আগেরবার Lab চালানোর পর থেকে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, আগে নিশ্চিত হও। শুধু `kubectl get all` দেখে সিদ্ধান্ত নিও না, কারণ ওই command সব ধরনের namespaced resource দেখায় না।
 
 যদি নিশ্চিত হও যে Namespace-টি কেবল এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই নিচের command দিয়ে পরিষ্কার করতে পারো:
 
@@ -72,7 +72,7 @@ spec:
 EOF
 ~~~
 
-Manifest-এ দুটি object আছে। প্রথমটি Namespace তৈরি করে, দ্বিতীয়টি সেই Namespace-এর মধ্যে Pod তৈরি করে। `---` YAML document আলাদা করে।
+Manifest-এ দুটি Kubernetes object আছে। প্রথম object-টি Namespace তৈরি করে। দ্বিতীয় object-টি সেই Namespace-এর মধ্যে Pod তৈরি করে। YAML-এর `---` চিহ্ন একাধিক document আলাদা করে।
 
 Pod specification-এ image, label ও container port declare করা হয়েছে। Label হলো key-value metadata, যা পরে Service ও controller-কে Pod খুঁজে পেতে সাহায্য করে। এই Lab-এ label-টি inspect করব; Service-এর সঙ্গে এর ব্যবহার Chapter 04-তে শিখব।
 
@@ -87,7 +87,7 @@ kubectl get pods -n bytebistro-ch01 -o wide
 kubectl describe pod menu-web -n bytebistro-ch01
 ~~~
 
-প্রথমবার image download হতে সময় লাগতে পারে। Pod Ready না হওয়া পর্যন্ত অপেক্ষা করো:
+প্রথমবার image download করতে কিছুটা সময় লাগতে পারে। Pod `Ready` না হওয়া পর্যন্ত অপেক্ষা করো:
 
 ~~~bash
 kubectl wait --for=condition=Ready pod/menu-web -n bytebistro-ch01 --timeout=120s
@@ -100,17 +100,17 @@ Event দেখো:
 kubectl get events -n bytebistro-ch01 --sort-by=.metadata.creationTimestamp
 ~~~
 
-Pod Pending বা ImagePullBackOff হলে `describe` output-এর Events অংশ দেখো। Pending মানে Pod এখনো চালু হওয়ার জন্য প্রয়োজনীয় ধাপ শেষ করেনি। ImagePullBackOff মানে Kubernetes image download করতে পারছে না এবং retry করছে। `kubectl wait` timeout হলে সেটি নিজে থেকে Pod-এর কারণ জানায় না; `describe` ও Events দিয়ে কারণ খুঁজে বের করো।
+Pod-এর status `Pending` বা `ImagePullBackOff` হলে `describe` command-এর output-এর Events অংশ দেখো। `Pending` মানে Pod এখনো চালু হওয়ার আগের প্রয়োজনীয় ধাপগুলো পার হতে পারেনি। `ImagePullBackOff` মানে Kubernetes image download করতে পারেনি এবং কিছুক্ষণ পর আবার চেষ্টা করবে। `kubectl wait` timeout হলে সেটি শুধু জানায় যে নির্ধারিত সময়ের মধ্যে Pod Ready হয়নি। কেন হয়নি, তা `describe` ও Events দেখে খুঁজে বের করো।
 
 ## 5. Application-এ request পাঠাও
 
-একটি terminal-এ port-forward চালাও:
+একটি terminal খোলা রেখে সেখানে port-forward command চালাও:
 
 ~~~bash
 kubectl port-forward pod/menu-web 8080:80 -n bytebistro-ch01
 ~~~
 
-এই command তোমার local machine-এর port 8080-কে Pod-এর port 80-এর সঙ্গে সাময়িকভাবে forward করে। Command চলমান থাকা অবস্থায় অন্য terminal-এ:
+এই command তোমার local machine-এর port `8080` থেকে Pod-এর port `80`-এ সাময়িক connection তৈরি করে। Command-টি চলতে দাও। এবার অন্য terminal খুলে চালাও:
 
 ~~~bash
 curl -I http://localhost:8080
@@ -129,7 +129,7 @@ kubectl get nodes -o wide
 এখানে Pod-এর UID, IP এবং কোন Node-এ schedule হয়েছে তা দেখবে।
 
 - **UID:** এই Pod object-এর unique identity। একই নামের নতুন Pod তৈরি হলেও UID আলাদা হবে।
-- **Pod IP:** Cluster-এর ভিতরে Pod-কে address করার IP। এটি স্থায়ী ধরে application configuration-এ hard-code করা উচিত নয়।
+- **Pod IP:** Cluster-এর ভেতরে Pod-কে address করার IP। Pod replace হলে এই IP বদলে যেতে পারে। তাই application configuration-এ এটি স্থায়ী ধরে hard-code কোরো না।
 - **Node name:** Scheduler Pod-টিকে যে Node-এ assign করেছে।
 
 Pod IP ও stable Service discovery Chapter 04-তে বিস্তারিত শিখব।
@@ -152,7 +152,7 @@ kubectl wait --for=delete namespace/bytebistro-ch01 --timeout=60s
 kubectl get namespace bytebistro-ch01
 ~~~
 
-এই Namespace-এ Lab-এর বাইরে অন্য কোনো resource না থাকলেই কেবল delete করবে। Namespace delete করলে এর সব namespaced resource-ও delete হবে। Delete request দেওয়ার পর Kubernetes cleanup শেষ করতে কিছু সময় নিতে পারে, তাই `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালিয়ে যাওয়ার বদলে আগে cleanup কেন আটকে আছে তা খুঁজে বের করো।
+এই Namespace-এ Lab-এর বাইরের কোনো প্রয়োজনীয় resource না থাকলেই কেবল delete করবে। Namespace delete করলে এর ভেতরের সব namespaced resource-ও মুছে যাবে। Delete request দেওয়ার পর Namespace-এর ভেতরের resource সরাতে Kubernetes-এর কিছু সময় লাগতে পারে। `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালিয়ে যাওয়ার বদলে আগে cleanup কেন আটকে আছে তা খুঁজে বের করো।
 
 ## Checkpoint
 
