@@ -76,7 +76,7 @@ Manifest-এ দুটি object আছে। প্রথমটি Namespace �
 
 Pod specification-এ image, label ও container port declare করা হয়েছে। Label হলো key-value metadata, যা পরে Service ও controller-কে Pod খুঁজে পেতে সাহায্য করে। এই Lab-এ label-টি inspect করব; Service-এর সঙ্গে এর ব্যবহার Chapter 04-তে শিখব।
 
-`containerPort: 80` application কোন port-এ listen করার কথা তা document করে। এটি নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access Chapter 04-তে শিখব।
+`containerPort: 80` manifest-এ ঘোষণা করে যে container-এর application port 80 ব্যবহার করার কথা। এটি NGINX-কে port 80-এ listen করায় না; NGINX image-এর নিজস্ব configuration-ই listening port নির্ধারণ করে। এই field নিজে থেকে Pod-কে Internet বা host machine থেকে reachable করে না। Network access এবং Service-এর `targetPort` Chapter 04-তে শিখব।
 
 ## 4. Apply এবং observe
 
