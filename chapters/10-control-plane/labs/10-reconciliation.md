@@ -52,14 +52,14 @@ Terminal B-তে একটি Pod delete করো:
 
 ```bash
 POD=$(kubectl get pods -n control-lab -o jsonpath='{.items[0].metadata.name}')
-kubectl get pod "$POD" -n control-lab -o jsonpath='{.metadata.uid}{"\\n"}'
+kubectl get pod "$POD" -n control-lab -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
 kubectl delete pod "$POD" -n control-lab
 ```
 
 Terminal A-তে পুরোনো Pod terminating এবং নতুন Pod তৈরি হওয়ার ঘটনা দেখো। Watch শেষ করতে Ctrl+C। এরপর নতুন Pod-এর UID দেখো:
 
 ```bash
-kubectl get pods -n control-lab -o jsonpath='{.items[0].metadata.uid}{"\\n"}'
+kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
 ```
 
 নতুন Pod-এর UID আলাদা হবে। অর্থাৎ পুরোনো container restart হয়নি; নতুন Pod object তৈরি হয়েছে।
