@@ -109,6 +109,8 @@ Namespace resource organize করতে সাহায্য করে, কি
 
 Chapter 00-এর Lab-এ Docker Engine সম্পর্কে ধারণা পেয়েছ। Minikube ও kubectl install না থাকলে repository root-এর [Learning environment](../../README.md#learning-environment) অংশ অনুসরণ করো। এখানে Minikube local Kubernetes cluster তৈরি করবে। আমরা Docker driver ব্যবহার করব, তাই Minikube Node-টি host-এর Docker Engine-এ container হিসেবে চলবে। কিন্তু Kubernetes-এর Pod container Node-এর ভিতরের Container Runtime দিয়ে চালানো হয়; Docker host-এর container আর Kubernetes Pod-এর container একই layer নয়। Optional inspection lab-এ এই পার্থক্য নিজে দেখতে পারবে।
 
+`kubectl context` হলো cluster-এ connect করার জন্য kubectl-এর ব্যবহৃত configuration-এর নাম। একটি context-এ কোন cluster, কোন user credentials এবং কোন default Namespace ব্যবহার হবে, তা নির্ধারিত থাকে। তাই command চালানোর আগে context যাচাই করা জরুরি; ভুল context থাকলে অজান্তে অন্য cluster পরিবর্তন হয়ে যেতে পারে।
+
 ~~~bash
 minikube start --driver=docker
 kubectl config current-context
