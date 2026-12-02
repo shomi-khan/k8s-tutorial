@@ -469,6 +469,8 @@ spec:
                   number: 80
 ```
 
+এই YAML-এ `kind: Ingress` HTTP routing rule-সহ একটি Ingress object তৈরি করে। `metadata.name` ও `metadata.namespace` object-এর পরিচয় ও অবস্থান নির্ধারণ করে। `spec.ingressClassName` বলে কোন Ingress Controller এই rule handle করবে। `rules` একটি list; প্রতিটি rule-এ `host` এবং HTTP `paths` থাকে। প্রতিটি path-এর `path` হলো URL path, `pathType` বলে কীভাবে path match হবে, আর `backend.service.name` ও `backend.service.port.number` বলে কোন Service-এ request পাঠাতে হবে। Ingress সরাসরি Pod-কে target করে না; Service-এর মাধ্যমে backend নির্বাচন করে।
+
 এখানে `ingressClassName` নির্দিষ্ট করে কোন IngressClass-এর Controller resource handle করবে। IngressClass cluster-scoped resource; এটি Ingress rule-কে নির্দিষ্ট controller implementation-এর সঙ্গে যুক্ত করে। এই conceptual YAML-এ `nginx` উদাহরণ হিসেবে দেওয়া হয়েছে; তোমার cluster-এ যে IngressClass আছে, সেটির নাম ব্যবহার করতে হবে। এই tutorial-এর Minikube Lab-এ Traefik ব্যবহার করছি, তাই সেখানে `ingressClassName: traefik` থাকবে। `/api` Backend-এ যায়, `/` Frontend-এ। `Prefix` matching path element অনুযায়ী হয়; `/api` rule `/apix`-কে match করে না। একই request একাধিক path rule-এর সঙ্গে match করলে সবচেয়ে দীর্ঘ matching path বেছে নেওয়া হয়। একই length হলে `Exact` match, `Prefix`-এর চেয়ে অগ্রাধিকার পায়।
 
 ### TLS termination
