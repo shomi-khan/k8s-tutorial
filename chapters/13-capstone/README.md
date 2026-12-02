@@ -44,7 +44,9 @@ flowchart TD
   SA["ServiceAccount + RBAC"] -.-> BP
 ~~~
 
-Architecture-টি learning-এর জন্য সরল করা। Real application-এ database, message broker, payment provider, secret manager, monitoring ও backup system আলাদা service হতে পারে।
+Architecture-টি learning-এর জন্য সরল করা। Local Minikube-এ Traefik Controller Node/host-এর HTTP entry point-এ expose হবে; বাস্তব cloud-এ সেটি সাধারণত NodePort বা LoadBalancer Service এবং cloud integration দিয়ে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
+
+এই capstone-এ Backend হলো echo server, Frontend হলো default NGINX page, আর data-writer Pod PVC পরীক্ষা করে। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
 
 ## 3. Mission 1: Frontend ও Backend আলাদা workload
 
@@ -68,13 +70,13 @@ Architecture-টি learning-এর জন্য সরল করা। Real app
 
 **সমস্যা:** Container-এর writable filesystem Pod replacement-এর সঙ্গে হারিয়ে যেতে পারে।
 
-**সমাধান:** PVC-backed volume-এ proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। এটি database backup-এর বিকল্প নয়।
+**সমাধান:** PVC-backed volume-এ proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। PVC Pod replacement-এর পর data ধরে রাখতে পারে, কিন্তু underlying disk/Node failure বা accidental deletion থেকে backup-এর মতো সুরক্ষা দেয় না। এটি database backup-এর বিকল্প নয়।
 
 ## 7. Mission 5: Unhealthy workload ও access control
 
 **সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
 
-**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর permission পরীক্ষা করব।
+**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর permission পরীক্ষা করব। এই Lab-এ kubectl auth can-i দিয়ে RBAC authorization পরীক্ষা হবে; echo-server নিজে Kubernetes API call করবে না।
 
 ## 8. Mission 6: Request failure diagnose করা
 
@@ -87,6 +89,17 @@ Architecture-টি learning-এর জন্য সরল করা। Real app
 [Lab 13: Full-stack capstone](labs/13-bytebistro-capstone.md)
 
 Lab-এ isolated Minikube profile ব্যবহার করে mission-গুলো একে একে সম্পন্ন করবে। প্রতিটি ধাপে আগে failure scenario পড়বে, তারপর resource তৈরি করবে, behavior observe করবে এবং evidence দিয়ে যাচাই করবে।
+
+## Expected request path
+
+Customer request-এর logical path হবে:
+
+~~~text
+Customer → Minikube Node/host HTTP entry → Traefik Ingress Controller
+         → Ingress host/path rule → Frontend or Backend Service → Ready Pod
+~~~
+
+এটি local lab-এর path। Production cloud-এ external Load Balancer, DNS, TLS termination ও network target mode provider অনুযায়ী আলাদা হতে পারে।
 
 ## Completion criteria
 
