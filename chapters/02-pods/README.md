@@ -32,7 +32,7 @@ Pod-এর গুরুত্বপূর্ণ বৈশিষ্ট্য:
 
 সাধারণ application-এর ক্ষেত্রে একটি Pod-এ একটি container রাখাই সবচেয়ে প্রচলিত। একাধিক container তখনই রাখব, যখন তাদের একই lifecycle ও network/storage context share করার বাস্তব প্রয়োজন আছে।
 
-একটি গুরুত্বপূর্ণ সীমা মনে রাখো: একই Pod-এর container-গুলো একই network namespace share করলেও তাদের root filesystem আলাদা থাকে। একটি container-এর file অন্য container থেকে সরাসরি দেখা যায় না; file share করতে volume declare করে দুই container-এ mount করতে হয়। Container-গুলো একই Pod-এ থাকলেও তাদের process আলাদা container-এর ভিতরে চলে।
+একটি গুরুত্বপূর্ণ সীমা মনে রাখো: একই Pod-এর container-গুলো একই network namespace share করলেও প্রত্যেকটির root filesystem আলাদা। তাই একটি container-এর file অন্য container থেকে সরাসরি দেখা যায় না। File share করতে Pod-এ volume declare করে প্রয়োজনীয় container-গুলোতে mount করতে হয়। একই Pod-এ থাকলেও প্রতিটি container-এর process নিজ নিজ container environment-এ চলে।
 
 ## 2. Pod-এর mental model
 
@@ -50,7 +50,7 @@ flowchart TD
 
 Pod কোনো Virtual Machine নয়। Pod-এর container-গুলো Node-এর Operating System kernel share করে। তবে Kubernetes container runtime-এর মাধ্যমে Pod-এর জন্য আলাদা network namespace এবং প্রয়োজনীয় isolation তৈরি হয়। Chapter 01-এ VM ও container-এর kernel sharing-এর ধারণা দেখেছ।
 
-একটি Pod সাধারণত একটি Node-এ চলে। Pod-কে অন্য Node-এ সরিয়ে না নিয়ে একই Pod object-এর container restart হতে পারে। কিন্তু Pod delete করে নতুন Pod তৈরি করলে সেটি নতুন identity-র object।
+একটি Pod সবসময় একটি Node-এই চলে। Container restart হলে Pod object একই থাকতে পারে; কিন্তু Pod delete করে নতুন Pod তৈরি হলে সেটি নতুন object, যার UID আলাদা। নতুন Pod অন্য Node-এ schedule-ও হতে পারে।
 
 ## 3. Pod object: metadata, spec, status
 
