@@ -110,7 +110,7 @@ kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web -o wide
 kubectl describe deployment menu-web -n workload-lab
 kubectl get rs -n workload-lab -l app=menu-web
 kubectl get pods -n workload-lab -l app=menu-web --show-labels
-kubectl get pods -n workload-lab -l app=menu-web -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].name}{" uid="}{.metadata.uid}{"\\n"}{end}'
+kubectl get pods -n workload-lab -l app=menu-web -o jsonpath='{range .items[*]}{.metadata.name}{" owner="}{.metadata.ownerReferences[0].name}{" uid="}{.metadata.uid}{"\n"}{end}'
 ~~~
 
 প্রতিটি Pod কোন ReplicaSet-এর owned এবং Pod নামগুলো কেন একই prefix-এর তা ব্যাখ্যা করার চেষ্টা করো। Owner reference Kubernetes-কে জানায় কোন controller resource-টি manage করছে।
@@ -174,7 +174,7 @@ kubectl rollout undo deployment/menu-web -n workload-lab
 kubectl rollout status deployment/menu-web -n workload-lab
 kubectl rollout history deployment/menu-web -n workload-lab
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
-kubectl get deployment menu-web -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\\n"}'
+kubectl get deployment menu-web -n workload-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 ~~~
 
 শেষ command-এ আগের image version `nginx:1.27` দেখা উচিত। Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। এটি application data, database migration বা external side effect reverse করে না।
