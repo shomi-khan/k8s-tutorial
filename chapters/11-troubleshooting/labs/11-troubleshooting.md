@@ -11,7 +11,7 @@
 ```bash
 kubectl config current-context
 kubectl get nodes
-kubectl create namespace troubleshooting-lab
+kubectl get namespace troubleshooting-lab
 ```
 
 ## Scenario A: Service-এর endpoint নেই
@@ -51,14 +51,14 @@ kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=web
 ```
 
-## Scenario B: Image pull failure
+## 4. Scenario B: Image pull failure
 
 ```bash
 kubectl create deployment broken-image --image=example.invalid/bytebistro/nope:v999 -n troubleshooting-lab
 kubectl get pods -n troubleshooting-lab -w
 ```
 
-Watch বন্ধ করে inspect করো:
+`ImagePullBackOff` দেখা গেলে Ctrl+C দিয়ে watch বন্ধ করে inspect করো:
 
 ```bash
 kubectl describe pods -n troubleshooting-lab
@@ -73,18 +73,22 @@ Cleanup শুধু এই Deployment-এর:
 kubectl delete deployment broken-image -n troubleshooting-lab
 ```
 
-## Scenario C: Readiness failure
+## 5. Scenario C: Readiness failure
 
 ```bash
 kubectl create deployment not-ready --image=nginx:1.27 -n troubleshooting-lab
+kubectl rollout status deployment/not-ready -n troubleshooting-lab
+kubectl expose deployment not-ready --name=not-ready --port=80 --target-port=80 -n troubleshooting-lab
 kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
   -p='[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"httpGet":{"path":"/missing","port":80},"periodSeconds":5,"failureThreshold":2}}]'
 kubectl rollout status deployment/not-ready -n troubleshooting-lab --timeout=60s || true
 kubectl get pods -n troubleshooting-lab
 kubectl describe pods -n troubleshooting-lab
+kubectl get endpointslices -n troubleshooting-lab \\
+  -l kubernetes.io/service-name=not-ready -o yaml
 ```
 
-**Diagnosis:** Process চলছে, কিন্তু readiness check fail করছে। Pod Ready নয়। এটি নিজে থেকে container restart করে না।
+**Diagnosis:** Process চলছে, কিন্তু readiness check fail করছে। নতুন Pod Ready নয়; EndpointSlice-এর `conditions.ready` field-এ সেটি traffic-এর জন্য eligible নয় বলে দেখা যাবে। এটি নিজে থেকে container restart করে না। পুরোনো Ready Pod rollout চলাকালে Service traffic নিতে পারে।
 
 Fix path:
 
@@ -92,9 +96,11 @@ Fix path:
 kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
 kubectl rollout status deployment/not-ready -n troubleshooting-lab
+kubectl get endpointslices -n troubleshooting-lab \\
+  -l kubernetes.io/service-name=not-ready -o yaml
 ```
 
-## Scenario D: Service targetPort mismatch
+## 6. Scenario D: Service targetPort mismatch
 
 ```bash
 kubectl expose deployment web --name=wrong-port --port=80 --target-port=9999 -n troubleshooting-lab
@@ -119,7 +125,7 @@ kubectl patch service wrong-port -n troubleshooting-lab --type=merge \
 kubectl exec client -n troubleshooting-lab -- wget -T 3 -S -O- http://wrong-port
 ```
 
-## 2. Evidence summary
+## 7. Evidence summary
 
 প্রতিটি scenario-তে নিচের evidence-এর মধ্যে কোনটি root cause চিহ্নিত করেছে, লিখে রাখো:
 
@@ -130,11 +136,14 @@ kubectl exec client -n troubleshooting-lab -- wget -T 3 -S -O- http://wrong-port
 - Container logs
 - Client-side DNS/HTTP result
 
-## 3. Cleanup
+## 8. Cleanup
 
 ```bash
 kubectl delete namespace troubleshooting-lab
+kubectl get namespace troubleshooting-lab
 ```
+
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
 
 ## Checkpoint
 
