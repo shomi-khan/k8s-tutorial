@@ -53,7 +53,7 @@ Readiness failure container restart করে না। Application আবার
 
 ### Liveness probe
 
-Liveness probe application process recoverable অবস্থায় আছে কি না পরীক্ষা করে। Process alive হলেও internal deadlock বা stuck state থাকলে liveness probe fail করতে পারে। Failure threshold পূরণ হলে kubelet container restart করে।
+Liveness probe application process recoverable অবস্থায় আছে কি না পরীক্ষা করে। Process alive হলেও internal deadlock বা stuck state থাকলে liveness probe fail করতে পারে। Failure threshold পূরণ হলে kubelet container restart করে। সাধারণত Pod object ও তার UID একই থাকে; container restart count বাড়ে। Pod object replace হওয়া আলাদা ঘটনা, যা Deployment/ReplicaSet-এর মতো controller পরিচালনা করে।
 
 Liveness probe-এ external database ping যোগ করলে database outage-এর সময় সব Pod একসঙ্গে restart হতে পারে। তাই liveness check সাধারণত application-এর নিজের recoverability যাচাই করবে; dependency readiness আলাদাভাবে readiness probe-এ বিবেচনা করা যায়।
 
