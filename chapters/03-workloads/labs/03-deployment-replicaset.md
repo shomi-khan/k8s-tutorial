@@ -135,7 +135,7 @@ Image version পরিবর্তন করো:
 ```bash
 kubectl set image deployment/workload-lab web=nginx:1.28 -n workload-lab
 kubectl rollout status deployment/workload-lab -n workload-lab
-kubectl get deployment,rs,pods -l app=workload-lab
+kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab
 kubectl rollout history deployment/workload-lab -n workload-lab
 ```
 
@@ -150,7 +150,7 @@ Observe করো:
 
 ```bash
 kubectl rollout undo deployment/workload-lab -n workload-lab
-kubectl rollout status deployment/workload-lab
+kubectl rollout status deployment/workload-lab -n workload-lab
 kubectl rollout history deployment/workload-lab -n workload-lab
 kubectl get deployment,rs,pods -n workload-lab -l app=workload-lab
 ```
