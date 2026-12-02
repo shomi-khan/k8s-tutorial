@@ -4,7 +4,7 @@
 
 ## ByteBistro-র incident
 
-Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod object delete করে দেখব কীভাবে ReplicaSet নতুন Pod তৈরি করে। এটি Chapter 02/08-এর container restart থেকে আলাদা: সেখানে Pod object একই থাকে, এখানে নতুন Pod object ও নতুন UID তৈরি হবে.
+Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod object delete করে দেখব কীভাবে ReplicaSet নতুন Pod তৈরি করে। এটি Chapter 02/08-এর container restart থেকে আলাদা: সেখানে Pod object একই থাকে, এখানে নতুন Pod object ও নতুন UID তৈরি হবে।
 
 > **Safety:** সব resource `control-lab` namespace-এ থাকবে। শুধু lab-এর Pod delete করবে।
 
@@ -16,7 +16,7 @@ kubectl get nodes
 kubectl get namespace control-lab
 ```
 
-Context `minikube` না হলে `kubectl config use-context minikube` করো। `kubectl get nodes` output-এ Node-এর STATUS `Ready` থাকতে হবে.
+Context `minikube` না হলে `kubectl config use-context minikube` করো। `kubectl get nodes` output-এ Node-এর STATUS `Ready` থাকতে হবে।
 
 Namespace `control-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
