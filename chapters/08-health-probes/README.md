@@ -64,7 +64,7 @@ Kubernetes কয়েক ধরনের probe mechanism দেয়:
 - **HTTP GET:** নির্দিষ্ট path-এ request পাঠায়। HTTP response status 200–399 হলে success।
 - **TCP Socket:** নির্দিষ্ট port-এ connection establish করতে পারলে success।
 - **Exec:** Container-এর ভিতরে command চালায়; exit code 0 হলে success।
-- **gRPC:** gRPC health checking protocol ব্যবহার করে application-এর health status পরীক্ষা করে।
+- **gRPC:** gRPC হলো Remote Procedure Call (RPC)-ভিত্তিক communication framework। gRPC probe application-এর নির্ধারিত health-check service-কে জিজ্ঞেস করে সেটি healthy কি না।
 
 Probe চালায় Node-এর kubelet। Probe endpoint lightweight হওয়া ভালো, কারণ kubelet নির্দিষ্ট interval-এ বারবার পরীক্ষা করে।
 
