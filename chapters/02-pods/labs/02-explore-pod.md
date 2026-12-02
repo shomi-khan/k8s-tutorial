@@ -103,10 +103,10 @@ Pod status, IP, Node, image, resource ও Events পর্যবেক্ষণ 
 
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -o yaml
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.labels}{"\\n"}'
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.spec.containers[*].name}{"\\n"}'
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.phase}{"\\n"}'
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}{"\\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.labels}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.spec.containers[*].name}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.phase}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
 ~~~
 
 Output থেকে metadata, desired spec এবং observed status identify করো।
@@ -131,7 +131,7 @@ NGINX welcome HTML পাওয়া উচিত। Helper container-এর `127.
 ## 6. Pod IP ও UID নোট করো
 
 ~~~bash
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\\n"}{.status.podIP}{"\\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
 ~~~
 
 UID ও Pod IP নোট করো।
@@ -158,7 +158,7 @@ kubectl get pod pod-explorer -n pod-lab -w
 Output-এর `RESTARTS` column আগের চেয়ে বাড়লে Ctrl+C চাপো। তারপর:
 
 ~~~bash
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\\n"}{.status.containerStatuses[*].restartCount}{"\\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.containerStatuses[*].restartCount}{"\n"}'
 kubectl describe pod pod-explorer -n pod-lab
 ~~~
 
@@ -178,7 +178,7 @@ Pod-এর manifest এখনো file-এ আছে, কিন্তু Kubernet
 ~~~bash
 kubectl apply -f pod-explorer.yaml
 kubectl wait --for=condition=Ready pod/pod-explorer -n pod-lab --timeout=120s
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\\n"}{.status.podIP}{"\\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
 ~~~
 
 নতুন UID হবে। IP একই বা ভিন্ন হতে পারে; IP পরিবর্তন guaranteed নয়। UID পরিবর্তন নতুন Pod object তৈরি হওয়ার প্রমাণ।
