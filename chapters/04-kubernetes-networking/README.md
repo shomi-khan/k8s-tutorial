@@ -25,13 +25,13 @@ ByteBistro-র Backend এখন Kubernetes-এ একাধিক Pod হিস
 
 ByteBistro-র Frontend Pod-কে Backend Pod-এ request পাঠাতে হবে। কিন্তু Backend-এর Pod আজ যে Node-এ চলছে, কাল অন্য Node-এও চলতে পারে। Kubernetes কীভাবে Pod-গুলোর মধ্যে communication সম্ভব করে?
 
-##### Pod-এর network identity
+### Pod-এর network identity
 
 একটি Pod-এর নিজস্ব **network namespace** থাকে। Network namespace হলো Linux-এর isolation mechanism, যা একটি process group-এর network interface, IP address, route ও port space আলাদা করে রাখে। একই Pod-এর container-গুলো সেই namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং একে অপরের সঙ্গে `localhost` দিয়ে কথা বলতে পারে। আলাদা Pod-এর network namespace আলাদা, তাই এক Pod-এর `localhost` অন্য Pod-কে বোঝায় না।
 
 Kubernetes networking model-এর লক্ষ্য হলো প্রতিটি Pod-কে cluster network-এ addressable করা। সাধারণত এক Pod সরাসরি অন্য Pod-এর IP-তে communicate করতে পারে, তারা একই Node-এ থাকুক বা আলাদা Node-এ। এই Pod-to-Pod communication-এর জন্য সাধারণত application-কে Node IP বা host port জানতে হয় না, এবং cluster network-এ Pod-to-Pod traffic-কে NAT ছাড়াই পৌঁছানোর কথা। বাস্তব packet path CNI implementation-এর ওপর নির্ভর করে। NetworkPolicy দিয়ে সেই communication সীমিত করা যায়।
 
-##### Pod IP কে তৈরি করে?
+### Pod IP কে তৈরি করে?
 
 Kubernetes API Server নিজে network interface তৈরি করে না। Node-এ kubelet ও container runtime Pod sandbox তৈরি করে। Network setup-এর জন্য runtime integration CNI plugin ব্যবহার করে।
 
@@ -52,7 +52,7 @@ sequenceDiagram
 
 CNI-এর কাজ Pod network তৈরি করা। Service-এর stable IP/DNS দেওয়া বা HTTP URL path দেখে application বেছে নেওয়া CNI-এর কাজ নয়।
 
-##### একই Node ও আলাদা Node
+### একই Node ও আলাদা Node
 
 দুটি Pod একই Node-এ থাকলে packet Node-এর local networking stack-এর মধ্য দিয়ে যেতে পারে। আলাদা Node-এ থাকলে cluster network-কে Node-দুটির মধ্যে packet পৌঁছে দিতে হয়। এই পথ CNI implementation-এর ওপর নির্ভর করে।
 
@@ -69,7 +69,7 @@ flowchart LR
 
 এখানে কোনো নির্দিষ্ট CNI-এর packet path দেখানো হয়নি। Overlay, routing, encapsulation বা eBPF datapath কোনটি ব্যবহৃত হবে, তা cluster implementation-এর সিদ্ধান্ত।
 
-##### NetworkPolicy: যোগাযোগের অনুমতি
+### NetworkPolicy: যোগাযোগের অনুমতি
 
 NetworkPolicy দিয়ে কোন Pod-এ কোন দিক থেকে traffic ঢুকতে পারবে (**Ingress**) এবং Pod থেকে কোন দিকে traffic বের হতে পারবে (**Egress**) তা নিয়ন্ত্রণ করা যায়।
 
@@ -121,7 +121,7 @@ spec:
 
 একাধিক matching NetworkPolicy-র allowed traffic additive; একটি policy আরেকটিকে overwrite করে না। তাই একটি policy-তে deny লিখে অন্য policy-র allow rule বাতিল করা যায় না।
 
-##### এই lesson-এর mental model
+### এই lesson-এর mental model
 
 - Pod IP হলো Pod-এর network identity, স্থায়ী application address নয়।
 - একই Pod-এর container-গুলো network namespace share করে।
@@ -130,7 +130,7 @@ spec:
 
 পরের lesson-এ দেখব Pod IP বদলালেও Frontend কীভাবে Backend-কে একই address-এ খুঁজে পাবে।
 
-##### নিজেকে যাচাই করো
+### নিজেকে যাচাই করো
 
 1. একই Pod-এর দুই container `localhost` দিয়ে কথা বলতে পারে কেন?
 2. দুইটি আলাদা Pod-এর `localhost` কি একই?
@@ -147,7 +147,7 @@ ByteBistro-র Frontend এখন Backend Pod-এর IP-তে request পাঠ
 
 আমাদের দরকার Pod-এর সামনে একটি স্থায়ী পরিচয়। Kubernetes **Service** সেই abstraction দেয়।
 
-##### Service কী সমস্যা সমাধান করে?
+### Service কী সমস্যা সমাধান করে?
 
 Service হলো Kubernetes API resource, যা একটি logical group of Pods-এর জন্য stable network endpoint প্রকাশ করে। সাধারণ ClusterIP Service-এর একটি virtual IP এবং DNS name থাকে। Client Pod IP-এর বদলে Service-এ request পাঠায়।
 
@@ -162,7 +162,7 @@ flowchart LR
 
 Service-এর selector Pod-এর label match করে। যেমন `app: backend` selector `app=backend` label-যুক্ত eligible Pod-গুলোকে backend হিসেবে নির্বাচন করে। Pod replace হলে Service-এর identity একই থাকে; backend endpoint list update হয়।
 
-##### Service manifest পড়ি
+### Service manifest পড়ি
 
 ```yaml
 apiVersion: v1
@@ -188,7 +188,7 @@ spec:
 
 Client `backend:80`-এ request পাঠায়; Pod-এ request পৌঁছায় port 8080-এ। `containerPort: 8080` লেখা থাকলেই application ওই port-এ listen করবে এমন নিশ্চয়তা নেই।
 
-##### EndpointSlice: Service-এর backend কারা?
+### EndpointSlice: Service-এর backend কারা?
 
 Service selector নিজে Pod-এ packet পাঠায় না। Kubernetes controller-গুলো selector অনুযায়ী matching endpoint খুঁজে EndpointSlice resource update করে। EndpointSlice-এ backend address, port ও readiness condition থাকে।
 
@@ -207,7 +207,7 @@ flowchart TD
 
 EndpointSlice হলো backend endpoint-এর control-plane representation। এটি নিজে proxy নয়, packet forward করে না।
 
-##### Packet কে forward করে?
+### Packet কে forward করে?
 
 Service-এর ClusterIP সাধারণত virtual IP; এটি কোনো Pod-এর IP নয় এবং সাধারণত Node-এর physical network interface-এ আলাদা IP হিসেবে বসানোও হয় না। Kubernetes-এর Service implementation node-level data plane configure করে, যাতে ওই virtual IP ও port-এ আসা traffic eligible endpoint-এ forward হয়।
 
@@ -217,7 +217,7 @@ Service-এর ClusterIP সাধারণত virtual IP; এটি কোন�
 - **EndpointSlice:** backend endpoint-এর তথ্য প্রকাশ করে।
 - **kube-proxy বা বিকল্প dataplane:** packet forwarding behavior বাস্তবায়ন করে।
 
-##### DNS: IP মুখস্থ না করে নাম ব্যবহার
+### DNS: IP মুখস্থ না করে নাম ব্যবহার
 
 Cluster DNS Service-এর নাম resolve করতে সাহায্য করে। একই Namespace-এর Pod সাধারণত `http://backend` ব্যবহার করতে পারে। অন্য Namespace থেকে fully qualified service name-এর default format:
 
@@ -227,7 +227,7 @@ Cluster DNS Service-এর নাম resolve করতে সাহায্য 
 
 DNS নামকে address-এ resolve করে। DNS HTTP path দেখে Backend বা Frontend বেছে নেয় না, application response proxy-ও করে না।
 
-##### Service-এর ধরন
+### Service-এর ধরন
 
 - **ClusterIP:** cluster-এর ভেতরে stable virtual endpoint।
 - **NodePort:** প্রতিটি Node-এর IP-তে নির্দিষ্ট port খুলে Service-কে বাইরে থেকে পৌঁছানোর পথ দেয়।
@@ -236,7 +236,7 @@ DNS নামকে address-এ resolve করে। DNS HTTP path দেখে 
 
 পরের lesson-এ NodePort ও LoadBalancer-এর বাইরের traffic path আলাদা করে দেখব।
 
-##### নিজেকে যাচাই করো
+### নিজেকে যাচাই করো
 
 1. Pod IP বদলালেও Service address একই থাকে কেন?
 2. Selector ভুল হলে EndpointSlice-এ কী সমস্যা দেখা যাবে?
@@ -251,7 +251,7 @@ DNS নামকে address-এ resolve করে। DNS HTTP path দেখে 
 
 ByteBistro-র Backend এখন ClusterIP Service দিয়ে cluster-এর ভেতরে reachable। কিন্তু Browser তো cluster-এর ভেতরে নেই। Internet-এর User কীভাবে application-এ পৌঁছাবে?
 
-##### NodePort: Node-এর IP-তে একটি দরজা
+### NodePort: Node-এর IP-তে একটি দরজা
 
 NodePort Service একটি নির্দিষ্ট port cluster-এর প্রতিটি Node-এর IP-তে expose করে। Default configuration-এ NodePort সাধারণত 30000–32767 range থেকে allocate হয়; cluster configuration-এ range বদলানো যায়।
 
@@ -286,7 +286,7 @@ Node-এর reachable IP-তে port 30080 দিয়ে request পাঠান�
 
 NodePort নিজে HTTP reverse proxy নয়; এটি Service-এ external access-এর mechanism। Public DNS, TLS policy, health-based routing বা host/path routing NodePort একা দেয় না।
 
-##### Cloud Load Balancer কেন?
+### Cloud Load Balancer কেন?
 
 Production-এ একাধিক Node থাকতে পারে। User-কে Node-এর তালিকা দিয়ে বলা যায় না, “যেকোনো একটিতে request পাঠাও।” আমরা চাই একটি stable public address এবং external component, যা healthy target-এ traffic পাঠায়।
 
@@ -306,7 +306,7 @@ flowchart LR
 
 এটি একটি common architecture, universal rule নয়। কিছু integration-এ Cloud LB সরাসরি Pod IP target করে, ফলে NodePort hop লাগে না।
 
-##### Service type LoadBalancer: Kubernetes কী অনুরোধ করে?
+### Service type LoadBalancer: Kubernetes কী অনুরোধ করে?
 
 তুমি যখন `type: LoadBalancer` Service তৈরি করো, তখন Kubernetes API-তে জানাও যে এই Service-এর জন্য external load-balancer exposure চাই। Kubernetes নিজে AWS/GCP/Azure-এর managed load balancer হয়ে যায় না। Cluster-এর cloud controller manager বা অন্য provider integration Service object observe করে provisioning/configuration-এর কাজ করে.
 
@@ -330,7 +330,7 @@ Controller বা cloud integration Service observe করে external LB provis
 
 কিছু implementation-এ NodePort allocate হয় এবং external LB NodePort target করে। অন্য implementation Pod IP target করতে পারে। NodePort allocation সবসময় বাধ্যতামূলক নয়; `allocateLoadBalancerNodePorts` field দিয়ে behavior নিয়ন্ত্রণ করা যায়, যদি implementation support করে।
 
-##### LoadBalancer Service আর Cloud Load Balancer এক নয়
+### LoadBalancer Service আর Cloud Load Balancer এক নয়
 
 | বিষয় | Service type LoadBalancer | Cloud Load Balancer |
 |---|---|---|
@@ -341,15 +341,15 @@ Controller বা cloud integration Service observe করে external LB provis
 
 YAML-এ Service তৈরি করলেই Internet থেকে Pod-এ packet magically চলে আসে না। Controller ও external infrastructure-কে কাজ করতে হয়।
 
-##### কখন সরাসরি LoadBalancer Service?
+### কখন সরাসরি LoadBalancer Service?
 
 একটি application-এর নিজস্ব external endpoint দরকার হলে Ingress ছাড়াই LoadBalancer Service ব্যবহার করা যায়। কিন্তু প্রতিটি microservice-এর জন্য আলাদা external LB তৈরি করলে cost, IP ও configuration বাড়ে। HTTP application-গুলোর জন্য shared entry point থেকে host/path দেখে route করতে চাইলে Ingress কাজে আসে।
 
-##### Minikube-এ কী পরীক্ষা করা যায়?
+### Minikube-এ কী পরীক্ষা করা যায়?
 
 Minikube-এ `type: LoadBalancer` Service ও `minikube tunnel` দিয়ে Kubernetes-side behavior শেখা যায়। Tunnel local machine-এ route তৈরি করে এবং Service-এর external address assign করতে সাহায্য করে। **এটি AWS/GCP/Azure-এর managed Load Balancer তৈরি করে না**, cloud health check বা target mode emulate-ও করে না।
 
-##### নিজেকে যাচাই করো
+### নিজেকে যাচাই করো
 
 1. NodePort এবং ClusterIP-এর exposure difference কী?
 2. NodePort কি নিজে HTTP host/path routing করে?
@@ -365,7 +365,7 @@ Minikube-এ `type: LoadBalancer` Service ও `minikube tunnel` দিয়ে Kub
 
 ByteBistro-তে Frontend, Backend API এবং Admin application আছে। প্রত্যেকটির জন্য আলাদা public LoadBalancer Service তৈরি করা যায়, কিন্তু এতে অনেক external load balancer ও public endpoint manage করতে হবে। আমাদের দরকার একটি shared HTTP entry point, যা hostname বা path দেখে request সঠিক application-এ পাঠাবে।
 
-##### Ingress কী?
+### Ingress কী?
 
 **Ingress হলো Kubernetes API resource**, যেখানে HTTP/HTTPS request-এর routing rule লেখা হয়। যেমন:
 
@@ -388,7 +388,7 @@ flowchart TD
   AS --> AP["Admin Pods"]
 ```
 
-##### Ingress Controller কী করে?
+### Ingress Controller কী করে?
 
 Ingress Controller হলো software/controller, যা Ingress resource observe করে এবং rule অনুযায়ী proxy/data plane configure করে। NGINX, Traefik, HAProxy, Envoy-ভিত্তিক implementation আছে। Annotation ও advanced feature controller-specific।
 
@@ -398,7 +398,7 @@ Ingress Controller হলো software/controller, যা Ingress resource observ
 
 Ingress resource apply করলেই controller install হয় না। Controller না থাকলে resource API Server-এ থাকতে পারে, কিন্তু request route হবে না।
 
-##### Controller-কে বাইরে থেকে কে পাবে?
+### Controller-কে বাইরে থেকে কে পাবে?
 
 Ingress Controller-ও Kubernetes-এ চলা workload। বাইরের request তার কাছে পৌঁছানোর জন্য একটি network entry point দরকার। সাধারণত Controller Pod-গুলোকে Service দিয়ে expose করা হয়, যেমন `NodePort` বা `LoadBalancer` Service। তবে সব installation একই পদ্ধতি ব্যবহার করে না; কিছু setup-এ `hostPort` বা `hostNetwork` দিয়ে Node-এর port-এ সরাসরি bind করা হয়। এই chapter-এর Traefik lab-এ Minikube addon `hostPort` ব্যবহার করবে।
 
@@ -420,7 +420,7 @@ flowchart TD
 
 একটি external LB shared controller-এ traffic পাঠায়; controller host/path অনুযায়ী অনেক internal Service-এ route করে। তাই প্রতিটি application-এর জন্য আলাদা LB প্রয়োজন হয় না।
 
-##### End-to-end request journey
+### End-to-end request journey
 
 ```mermaid
 sequenceDiagram
@@ -443,7 +443,7 @@ sequenceDiagram
 
 Node target architecture-এ target হলো Node IP:NodePort। Cloud LB সরাসরি Pod IP target করলে NodePort step বাদ যায়। কিছু Controller EndpointSlice দেখে Pod IP-তে সরাসরি proxy করে; exact packet path implementation অনুযায়ী বদলাতে পারে।
 
-##### Ingress rule-এর উদাহরণ
+### Ingress rule-এর উদাহরণ
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -475,17 +475,17 @@ spec:
 
 এখানে `ingressClassName` নির্দিষ্ট করে কোন IngressClass-এর Controller resource handle করবে। IngressClass cluster-scoped resource; এটি Ingress rule-কে নির্দিষ্ট controller implementation-এর সঙ্গে যুক্ত করে। `/api` Backend-এ যায়, `/` Frontend-এ। `Prefix` matching path element অনুযায়ী হয়; `/api` rule `/apix`-কে match করে না। একই request একাধিক path rule-এর সঙ্গে match করলে সবচেয়ে দীর্ঘ matching path বেছে নেওয়া হয়। একই length হলে `Exact` match, `Prefix`-এর চেয়ে অগ্রাধিকার পায়।
 
-##### TLS termination
+### TLS termination
 
 Ingress Controller HTTPS request receive করে TLS terminate করতে পারে। Certificate ও private key Kubernetes TLS Secret-এ রাখা হয় এবং Ingress-এর `spec.tls` সেই Secret reference করে। TLS Secret-টি Ingress resource-এর একই Namespace-এ থাকতে হবে। Controller client-এর সঙ্গে HTTPS session শেষ করে backend-এ HTTP বা HTTPS ব্যবহার করতে পারে, configuration অনুযায়ী।
 
 Browser HTTPS ব্যবহার করেছে মানেই Controller থেকে Pod পর্যন্তও HTTPS, এমন নয়। Backend connection-ও encrypt করতে হলে সেটি আলাদাভাবে configure করতে হবে।
 
-##### Ingress বনাম Gateway API
+### Ingress বনাম Gateway API
 
 Ingress API মূলত HTTP/HTTPS routing-এর abstraction; arbitrary TCP/UDP application expose করার general-purpose API নয়। এটি সহজ host/path routing দেয়, কিন্তু advanced traffic management-এর সব use case-এর জন্য যথেষ্ট expressive নয়। Gateway API-তে GatewayClass, Gateway ও HTTPRoute-এর মতো resource আছে। Ingress API frozen, কিন্তু removed নয়। এই tutorial-এ আগে Ingress-এর mental model পরিষ্কার করব, তারপর Gateway API-এর সঙ্গে এর পার্থক্য ও Gateway API কেন আরও বিস্তৃত routing model দেয়, তা দেখব।
 
-##### নিজেকে যাচাই করো
+### নিজেকে যাচাই করো
 
 1. Ingress Resource তৈরি করলেই traffic route হয় না কেন?
 2. Ingress Controller-এর কাজ কী?
