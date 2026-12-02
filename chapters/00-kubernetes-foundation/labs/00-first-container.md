@@ -13,7 +13,7 @@ Docker-কে শুধু একটি command হিসেবে ভাবল�
 - **Docker Client:** তুমি terminal-এ যে `docker` command লেখো, সেটি client।
 - **Docker Engine / daemon:** Background-এ চলা service, যেটি image download, container create, start, stop ও remove করার কাজ করে।
 
-Client daemon-এর কাছে request পাঠায়। তাই Docker daemon চালু না থাকলে client command থাকলেও container চালানো যাবে না।
+Docker Client command-কে Docker daemon-এর কাছে পাঠায়। তাই Docker daemon চালু না থাকলে `docker` command থাকলেও container create বা start করা যাবে না।
 
 ~~~mermaid
 flowchart LR
@@ -55,7 +55,7 @@ docker ps
 
 এই command-এ:
 
-- `docker run` image থেকে container তৈরি করে এবং চালু করে।
+- `docker run` image থেকে container তৈরি করে এবং সেটি start করে।
 - `-d` container-কে background-এ চালায়।
 - `--name whoami-web` container-কে সহজে চেনার নাম দেয়।
 - `-p 8080:80` host-এর port 8080-কে container-এর port 80-এর সঙ্গে publish/map করে।
@@ -164,7 +164,7 @@ Request সফল হবে না। Container-এর whoami server process ব
 docker start whoami-web
 ~~~
 
-`docker start` command container চালু করলেই সঙ্গে সঙ্গে HTTP request নেওয়ার জন্য প্রস্তুত হয়ে যায় না। Server process start হতে কয়েক মুহূর্ত লাগতে পারে। এবার request পাঠাও:
+`docker start` সফল হলেও server process request নেওয়ার জন্য প্রস্তুত হতে কয়েক মুহূর্ত লাগতে পারে। তাই সঙ্গে সঙ্গে request ব্যর্থ হলে একটু অপেক্ষা করে আবার চেষ্টা করো:
 
 ~~~bash
 curl -I http://localhost:8080
