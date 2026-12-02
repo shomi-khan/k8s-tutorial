@@ -27,7 +27,7 @@ kubectl config use-context minikube
 kubectl config current-context
 ~~~
 
-Output `minikube` না হলে থামো। Cluster চালু না থাকলে Chapter 00-এর setup অনুসরণ করো।
+Output `minikube` না হলে থামো।
 
 ## 2. Namespace আগে থেকেই আছে কি না দেখো
 
