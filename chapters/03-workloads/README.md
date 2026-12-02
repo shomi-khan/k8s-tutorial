@@ -18,9 +18,9 @@
 
 ## 1. Replica বলতে কী বোঝায়?
 
-একটি **replica** হলো একই workload-এর একটি Pod copy। আমরা যদি তিনটি replica চাই, তাহলে desired state-এ তিনটি Pod চাওয়ার কথা জানাই।
+একটি **replica** হলো একই workload-এর একটি Pod copy। তিনটি replica চাইলে desired state-এ তিনটি Pod চালু রাখার কথা জানাই।
 
-তবে একটি বিষয় মনে রাখতে হবে: **তিনটি replica চাওয়া মানেই তিনটি Pod সবসময় Running বা Ready থাকবে, এমন নিশ্চয়তা নয়।** ReplicaSet মূলত matching Pod-এর সংখ্যা desired count-এর সঙ্গে মেলানোর চেষ্টা করে। Pod object delete হলে বা Pod terminal state-এ গেলে replacement তৈরি হতে পারে। কিন্তু কোনো Pod তৈরি হওয়ার পর image pull ব্যর্থ হলে, Node-এর capacity না থাকলে বা application readiness fail করলে Pod object থাকতে পারে, অথচ সেটি Ready নাও হতে পারে। ReplicaSet নিজে application-এর bug ঠিক করে না।
+তবে একটি বিষয় মনে রাখতে হবে: **তিনটি replica চাওয়া মানেই তিনটি Pod সবসময় Running বা Ready থাকবে, এমন নিশ্চয়তা নয়।** ReplicaSet মূলত selector-এর সঙ্গে মেলে এমন Pod-এর সংখ্যা desired count-এর সমান রাখার চেষ্টা করে। কোনো Pod delete হলে বা terminal state-এ পৌঁছালে ReplicaSet replacement তৈরি করতে পারে। কিন্তু কোনো Pod তৈরি হওয়ার পর image pull ব্যর্থ হলে, Node-এর capacity না থাকলে বা application readiness fail করলে Pod object থাকতে পারে, অথচ সেটি Ready নাও হতে পারে। ReplicaSet নিজে application-এর bug ঠিক করে না।
 
 ~~~mermaid
 flowchart TD
@@ -32,7 +32,7 @@ flowchart TD
   O --> C
 ~~~
 
-Desired state ও actual state-এর পার্থক্য বারবার পর্যবেক্ষণ করে কমানোর প্রক্রিয়াকে **Reconciliation** বলা হয়। Controller API object observe করে, প্রয়োজনীয় action নেয়, তারপর আবার state পরীক্ষা করে। এটি একবারের command নয়; cluster-এর state বদলাতে থাকলে controller আবার কাজ করে।
+Desired state ও actual state-এর পার্থক্য বারবার পর্যবেক্ষণ করে কমানোর প্রক্রিয়াকে **Reconciliation** বলে। Controller বর্তমান state দেখে প্রয়োজনীয় action নেয়, তারপর আবার state পরীক্ষা করে। এটি একবারের command নয়। Cluster-এর state বদলালে controller আবার একইভাবে কাজ করে।
 
 ## 2. ReplicaSet: Pod-এর সংখ্যা বজায় রাখা
 
@@ -64,7 +64,7 @@ ReplicaSet-এর controller শুধু Pod তৈরি করে না; des
 
 ReplicaSet replica count বজায় রাখে। কিন্তু application-এর নতুন version release, rollout history এবং rollback-এর জন্য আরও উচ্চস্তরের resource দরকার।
 
-**Deployment** হলো stateless application workload manage করার সাধারণ Kubernetes resource। Deployment controller ReplicaSet তৈরি ও পরিচালনা করে। ReplicaSet controller Pod তৈরি করে এবং replica count বজায় রাখে।
+**Deployment** হলো stateless application workload পরিচালনার জন্য Kubernetes-এর বহুল ব্যবহৃত resource। Deployment controller ReplicaSet তৈরি ও পরিচালনা করে। ReplicaSet controller Pod তৈরি করে এবং replica count বজায় রাখে।
 
 ~~~mermaid
 flowchart TD
@@ -74,7 +74,7 @@ flowchart TD
   RS --> P3["Pod 3"]
 ~~~
 
-এই দুই স্তরের কারণ হলো দায়িত্ব ভাগ করা:
+এখানে দায়িত্ব দুটি স্তরে ভাগ করা হয়েছে:
 
 - Deployment controller application-এর Pod template ও rollout revision দেখে ReplicaSet পরিচালনা করে।
 - ReplicaSet controller matching Pod-এর সংখ্যা desired replica count-এর সঙ্গে মেলায়।
@@ -137,7 +137,7 @@ Deployment-এর status দেখতে `kubectl get deployment` চালা�
 
 ## 5. Pod হারিয়ে গেলে কী ঘটে?
 
-Deployment-managed Pod delete করলে ReplicaSet controller actual Pod count কমে যেতে দেখে। Desired count তিনটি কিন্তু actual count দুটি হলে সে replacement Pod তৈরি করে। নতুন Pod-এর নাম ও UID আগের Pod-এর মতো হবে না। Pod IP-ও বদলাতে পারে।
+Deployment-এর অধীনে থাকা কোনো Pod delete করলে ReplicaSet controller বুঝতে পারে যে Pod-এর সংখ্যা কমে গেছে। Desired count তিনটি, কিন্তু বর্তমানে দুটি থাকলে controller replacement Pod তৈরি করে। নতুন Pod-এর নাম ও UID আগের Pod-এর মতো হবে না। Pod IP-ও বদলাতে পারে।
 
 ~~~mermaid
 sequenceDiagram
@@ -155,7 +155,7 @@ sequenceDiagram
   K->>API: Report Pod status
 ~~~
 
-এটিকে **self-healing behavior** বলা হয়। তবে এখানে Chapter 02-এর একটি পার্থক্য মনে রাখো: Pod-এর ভিতরের container process crash করলে kubelet Pod-এর restartPolicy অনুযায়ী সাধারণত সেই container-টিই restart করে; ReplicaSet নতুন Pod object তৈরি করে না। Pod object delete হলে বা Pod terminal state-এ গেলে ReplicaSet desired count পূরণ করতে replacement Pod তৈরি করে.
+এটিকে **self-healing behavior** বলা হয়। তবে Chapter 02-এর একটি পার্থক্য মনে রাখো: Pod-এর ভেতরের container process crash করলে kubelet সাধারণত Pod-এর `restartPolicy` অনুযায়ী সেই container-টিই restart করে। এতে নতুন Pod object তৈরি হয় না। অন্যদিকে Pod object delete হলে বা terminal state-এ পৌঁছালে ReplicaSet desired count বজায় রাখতে replacement Pod তৈরি করে।
 
 Kubernetes replacement Pod তৈরি করার চেষ্টা করে, application-এর bug বা database failure নিজে থেকে ঠিক করে না। Image pull error বা Node capacity shortage থাকলে replacement Pod Pending বা NotReady অবস্থায় থাকতে পারে।
 
@@ -185,7 +185,7 @@ flowchart TD
   E --> F["Repeat until rollout completes"]
 ~~~
 
-Rolling update কতগুলো অতিরিক্ত Pod তৈরি করতে পারবে এবং কতগুলো Pod unavailable হতে পারবে, তা দুটি setting দিয়ে নিয়ন্ত্রণ করা যায়:
+Rolling update-এর সময় সর্বোচ্চ কতটি অতিরিক্ত Pod তৈরি করা যাবে এবং সর্বোচ্চ কতটি Pod unavailable থাকতে পারবে, তা দুটি setting দিয়ে নিয়ন্ত্রণ করা হয়:
 
 - **maxSurge:** Desired replica count-এর বাইরে rollout চলাকালে সর্বোচ্চ কতটি অতিরিক্ত Pod তৈরি করা যাবে।
 - **maxUnavailable:** Rollout চলাকালে desired replica count-এর তুলনায় সর্বোচ্চ কতটি Pod unavailable থাকতে পারবে।
@@ -219,7 +219,7 @@ kubectl rollout status deployment/menu-web -n bytebistro
 
 Pod template-এ image, command, environment বা অন্য template field বদলালে Deployment নতুন revision তৈরি করে। শুধু `replicas` count পরিবর্তন করলে নতুন revision তৈরি হয় না। Deployment-এর `revisionHistoryLimit` কতটি পুরোনো ReplicaSet revision রাখা হবে তা নিয়ন্ত্রণ করে; default value 10।
 
-Rollback Deployment-এর আগের Pod template revision ফিরিয়ে আনে। যেমন আগের image version আবার চালু হতে পারে। কিন্তু Database migration, external API call বা application-এর তৈরি করা data নিজে থেকে reverse হয় না। তাই application rollback করলেই পুরো system আগের অবস্থায় ফিরে যাবে, এমন ধরে নেওয়া যাবে না।
+Rollback করলে Deployment আগের Pod template revision-এ ফিরে যায়। ফলে আগের image version আবার চালু হতে পারে। কিন্তু Database migration, external API call বা application-এর তৈরি করা data নিজে থেকে আগের অবস্থায় ফেরে না। তাই শুধু application rollback করলেই পুরো system আগের অবস্থায় ফিরে যাবে, এমন ধরে নেওয়া যাবে না।
 
 ## 9. Lab: ByteBistro-এর workload resilient করো
 

@@ -13,9 +13,9 @@ ByteBistro নতুন release-এর rehearsal করছে। এই capstone
 - কে Kubernetes API-তে কী করতে পারবে?
 - Request route না হলে কোন evidence দিয়ে কারণ খুঁজবে?
 
-আগের chapter-গুলোতে প্রতিটি সমস্যার আলাদা সমাধান শিখেছ। এবার ByteBistro-র release day-তে সেগুলো একসঙ্গে প্রয়োগ করবে।
+আগের chapter-গুলোতে প্রতিটি সমস্যার সমাধান আলাদাভাবে শিখেছ। এবার ByteBistro-র release day-তে সেই ধারণাগুলো একসঙ্গে কাজে লাগাবে।
 
-এই capstone learning environment, production-ready commerce platform নয়। এখানে real database, payment gateway, real credential, trusted TLS certificate authority বা cloud infrastructure থাকবে না।
+এই Capstone একটি learning environment, production-ready commerce platform নয়। এখানে real database, payment gateway, production credential, trusted TLS Certificate Authority বা cloud infrastructure ব্যবহার করা হবে না।
 
 ## 1. Release plan: সমস্যা থেকে সমাধান
 
@@ -44,45 +44,45 @@ flowchart TD
   SA["ServiceAccount + RBAC"] -.-> BP
 ~~~
 
-Architecture-টি learning-এর জন্য সরল করা। Local Minikube-এ Traefik Controller Node/host-এর HTTP entry point-এ expose হবে; বাস্তব cloud-এ সেটি সাধারণত NodePort বা LoadBalancer Service এবং cloud integration দিয়ে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
+Architecture-টি শেখার সুবিধার জন্য সরল রাখা হয়েছে। Local Minikube-এ Traefik Controller Node বা host-এর HTTP entry point-এ expose হবে। বাস্তব cloud environment-এ Controller-কে সাধারণত NodePort বা LoadBalancer Service এবং সংশ্লিষ্ট cloud integration-এর মাধ্যমে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
 
-এই capstone-এ Frontend ও Backend দুটোই `traefik/whoami` image চালাবে। আলাদা Deployment ও Service থাকার কারণে তাদের network identity ও routing আলাদা করে পরীক্ষা করা যাবে, কিন্তু তারা বাস্তব business logic বা পরস্পরের API call implement করে না। Data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend Service-এ route হবে, কিন্তু Frontend demo endpoint নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; whoami server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
+এই Capstone-এ Frontend এবং Backend দুটোই `traefik/whoami` image চালাবে। আলাদা Deployment ও Service থাকার কারণে তাদের network identity এবং routing আলাদাভাবে পরীক্ষা করা যাবে। তবে এগুলো বাস্তব business logic চালায় না এবং Frontend থেকে Backend API call-ও করে না। Data-writer Pod আলাদাভাবে PVC পরীক্ষা করবে। Ingress-এর `/api` path Backend Service-এ route হবে। তবে Frontend demo endpoint নিজে Backend API call করবে না। ConfigMap ও Secret কীভাবে Pod-এ inject হয়, তা দেখানো হবে। তবে whoami server এই value ব্যবহার করে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
 
 ## 3. Mission 1: Frontend ও Backend আলাদা workload
 
-**সমস্যা:** Frontend ও Backend একই container-এ রাখলে আলাদাভাবে scale বা release করা কঠিন হবে।
+**সমস্যা:** Frontend ও Backend একই workload-এ রাখলে তাদের আলাদাভাবে scale বা release করা কঠিন হতে পারে।
 
-**সমাধান:** আলাদা Deployment তৈরি করব। প্রতিটি Deployment নিজের Pod replica maintain করবে।
+**সমাধান:** Frontend ও Backend-এর জন্য আলাদা Deployment তৈরি করব। প্রতিটি Deployment নিজের Pod-এর replica সংখ্যা বজায় রাখার চেষ্টা করবে।
 
 ## 4. Mission 2: Pod IP বদলালেও service discovery
 
 **সমস্যা:** Backend Pod delete/recreate হলে নতুন Pod-এর IP বদলাতে পারে। Frontend যদি পুরোনো Pod IP hard-code করে, request ব্যর্থ হবে।
 
-**সমাধান:** Backend-এর সামনে ClusterIP Service থাকবে। Ingress Controller host/path rule দিয়ে Frontend বা Backend Service-এ request পাঠাবে।
+**সমাধান:** Backend-এর সামনে ClusterIP Service থাকবে। Ingress Controller hostname ও path-এর rule দেখে Frontend অথবা Backend Service-এ request পাঠাবে।
 
 ## 5. Mission 3: Configuration ও credential আলাদা রাখা
 
 **সমস্যা:** Environment-specific configuration image-এর মধ্যে bake করলে প্রতিটি environment-এর জন্য image rebuild করতে হয়। Credential image-এ রাখলে leak-এর ঝুঁকি থাকে।
 
-**সমাধান:** ConfigMap দিয়ে non-sensitive configuration এবং dummy Secret দিয়ে secret delivery demonstrate করব। Lab-এর Secret-এ কোনো real credential ব্যবহার করবে না।
+**সমাধান:** সাধারণ configuration-এর জন্য ConfigMap এবং sensitive value সরবরাহের demonstration-এর জন্য dummy Secret ব্যবহার করব। Lab-এর Secret-এ কখনো real credential দেবে না।
 
 ## 6. Mission 4: Pod replacement-এর পর data রাখা
 
 **সমস্যা:** Container-এর writable filesystem Pod replacement-এর সঙ্গে হারিয়ে যেতে পারে।
 
-**সমাধান:** আলাদা data-writer Pod-এ PVC-backed volume mount করে proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। এই exercise PVC-এর lifecycle বোঝায়; Backend Deployment নিজে এই volume ব্যবহার করছে না। PVC Pod replacement-এর পর data ধরে রাখতে পারে, কিন্তু underlying disk/Node failure বা accidental deletion থেকে backup-এর মতো সুরক্ষা দেয় না। এটি database backup-এর বিকল্প নয়।
+**সমাধান:** আলাদা data-writer Pod-এ PVC-backed volume mount করে একটি proof file রাখব। Pod delete করে নতুন Pod তৈরি করার পর file-টি অক্ষত আছে কি না পরীক্ষা করব। এই exercise PVC-এর lifecycle বোঝায়; Backend Deployment নিজে এই volume ব্যবহার করছে না। PVC Pod replacement-এর পর data ধরে রাখতে পারে, কিন্তু underlying disk/Node failure বা accidental deletion থেকে backup-এর মতো সুরক্ষা দেয় না। এটি database backup-এর বিকল্প নয়।
 
 ## 7. Mission 5: Unhealthy workload ও access control
 
 **সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
 
-**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর whoami server নিজে Kubernetes API call করবে না।
+**সমাধান:** Readiness ও Liveness probe ব্যবহার করব। ServiceAccount-এর জন্য namespace-scoped Role/RoleBinding তৈরি করে least-privilege permission দেব এবং `kubectl auth can-i` দিয়ে permission পরীক্ষা করব। Lab-এর whoami server নিজে Kubernetes API call করবে না।
 
 ## 8. Mission 6: Request failure diagnose করা
 
 **সমস্যা:** Backend Service-এর selector ভুল হলে Pod Running থাকলেও Service-এর ready endpoint নাও থাকতে পারে।
 
-**সমাধান:** EndpointSlice ও Events inspect করব, ইচ্ছাকৃত selector mismatch তৈরি করব, তারপর root cause fix করব।
+**সমাধান:** EndpointSlice এবং Events পরীক্ষা করব। ইচ্ছাকৃতভাবে Service selector ভুল করে failure তৈরি করব, তারপর evidence দেখে কারণ খুঁজে ঠিক করব।
 
 ## 9. Lab 13: ByteBistro release deploy ও troubleshoot
 

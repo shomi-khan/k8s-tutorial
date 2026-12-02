@@ -4,7 +4,7 @@
 
 ## ByteBistro-র ঘটনা: একটি command, কিন্তু কাজ করল অনেক component
 
-Team নতুন release deploy করতে kubectl apply চালাল। কিছুক্ষণ পর তিনটি Pod Running। অথচ engineer নিজে কোনো Node-এ login করেনি, container start করার command দেয়নি, কোন Node-এ Pod চলবে সেটিও বলেনি।
+Team নতুন release deploy করতে `kubectl apply` চালাল। কিছুক্ষণ পর তিনটি Pod `Running`। অথচ engineer কোনো Node-এ login করেনি, container চালু করার command দেয়নি, এমনকি Pod কোন Node-এ চলবে সেটিও ঠিক করেনি।
 
 তারপর engineer একটি Pod delete করে দেখল, কিছুক্ষণের মধ্যেই নতুন Pod তৈরি হয়েছে।
 
@@ -16,7 +16,7 @@ Team নতুন release deploy করতে kubectl apply চালাল। �
 - Node-এ container কে চালাল?
 - Pod delete হলে replacement-এর সিদ্ধান্ত কে নিল?
 
-এই কাজগুলো Kubernetes-এর Control Plane ও Node-এর বিভিন্ন component ভাগ করে করে।
+এই কাজগুলো Kubernetes-এর Control Plane এবং Node-এর একাধিক component নিজেদের দায়িত্ব অনুযায়ী সম্পন্ন করে।
 
 ## 1. প্রথমে পুরো ঘটনাটি দেখি
 
@@ -33,11 +33,11 @@ flowchart TD
   CRI --> P["Running Pod"]
 ~~~
 
-Diagram-টি conceptual। Component-গুলো সাধারণত API Server-এর মাধ্যমে resource read/watch/update করে। সব component সরাসরি etcd access করে না।
+Diagram-টি ধারণা বোঝানোর জন্য। Component-গুলো সাধারণত API Server-এর মাধ্যমে resource read, watch এবং update করে। সব component সরাসরি etcd-এর সঙ্গে যোগাযোগ করে না।
 
 ## 2. Control Plane-এর component-গুলো
 
-Kubernetes-এর **Control Plane** cluster-এর desired state ও management decision সামলায়। এর প্রধান component:
+Kubernetes-এর **Control Plane** cluster-এর desired state এবং cluster পরিচালনার সিদ্ধান্তগুলো সামলায়। এর প্রধান component:
 
 - **kube-apiserver:** Kubernetes API-র entry point। kubectl ও অন্যান্য component API Server-এর সঙ্গে কথা বলে।
 - **etcd:** Kubernetes cluster-এর persistent key-value store।
@@ -75,13 +75,13 @@ Control Plane component-গুলো API Server-এর মাধ্যমে res
 
 ## 3. API Server: request গ্রহণ ও যাচাই
 
-Kubernetes API Server হলো cluster-এর প্রধান API endpoint। kubectl YAML-কে API request হিসেবে পাঠায়। API Server authentication, authorization, admission processing, validation এবং persistence workflow পরিচালনা করে।
+Kubernetes API Server হলো cluster-এর প্রধান API endpoint। `kubectl` YAML manifest-কে API request হিসেবে পাঠায়। API Server authentication, authorization, admission processing, validation এবং state persistence-এর workflow পরিচালনা করে।
 
 API Server resource গ্রহণ করলেই container চালু হয় না। এটি desired state update করার প্রবেশদ্বার।
 
 ## 4. etcd: Kubernetes-এর state কোথায় থাকে?
 
-API Server-এর মাধ্যমে Kubernetes cluster-এর state etcd-তে সংরক্ষিত হয়। etcd একটি distributed key-value store। Key-value store-এ প্রতিটি record একটি key দিয়ে চেনা যায় এবং সেই key-এর সঙ্গে value রাখা হয়; Kubernetes object-এর state এইভাবে persist হয়। Kubernetes component-গুলো সাধারণত API Server-এর মাধ্যমে resource read/watch/update করে।
+Kubernetes-এর cluster state API Server-এর মাধ্যমে etcd-তে সংরক্ষিত হয়। etcd একটি distributed key-value store। এখানে প্রতিটি value একটি unique key-এর সঙ্গে সংরক্ষিত থাকে। Kubernetes object-এর state-ও এই ব্যবস্থায় persist হয়। Kubernetes component-গুলো সাধারণত API Server-এর মাধ্যমে resource read/watch/update করে।
 
 etcd ByteBistro-র order database নয়। এটি Kubernetes-এর cluster state রাখে। Production-এ etcd backup, encryption, quorum, latency ও recovery গুরুত্বপূর্ণ। **Quorum** মানে cluster-এর সিদ্ধান্ত বা write operation গ্রহণের জন্য প্রয়োজনীয় সংখ্যক healthy etcd member-এর সম্মতি।
 
@@ -89,7 +89,7 @@ etcd ByteBistro-র order database নয়। এটি Kubernetes-এর cluster
 
 Deployment manifest-এ replicas: 3 থাকলে সেটি desired state। কিন্তু বাস্তবে Pod শূন্য বা দুইটি হতে পারে। Controller-গুলো desired state ও actual state-এর পার্থক্য দেখে action নেয়।
 
-**kube-controller-manager একটি process; Deployment controller বা ReplicaSet controller তার ভিতরে চলা আলাদা logical controller।** প্রতিটি controller নির্দিষ্ট resource type watch করে। Deployment controller Deployment-এর desired state দেখে ReplicaSet তৈরি/পরিচালনা করে; ReplicaSet controller Pod-এর সংখ্যা বজায় রাখে। এগুলো আলাদা API Server নয়, একই Kubernetes API-এর সঙ্গে কথা বলে।
+**kube-controller-manager একটি process। এর ভেতরে Deployment controller ও ReplicaSet controller-এর মতো একাধিক আলাদা logical controller চলে।** প্রতিটি controller নির্দিষ্ট resource type watch করে। Deployment controller Deployment-এর desired state দেখে ReplicaSet তৈরি/পরিচালনা করে; ReplicaSet controller Pod-এর সংখ্যা বজায় রাখে। এগুলো আলাদা API Server নয়, একই Kubernetes API-এর সঙ্গে কথা বলে।
 
 একটি controller loop:
 1. API থেকে resource state observe করে।
@@ -97,7 +97,7 @@ Deployment manifest-এ replicas: 3 থাকলে সেটি desired state�
 3. পার্থক্য থাকলে API-তে action নেয়।
 4. আবার observe করে।
 
-Desired state ও actual state-এর পার্থক্য কমিয়ে আনার এই চলমান প্রক্রিয়াকে **reconciliation** বলা হয়। Controller কোনো একবারের command চালিয়ে থেমে যায় না; বারবার reconcile করে, যতক্ষণ না actual state desired state-এর কাছাকাছি আসে বা কোনো বাধা থাকে.
+Desired state ও actual state-এর পার্থক্য কমানোর এই চলমান প্রক্রিয়াকে **reconciliation** বলা হয়। Controller একবার command চালিয়ে থেমে যায় না। এটি বারবার state পরীক্ষা করে এবং প্রয়োজনমতো action নেয়, যতক্ষণ না actual state desired state-এর কাছাকাছি আসে অথবা কোনো বাধা দেখা দেয়।
 
 ~~~mermaid
 sequenceDiagram
@@ -135,13 +135,13 @@ Resource request, affinity ও taint-এর বিস্তারিত Chapter 
 
 ## 7. kubelet ও Container Runtime: Node-এ workload চালানো
 
-প্রতিটি Worker Node-এ kubelet থাকে। kubelet API Server থেকে তার Node-এ assigned Pod-এর desired specification observe করে এবং Container Runtime-এর সঙ্গে মিলে Pod চালায়।
+প্রতিটি Worker Node-এ kubelet চলে। kubelet API Server-এর মাধ্যমে নিজের Node-এ assign হওয়া Pod-এর specification দেখে এবং Container Runtime-এর সাহায্যে সেই Pod-এর container চালু রাখে।
 
 Container Runtime image pull ও container lifecycle manage করে। CRI (Container Runtime Interface) হলো kubelet ও runtime-এর integration interface। Runtime হিসেবে containerd বা CRI-O থাকতে পারে।
 
 ## 8. Watch: component পরিবর্তন জানে কীভাবে?
 
-Component-গুলো API object watch করে পরিবর্তনের খবর পেতে পারে। Watch event notification দেয়। কিন্তু event হারিয়ে গেলে বা component restart হলে controller current state আবার read করে কাজ চালিয়ে যেতে পারে।
+Kubernetes component-গুলো API object watch করে পরিবর্তনের notification পেতে পারে। কিন্তু কোনো event miss হলে বা component restart হলে controller API Server থেকে বর্তমান state আবার পড়ে কাজ চালিয়ে যেতে পারে।
 
 তাই event stream durable source of truth নয়। Desired state API object-এ থাকে; controller সেটির সঙ্গে actual state মেলানোর চেষ্টা করে।
 

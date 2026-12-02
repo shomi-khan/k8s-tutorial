@@ -2,7 +2,7 @@
 
 [← Chapter 12](../README.md)
 
-এই lab-এ CPU request-সহ Deployment তৈরি করে HPA configure করব। Load generator দিয়ে CPU utilization বাড়িয়ে replica count observe করব। তারপর PDB দিয়ে voluntary eviction policy inspect করব।
+এই Lab-এ CPU request দেওয়া একটি Deployment তৈরি করব এবং সেটির জন্য HPA configure করব। Load generator চালিয়ে CPU utilization বাড়াব, তারপর replica count কীভাবে বদলায় তা দেখব। সবশেষে PDB-এর voluntary eviction policy পরীক্ষা করব।
 
 > **Safety ও limitation:** এই lab শুধু `production-lab` namespace-এ কাজ করবে। Metrics-server addon cluster-level change, lab শেষে disable করবে কেবল যদি এটি আগে disabled ছিল। Single-node Minikube-এ multi-Node failure-domain resilience পরীক্ষা করা যাবে না।
 
@@ -15,13 +15,16 @@ kubectl get namespace production-lab
 minikube addons list | grep metrics-server
 ```
 
-Context `minikube` না হলে:
+Current context `minikube` না হলে:
 
 ```bash
 kubectl config use-context minikube
+kubectl config current-context
 ```
 
-Metrics-server-এর বর্তমান state মনে রাখো। আগে enabled থাকলে lab শেষে disable করবে না। Namespace `production-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না।
+Output `minikube` না হলে থামো। Node-এর status `Ready` না হলে Lab শুরু কোরো না।
+
+Metrics-server আগে থেকেই enabled কি না, তা নোট করে রাখো। আগে enabled থাকলে Lab শেষে এটি disable করবে না। Namespace `production-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না।
 
 যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
@@ -41,7 +44,7 @@ kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 kubectl top nodes
 ```
 
-Metrics API ready না হলে কিছুক্ষণ অপেক্ষা করে `kubectl top nodes` আবার চালাও।
+Metrics API সঙ্গে সঙ্গে ready নাও হতে পারে। কিছুক্ষণ অপেক্ষা করে `kubectl top nodes` আবার চালাও।
 
 আগে থেকেই enabled থাকলে lab শেষে disable কোরো না।
 
@@ -83,7 +86,7 @@ spec:
               memory: 128Mi
 ```
 
-এই Lab-এ `registry.k8s.io/hpa-example` ব্যবহার করছি, কারণ এটি HPA শেখানোর জন্য তৈরি CPU-consuming demo application। `traefik/whoami` request information দেখানোর জন্য উপযুক্ত, কিন্তু নিজে থেকে পর্যাপ্ত CPU load তৈরি করে না। তাই HPA-এর scaling behavior নির্ভরযোগ্যভাবে দেখাতে এই Lab-এ আলাদা test image রাখা হয়েছে; এটি ByteBistro-র application image নয়।
+এই Lab-এ `registry.k8s.io/hpa-example` image ব্যবহার করছি। এটি HPA demonstration-এর জন্য তৈরি এবং request এলে CPU load তৈরি করে। `traefik/whoami` request-এর তথ্য দেখানোর জন্য ভালো, কিন্তু নিজে থেকে যথেষ্ট CPU load তৈরি করে না। তাই HPA scaling পরীক্ষা করতে আলাদা test image ব্যবহার করছি। এটি ByteBistro-র application image নয়।
 
 Apply করো:
 
@@ -105,7 +108,7 @@ kubectl get hpa -n production-lab
 kubectl describe hpa menu-api -n production-lab
 ```
 
-HPA CPU utilization target 50%। Utilization container CPU request-এর তুলনায় হিসাব হয়। Metrics না এলে HPA condition ও metrics-server inspect করো।
+HPA-এর CPU utilization target 50%। অর্থাৎ container-এর actual CPU usage তার CPU request-এর তুলনায় গড়ে 50% রাখার চেষ্টা করবে। Metrics না এলে HPA-এর Conditions এবং metrics-server-এর status পরীক্ষা করো।
 
 ## 4. Load তৈরি
 
@@ -126,19 +129,19 @@ kubectl wait --for=condition=Ready pod/load-generator -n production-lab --timeou
 ```
 
 
-HPA observe করো:
+HPA কীভাবে replica count বদলায়, তা পর্যবেক্ষণ করো:
 
 ```bash
 kubectl get hpa,pods -n production-lab -w
 ```
 
-Scale-up হতে সময় লাগতে পারে এবং Minikube resource সীমিত হলে সর্বোচ্চ replica-তে পৌঁছাবে না। Watch শেষ করতে Ctrl+C। Load generator বন্ধ করো:
+Scale-up শুরু হতে কিছুটা সময় লাগতে পারে। Minikube-এর CPU বা memory সীমিত হলে HPA সর্বোচ্চ replica count-এ পৌঁছাতে নাও পারে। পর্যবেক্ষণ শেষ হলে Ctrl+C চাপো। এরপর load generator বন্ধ করো:
 
 ```bash
 kubectl delete pod load-generator -n production-lab
 ```
 
-HPA scale-down-এর জন্য stabilization window ও cooldown-এর কারণে কিছু সময় লাগবে।
+Load বন্ধ করার পরও HPA সঙ্গে সঙ্গে replica কমাবে না। Scale-down stabilization window-এর কারণে কিছু সময় অপেক্ষা করতে হতে পারে।
 
 ## 5. PDB তৈরি
 
@@ -164,9 +167,9 @@ kubectl describe pdb menu-api -n production-lab
 kubectl get pdb menu-api -n production-lab -o yaml
 ```
 
-PDB-এর status-এ `currentHealthy`, `desiredHealthy` ও `disruptionsAllowed` field দেখো। দুইটি healthy replica এবং `minAvailable: 1` থাকলে সাধারণত একটি voluntary eviction allowance থাকতে পারে।
+PDB-এর status-এ `currentHealthy`, `desiredHealthy` এবং `disruptionsAllowed` field দেখো। যদি দুটি Pod healthy থাকে এবং `minAvailable: 1` হয়, তাহলে সাধারণত একটি Pod voluntary eviction-এর জন্য অনুমোদিত হতে পারে।
 
-PDB Eviction API ব্যবহার করা voluntary disruption-এ প্রযোজ্য; `kubectl drain` এটির সঙ্গে কাজ করে। সরাসরি `kubectl delete pod` PDB দ্বারা সাধারণত আটকায় না, এবং Deployment rolling update PDB নয়, নিজস্ব rollout strategy দিয়ে নিয়ন্ত্রিত হয়। PDB involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে, তাই এখানে drain experiment চালাব না.
+PDB Eviction API ব্যবহার করে করা voluntary disruption-এর সময় বিবেচিত হয়। যেমন `kubectl drain` চালালে PDB-এর শর্ত পরীক্ষা করা হয়। সরাসরি `kubectl delete pod` PDB দ্বারা সাধারণত আটকায় না, এবং Deployment rolling update PDB নয়, নিজস্ব rollout strategy দিয়ে নিয়ন্ত্রিত হয়। PDB involuntary Node failure আটকায় না। Single-node Minikube-এ Node drain করলে replacement schedule করার মতো Node নাও থাকতে পারে, তাই এখানে drain experiment চালাব না.
 
 
 ## 6. Observe ও cleanup

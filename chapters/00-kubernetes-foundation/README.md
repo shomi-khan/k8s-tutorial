@@ -1,6 +1,6 @@
 # Chapter 00: ByteBistro-এর গল্প শুরু
 
-> Kubernetes-এর resource মুখস্থ করার আগে বুঝে নিই, ByteBistro-র মতো একটি application চালু রাখা কেন ধীরে ধীরে কঠিন হয়ে যায়। এই অধ্যায়ে আমরা application, server, container এবং orchestration-এর প্রয়োজনীয়তা তৈরি করব।
+> Kubernetes-এর resource মুখস্থ করার আগে বুঝে নেওয়া যাক, ByteBistro-র মতো একটি application চালু রাখা সময়ের সঙ্গে কঠিন হয়ে ওঠে কেন। এই অধ্যায়ে আমরা সেই সমস্যাগুলো থেকে application, server, container এবং orchestration-এর প্রয়োজনীয়তা বুঝব।
 
 [← Tutorial home](../../README.md)
 
@@ -45,7 +45,7 @@ Virtual Machine (VM) হলো software দিয়ে তৈরি একটি �
 
 ### ঘটনা ১: Server ধীর হয়ে যাচ্ছে
 
-একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য কোনো resource bottleneck হয়ে উঠতে পারে। Backend-কে Database-এর সঙ্গে কাজ করতে connection ব্যবহার করতে হয়। Connection সীমিত হলে request-কে অপেক্ষা করতে হয়; Database ধীর হলেও একই সমস্যা দেখা দিতে পারে। নির্দিষ্ট সময়ের মধ্যে response না পেলে client timeout দেখায়। আর resource pressure খুব বেড়ে গেলে Operating System application process-টিকে terminate-ও করতে পারে।
+একই সময়ে অনেক request এলে CPU, memory, database connection কিংবা অন্য কোনো resource bottleneck হয়ে উঠতে পারে। Backend যখন Database-এর সঙ্গে কথা বলে, তখন connection ব্যবহার করে। Connection-এর সংখ্যা সীমিত হলে request-কে অপেক্ষা করতে হয়। Database নিজেই ধীর হলে একই ঘটনা ঘটতে পারে। নির্দিষ্ট সময়ের মধ্যে response না পেলে client timeout দেখায়। Resource pressure খুব বেড়ে গেলে Operating System application process-টিকে terminate-ও করতে পারে।
 
 যদি Backend machine-এর CPU বা memory-ই bottleneck হয়, তাহলে আরও CPU ও memory-সহ বড় machine নেওয়া একটি উপায়। একে **Vertical Scaling** বা **Scale Up** বলে। তবে bottleneck যদি Database-এর connection limit বা query performance হয়, শুধু Backend machine বড় করলে সেটি ঠিক হবে না। কোন resource আটকে আছে, আগে evidence দিয়ে সেটি বুঝতে হবে।
 
@@ -81,13 +81,13 @@ flowchart TD
 - নতুন version কীভাবে ধীরে ধীরে release করব?
 - User কমে গেলে অতিরিক্ত copy কীভাবে কমাব?
 
-একটি **Load Balancer** request একাধিক backend instance-এ পাঠাতে পারে। কিন্তু সেটি নিজে থেকে নতুন application instance তৈরি করে না, machine-এর capacity বাড়ায় না, বা সব ধরনের application failure সামলায় না। Traffic routing আর application-এর lifecycle পরিচালনা আলাদা দায়িত্ব।
+একটি **Load Balancer** incoming request একাধিক backend instance-এর মধ্যে ভাগ করে দিতে পারে। কিন্তু এটি নিজে থেকে নতুন application instance তৈরি করে না, machine-এর capacity বাড়ায় না, কিংবা application crash হলে replacement চালু করে না। অর্থাৎ, traffic routing এবং application-এর lifecycle পরিচালনা দুটি আলাদা দায়িত্ব।
 
 ## 3. Container সমস্যার কোন অংশ সমাধান করে?
 
 ধরো, developer-এর computer-এ application ঠিক চলছে, কিন্তু production server-এ গিয়ে library version বা runtime আলাদা হওয়ায় ব্যর্থ হলো।
 
-এই ধরনের environment difference কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment-এ এক বা একাধিক process চালানোর runtime instance। এর filesystem সাধারণত Container Image-এর file এবং runtime-এ তৈরি writable layer দিয়ে গঠিত হয়। Container runtime আলাদাভাবে network configuration ও isolation তৈরি করে। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে প্রয়োজনে এর ভেতরে একাধিক process-ও চলতে পারে।
+এই ধরনের environment-এর পার্থক্য কমাতে application ও তার প্রয়োজনীয় dependency-গুলোকে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment, যেখানে এক বা একাধিক process চলে। Container-এর filesystem তৈরি হয় image-এর file এবং runtime-এ যোগ হওয়া writable layer দিয়ে। Container runtime process isolation ও network configuration-ও পরিচালনা করে। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে প্রয়োজনে এর ভেতরে একাধিক process চলতে পারে।
 
 ~~~mermaid
 flowchart LR
@@ -159,7 +159,7 @@ Engineering Team-এর এমন একটি system দরকার, যা:
 
 ## 6. Kubernetes কেন এলো?
 
-**Kubernetes হলো containerized application deploy, manage ও scale করার platform।** এটি application-এর কাঙ্ক্ষিত অবস্থা ঘোষণা করার interface দেয় এবং cluster-এর বিভিন্ন component সেই অবস্থা অর্জন ও বজায় রাখার চেষ্টা করে।
+**Kubernetes হলো containerized application deploy, manage ও scale করার platform।** এখানে আমরা application-এর কাঙ্ক্ষিত অবস্থা ঘোষণা করি। Cluster-এর বিভিন্ন component সেই অবস্থা অর্জন করতে এবং বজায় রাখতে কাজ করে।
 
 এখন শুধু একটি ধারণা মনে রাখো:
 

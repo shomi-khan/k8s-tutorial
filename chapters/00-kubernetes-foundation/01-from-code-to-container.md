@@ -1,12 +1,12 @@
 # Code থেকে Container: একটি Application কীভাবে চলে?
 
-> Kubernetes শেখার আগে application কীভাবে computer-এ চলে, সেটি বোঝা দরকার। এই পাঠে code থেকে running application, server এবং container পর্যন্ত যাব। কোনো Kubernetes knowledge প্রয়োজন নেই।
+> Kubernetes শেখার আগে বোঝা দরকার, computer-এ একটি application কীভাবে চলে। এই পাঠে source code থেকে running application, server এবং container পর্যন্ত ধাপে ধাপে এগোব। Kubernetes সম্পর্কে আগে থেকে কিছু জানা লাগবে না।
 
 [← Chapter 00](./README.md)
 
 ## 1. Code আর চলমান application এক জিনিস নয়
 
-ধরো, তুমি Go, Python বা JavaScript দিয়ে একটি backend application লিখেছ। তোমার কাছে source code আছে। কিন্তু source code নিজে থেকে network request গ্রহণ করে না। Operating System-কে program execute করতে হয়।
+ধরো, তুমি Go, Python বা JavaScript দিয়ে একটি backend application লিখেছ। তোমার কাছে source code আছে। কিন্তু source code নিজে থেকে network request গ্রহণ করে না। Operating System-কে program-টি execute করতে হয়।
 
 কোন language-এর program কীভাবে execute হবে, তা language ও তার implementation-এর ওপর নির্ভর করে। Go-এর source code সাধারণত build করে executable তৈরি করা হয়। Python-এর ক্ষেত্রে Python interpreter source code বা bytecode execute করে।
 
@@ -18,7 +18,7 @@
 - **Executable / runnable program:** যে application execute করা যায়।
 - **Process:** Operating System-এ চলমান program-এর instance।
 
-একই application-এর একাধিক process চালানো সম্ভব। প্রতিটি process-এর নিজস্ব execution state থাকে। Operating System তাদের CPU time, memory ও অন্যান্য resource ব্যবহারের ব্যবস্থা করে।
+একই application-এর একাধিক process চালানো সম্ভব। প্রতিটি process আলাদা execution state নিয়ে চলে। Operating System প্রতিটি process-কে CPU time, memory ও অন্যান্য প্রয়োজনীয় resource ব্যবহারের সুযোগ দেয়।
 
 একটি API server process হিসেবে চলতে পারে। Process-টি network port-এ request শোনে, request-এর কাজ করে এবং response পাঠায়।
 
@@ -31,7 +31,7 @@
 1. যে computer বা virtual machine অন্য application-কে service দেয়।
 2. যে software network request গ্রহণ করে service দেয়, যেমন web server বা API server।
 
-এই পাঠে যখন বলব “একটি server-এ application চালানো”, তখন সাধারণত একটি Linux-based virtual machine বা cloud instance বোঝাব।
+এই পাঠে “একটি server-এ application চালানো” বলতে সাধারণত একটি Linux-based Virtual Machine বা cloud instance-এ application চালানো বোঝাব।
 
 Cloud provider-এর virtual machine একটি আলাদা computer environment। Physical server-এর hardware resource hypervisor-এর মাধ্যমে ভাগ করে একাধিক VM তৈরি করা যায়। প্রতিটি VM-এ আলাদা guest Operating System চালানো সম্ভব।
 
@@ -63,11 +63,11 @@ Cloud provider-এর virtual machine একটি আলাদা computer envi
 
 ## 5. Container কেন এলো?
 
-Container এই সমস্যার কিছুটা সমাধান দেয়। Container হলো এক বা একাধিক process চালানোর জন্য তৈরি একটি isolated runtime environment। এতে application-এর প্রয়োজনীয় filesystem থাকে; container runtime network configuration ও isolation তৈরি করে। ফলে compatible machine-এ একই image থেকে application তুলনামূলকভাবে consistent ভাবে চালানো যায়। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভিতরে একাধিক process চলতে পারে।
+Container এই সমস্যার কিছুটা সমাধান দেয়। Container হলো এক বা একাধিক process চালানোর জন্য তৈরি একটি isolated runtime environment। এতে application চালানোর প্রয়োজনীয় file ও dependency থাকে। Container runtime process isolation এবং network configuration পরিচালনা করে। ফলে compatible machine-এ একই image থেকে application তুলনামূলকভাবে একই পরিবেশে চালানো যায়। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভেতরে একাধিক process চলতে পারে।
 
-Container-কে ছোট আলাদা computer ভাবার দরকার নেই। সাধারণ Linux container host-এর Linux kernel ব্যবহার করে। Linux-এ namespaces process-কে আলাদা view দেয়, আর cgroups resource usage limit ও monitor করতে সাহায্য করে। Container runtime এই isolation ও lifecycle পরিচালনায় সহায়তা করে।
+Container-কে ছোটখাটো আলাদা computer ভাবলে ভুল ধারণা তৈরি হতে পারে। সাধারণ Linux container host-এর Linux kernel ব্যবহার করে। Linux-এ namespaces process-কে system-এর আলাদা view দেয়। অন্যদিকে, cgroups process বা process group-এর resource usage সীমিত ও monitor করতে সাহায্য করে। Container runtime এই isolation ও lifecycle পরিচালনায় সহায়তা করে।
 
-Container তৈরি করার আগে সাধারণত একটি **Container Image** তৈরি করা হয়। Image হলো read-only template/package, যার মধ্যে application চালানোর প্রয়োজনীয় file, dependency ও metadata থাকে। সেই image থেকে container তৈরি হয়। Container চালু হলে image-এর file-এর ওপর একটি writable layer যুক্ত হতে পারে। তাই container-এর ভিতরে file পরিবর্তন করলেও মূল image বদলে যায় না।
+সাধারণত container চালানোর আগে একটি **Container Image** তৈরি করা হয়। Image হলো read-only template বা package। এতে application চালানোর প্রয়োজনীয় file, dependency এবং metadata থাকে। এই image থেকেই container তৈরি হয়। Container চালু হলে image-এর ওপর একটি writable layer যুক্ত হয়। তাই container-এর ভেতরে file পরিবর্তন করলেও মূল image অপরিবর্তিত থাকে।
 
 একটি image থেকে development, testing এবং production environment-এ একাধিক container চালানো যায়। তবে image-টি যে operating system kernel-এর উপর নির্ভর করে, host-কে তার সঙ্গে compatible হতে হয়। উদাহরণস্বরূপ, Linux container Linux kernel-এর উপর চলে। Windows বা macOS-এ Docker ব্যবহার করলে Linux container চালানোর জন্য Docker Desktop সাধারণত Linux VM ব্যবহার করে।
 

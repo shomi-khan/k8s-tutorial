@@ -2,7 +2,7 @@
 
 [← Chapter 08](../README.md)
 
-এই Lab-এ Minikube-এ whoami server Deployment ও Service তৈরি করব। প্রথমে Startup probe failure, তারপর Readiness failure এবং শেষে Liveness failure তৈরি করব। প্রতিটি ক্ষেত্রে Pod status, EndpointSlice ও restart count পর্যবেক্ষণ করব।
+এই Lab-এ Minikube cluster-এ whoami server-এর একটি Deployment ও Service তৈরি করব। এরপর একে একে Startup, Readiness এবং Liveness probe fail করাব। প্রতিটি ক্ষেত্রে Pod status, EndpointSlice এবং container restart count পর্যবেক্ষণ করব।
 
 > **Safety:** সব resource **probe-lab** Namespace-এ থাকবে। Cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে। অন্য কাজের resource থাকলে Lab চালিও না।
 
@@ -14,7 +14,7 @@ kubectl get nodes
 kubectl get namespace probe-lab
 ~~~
 
-Context **minikube** না হলে **kubectl config use-context minikube** চালাও। Node Ready না হলে থামো।
+Current context `minikube` না হলে `kubectl config use-context minikube` চালাও। এরপর `kubectl config current-context` দিয়ে আবার যাচাই করো। Node-এর status `Ready` না হলে থামো।
 
 Namespace **probe-lab** আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
@@ -86,11 +86,11 @@ kubectl expose deployment web --name=web --port=80 --target-port=80 -n probe-lab
 kubectl get pods,services -n probe-lab
 ~~~
 
-Service-এর selector **app: web** label-যুক্ত Pod খুঁজে পাবে। এরপর EndpointSlice-এ Ready endpoint দেখা যাবে।
+Service-এর selector `app: web` label-যুক্ত Pod খুঁজে পাবে। Pod Ready হলে EndpointSlice-এ তার endpoint Ready হিসেবে দেখা যাবে।
 
 ## 3. Startup probe failure তৈরি
 
-Deployment-এর Pod template patch করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod rollout শুরু হয়। পুরোনো Pod-গুলো replacement Ready না হওয়া পর্যন্ত traffic নিতে পারে। এবার Startup probe-এর port 80 থেকে 81 করব। whoami server port 80-এ listen করে, তাই port 81-এ connection সফল হবে না। Path-এর বদলে port ভুল করছি, যাতে server কোন URL path handle করে তার ওপর experiment নির্ভর না করে:
+Deployment-এর Pod template পরিবর্তন করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod চালু করার প্রক্রিয়া শুরু হয়। নতুন Pod Ready না হওয়া পর্যন্ত পুরোনো Ready Pod-গুলো Service-এর traffic নিতে পারে। এবার Startup probe-এর port 80 থেকে 81 করব। whoami server port 80-এ listen করে, তাই port 81-এ connection সফল হবে না। Path-এর বদলে port ভুল করছি, যাতে server কোন URL path handle করে তার ওপর experiment নির্ভর না করে:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
@@ -98,7 +98,7 @@ kubectl patch deployment web -n probe-lab --type=json \
 kubectl get pods -n probe-lab -w
 ~~~
 
-Startup probe প্রতি 5 সেকেন্ডে পরীক্ষা করছে এবং 12টি consecutive failure-এর পর kubelet container terminate করবে। Pod-এর `restartPolicy: Always` হওয়ায় container আবার start হবে। প্রথম probe কখন চলবে তার ওপর নির্ভর করে প্রায় এক মিনিট অপেক্ষা করতে হতে পারে। Watch-এ restart count বাড়লে Ctrl+C চাপো।
+Startup probe প্রতি 5 সেকেন্ড পরপর পরীক্ষা করবে। টানা 12 বার ব্যর্থ হলে kubelet container terminate করবে। Pod-এর `restartPolicy: Always`, তাই container আবার চালু হবে। প্রথম probe কখন শুরু হয়েছে তার ওপর নির্ভর করে প্রায় এক মিনিট অপেক্ষা করতে হতে পারে। Watch-এ restart count বাড়লে Ctrl+C চাপো।
 
 তারপর Events দেখো:
 
@@ -106,7 +106,7 @@ Startup probe প্রতি 5 সেকেন্ডে পরীক্ষা �
 kubectl describe pods -n probe-lab
 ~~~
 
-Startup probe fail থাকা অবস্থায় readiness ও liveness probe execution শুরু হয় না। তাই startup failure-এর কারণে container restart হচ্ছে, অন্য probe-এর কারণে নয়।
+Startup probe সফল না হওয়া পর্যন্ত Readiness ও Liveness probe চালানো হয় না। তাই এই ধাপে container restart হলে সেটি Startup probe fail করার কারণেই হচ্ছে।
 
 ## 4. Startup probe ঠিক করো
 
@@ -129,7 +129,7 @@ kubectl patch deployment web -n probe-lab --type=json \
 kubectl get pods -n probe-lab -w
 ~~~
 
-নতুন ReplicaSet-এর তৈরি হওয়া Pod-টির Ready condition False হওয়া পর্যন্ত অপেক্ষা করো। পুরোনো Ready Pod-গুলো rollout-এর সময় traffic নিতে পারে। Watch বন্ধ করতে Ctrl+C চাপো। এরপর:
+নতুন ReplicaSet-এর Pod তৈরি হওয়ার পর তার Ready condition `False` হওয়া পর্যন্ত অপেক্ষা করো। Rollout চলাকালে পুরোনো Ready Pod-গুলো traffic নিতে পারে। পর্যবেক্ষণ শেষ হলে Ctrl+C চাপো। এরপর:
 
 ~~~bash
 kubectl get pods -n probe-lab
@@ -137,7 +137,7 @@ kubectl get endpointslice -n probe-lab \
   -l kubernetes.io/service-name=web -o yaml
 ~~~
 
-EndpointSlice-এর **conditions.ready** field দেখো। Readiness fail করা Pod traffic-এর জন্য eligible নয়; কিন্তু container restart count বাড়ার কথা নয়। **kubectl rollout status** এখানে চালিও না, কারণ নতুন Pod Ready না হওয়ায় rollout complete হবে না।
+EndpointSlice-এর `conditions.ready` field দেখো। Readiness probe fail করা Pod নতুন Service traffic নেওয়ার জন্য eligible থাকবে না। তবে container restart count বাড়বে না। এই ধাপে `kubectl rollout status` চালিও না, কারণ নতুন Pod Ready না হওয়ায় rollout শেষ হবে না।
 
 ## 6. Readiness ঠিক করো
 
@@ -150,7 +150,7 @@ kubectl get endpointslice -n probe-lab \
   -l kubernetes.io/service-name=web -o yaml
 ~~~
 
-এবার Pod Ready হওয়া এবং EndpointSlice-এ Ready endpoint ফিরে আসা দেখো।
+এবার Pod আবার Ready হয়েছে কি না এবং EndpointSlice-এ তার endpoint Ready হিসেবে ফিরে এসেছে কি না দেখো।
 
 ## 7. Liveness failure তৈরি
 
@@ -162,14 +162,14 @@ kubectl patch deployment web -n probe-lab --type=json \
 kubectl get pods -n probe-lab -w
 ~~~
 
-Liveness probe প্রতি 10 সেকেন্ডে পরীক্ষা করছে এবং 3টি consecutive failure-এর পর container restart করবে। তাই restart count বাড়তে কিছু সময় লাগবে। Watch বন্ধ করতে Ctrl+C চাপো। তারপর:
+Liveness probe প্রতি 10 সেকেন্ড পরপর পরীক্ষা করবে। টানা 3 বার ব্যর্থ হলে kubelet container terminate করবে এবং `restartPolicy: Always` অনুযায়ী আবার চালু করবে। তাই restart count বাড়তে কিছুটা সময় লাগবে। পর্যবেক্ষণ শেষে Ctrl+C চাপো। তারপর:
 
 ~~~bash
 kubectl describe pods -n probe-lab
 kubectl get pods -n probe-lab -o 'custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount'
 ~~~
 
-Liveness failure container restart trigger করে। Readiness failure-এর মতো শুধু endpoint eligibility সরায় না।
+Liveness probe fail করলে container restart হয়। Readiness probe-এর মতো শুধু Pod-কে Service traffic থেকে সরিয়ে রাখে না।
 
 ## 8. Liveness ঠিক করো
 

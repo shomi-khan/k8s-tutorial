@@ -4,13 +4,13 @@
 
 ## ByteBistro-র ঘটনা: Lunch rush-এর সময় নতুন worker চালু হচ্ছে না
 
-দুপুর ১২টা। ByteBistro-তে order বেড়ে গেছে। Team background order processor-এর replica ২ থেকে ৫ করতে চাইল। Deployment update হয়েছে, কিন্তু নতুন Pod-গুলোর কয়েকটি `Pending` অবস্থায় পড়ে আছে।
+দুপুর ১২টা। ByteBistro-তে order বেড়ে গেছে। Team background order processor-এর replica সংখ্যা ২ থেকে ৫ করতে চাইল। Deployment update হয়েছে, কিন্তু নতুন Pod-এর কয়েকটি `Pending` অবস্থায় রয়ে গেছে।
 
 ~~~bash
 kubectl get pods -n bytebistro -o wide
 ~~~
 
-পুরোনো Pod চলছে। নতুন Pod তৈরি হয়েছে, কিন্তু সেগুলোর `NODE` column ফাঁকা। অর্থাৎ এখনো কোনো Node-এ schedule হয়নি। Team-এর ধারণা, Kubernetes container start করতে ভুলে গেছে। কিন্তু container এখনো start-ই হয়নি। আগে ঠিক করতে হবে Pod-টি কোন Node-এ চলবে।
+পুরোনো Pod-গুলো চলছে। নতুন Pod object তৈরি হয়েছে, কিন্তু `NODE` column ফাঁকা। অর্থাৎ এখনো কোনো Node-এ schedule হয়নি। Team ভাবছে Kubernetes হয়তো container চালু করতে ভুলে গেছে। আসলে container চালানোর ধাপ এখনো আসেনি। আগে Pod-টির জন্য উপযুক্ত Node খুঁজে বের করতে হবে।
 
 এই সিদ্ধান্তের দায়িত্ব Scheduler-এর।
 
@@ -18,7 +18,7 @@ kubectl get pods -n bytebistro -o wide
 
 ## 1. Scheduler কীভাবে সিদ্ধান্ত নেয়?
 
-Pod তৈরি হলে Scheduler উপযুক্ত Node খুঁজে। সহজভাবে তার কাজকে তিন ধাপে ভাবতে পারো:
+Pod তৈরি হলে Scheduler তার জন্য উপযুক্ত Node খোঁজে। সহজভাবে Scheduler-এর কাজকে তিনটি ধাপে ভাগ করা যায়:
 
 1. **Filter:** Pod-এর resource request, nodeSelector, affinity, taint/toleration এবং অন্যান্য constraint পূরণ করে এমন Node খুঁজে।
 2. **Score:** যেসব Node শর্ত পূরণ করেছে, তাদের মধ্যে ranking তৈরি করে।
@@ -33,7 +33,7 @@ flowchart TD
   B --> K["Node-এর kubelet Pod চালানোর চেষ্টা করে"]
 ~~~
 
-Scheduler শুধু “যে Node-এ CPU usage সবচেয়ে কম” সেটি বেছে নেয় না। Pod-এর resource request, node affinity, taints/tolerations, topology এবং Scheduler-এর সক্রিয় plugin-গুলোর নিয়ম মিলিয়ে feasible Node-গুলো filter ও score করা হয়।
+Scheduler শুধু যে Node-এ CPU usage সবচেয়ে কম, সেটি বেছে নেয় না। Pod-এর resource request, node affinity, taints/tolerations, topology এবং Scheduler-এর plugin-গুলোর নিয়ম বিবেচনা করে প্রথমে উপযুক্ত Node বেছে নেয়, তারপর সেগুলোর মধ্যে score নির্ধারণ করে।
 
 Scheduler Pod-এর Node নির্বাচন করে; container চালায় না। Node-এর kubelet Pod specification দেখে Container Runtime-এর মাধ্যমে container চালায়। এই দায়িত্বের পার্থক্য Chapter 10-এ আবার দেখব।
 
@@ -44,13 +44,13 @@ Scheduler Pod-এর Node নির্বাচন করে; container চা�
 - **Capacity:** Node-এর মোট CPU ও memory capacity।
 - **Allocatable:** System reservation বাদ দিয়ে Kubernetes workload-কে দেওয়ার জন্য available resource।
 
-Scheduler Node-এর Allocatable budget থেকে আগে schedule হওয়া Pod-গুলোর request বিবেচনা করে দেখে নতুন Pod-এর request মেটানোর মতো অবশিষ্ট budget আছে কি না। Node-এর actual CPU usage কম হলেও request-গুলোর যোগফল Allocatable budget পূরণ করে ফেললে নতুন Pod schedule নাও হতে পারে।
+Scheduler Node-এর Allocatable resource থেকে আগে schedule হওয়া Pod-গুলোর request হিসাব করে দেখে, নতুন Pod-এর request মেটানোর মতো resource বাকি আছে কি না। Node-এর actual CPU usage কম হলেও request-গুলোর যোগফল Allocatable budget পূরণ করে ফেললে নতুন Pod schedule নাও হতে পারে।
 
 ~~~bash
 kubectl describe node <node-name>
 ~~~
 
-Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো। `Allocated resources`-এ Node-এ schedule হওয়া Pod-গুলোর declared **Requests ও Limits-এর মোট হিসাব** দেখানো হয়; এটি মুহূর্তের actual CPU/memory usage নয়। Actual usage দেখতে metrics-server থাকলে `kubectl top node <node-name>` ব্যবহার করতে পারো।
+Output-এর `Capacity`, `Allocatable` এবং `Allocated resources` অংশ দেখো। `Allocated resources` অংশে Node-এ schedule হওয়া Pod-গুলোর declared **Requests ও Limits-এর হিসাব** দেখানো হয়। এটি ওই মুহূর্তে CPU বা memory-এর actual usage নয়। Actual usage দেখতে metrics-server থাকলে `kubectl top node <node-name>` ব্যবহার করতে পারো।
 
 ## 3. Resource Request ও Limit
 
@@ -66,8 +66,8 @@ resources:
     memory: "256Mi"
 ~~~
 
-- **Request:** Scheduler-এর placement হিসাবের input। সাধারণ application container-গুলোর request Pod-এর জন্য একত্রে হিসাব করা হয়; init container থাকলে scheduling calculation-এ আলাদা নিয়ম আছে।
-- **Limit:** Container-এর resource consumption-এর upper bound। এটি Scheduler-এর placement request নয়; runtime-এ enforce হয়।
+- **Request:** Pod কোন Node-এ চলতে পারবে, তা হিসাব করার সময় Scheduler এই value ব্যবহার করে। সাধারণ application container-গুলোর request যোগ করে হিসাব করা হয়। Init container থাকলে scheduling calculation-এ আলাদা নিয়ম প্রযোজ্য।
+- **Limit:** Container সর্বোচ্চ কত resource ব্যবহার করতে পারবে, তার সীমা। এটি Scheduler-এর placement request নয়; container চলার সময় runtime এটি enforce করে।
 - `250m` মানে 0.25 CPU core।
 - `128Mi` মানে 128 mebibytes memory।
 
@@ -149,7 +149,7 @@ affinity:
 
 ### Taints ও tolerations: কোন Pod Node-এ আসতে পারবে?
 
-Node label বলে Pod কোথায় যেতে চায়। Taint দিয়ে Node জানাতে পারে, “বিশেষ অনুমতি ছাড়া এখানে Pod schedule কোরো না।”
+Node label দিয়ে Pod-এর জন্য পছন্দের Node বেছে নেওয়া যায়। আর Taint দিয়ে Node জানায়, “বিশেষ অনুমতি ছাড়া এখানে Pod schedule কোরো না।”
 
 ধরো, ByteBistro একটি Node শুধু payment workload-এর জন্য reserve করেছে। Node-এ taint দেওয়া হলো:
 
@@ -167,7 +167,7 @@ tolerations:
     effect: NoSchedule
 ~~~
 
-Toleration taint remove করে না এবং Pod-কে ওই Node-এ schedule হওয়ার নিশ্চয়তাও দেয় না। এটি শুধু ওই taint-এর বাধা সহ্য করার অনুমতি দেয়। অন্য resource বা placement constraint-ও পূরণ করতে হবে।
+Toleration Node-এর taint সরিয়ে দেয় না। Pod-কে ওই Node-এ schedule করবেই, এমন নিশ্চয়তাও দেয় না। এটি শুধু নির্দিষ্ট taint-এর কারণে Pod-কে বাদ পড়া থেকে রক্ষা করে। অন্য resource বা placement constraint-ও পূরণ করতে হবে।
 
 প্রধান effect:
 - `NoSchedule`: নতুন matching toleration ছাড়া Pod schedule হবে না।
@@ -178,8 +178,8 @@ Toleration taint remove করে না এবং Pod-কে ওই Node-এ sc
 
 কখনো Node label নয়, বরং অন্য Pod কোথায় চলছে সেটির ওপর placement নির্ভর করে।
 
-- **Pod affinity:** নির্দিষ্ট label-এর Pod-এর কাছাকাছি একই topology domain-এ চলতে চায়।
-- **Pod anti-affinity:** নির্দিষ্ট Pod-এর সঙ্গে একই topology domain share না করতে চায়।
+- **Pod affinity:** নির্দিষ্ট label-এর Pod যে topology domain-এ চলছে, তার কাছাকাছি একই domain-এ চলতে চায়।
+- **Pod anti-affinity:** নির্দিষ্ট Pod-এর সঙ্গে একই topology domain share করতে চায় না।
 
 এখানে **topology domain** হলো Node বা zone-এর মতো group। `topologyKey: kubernetes.io/hostname` ব্যবহার করলে প্রতিটি Node আলাদা domain হয়। `topology.kubernetes.io/zone` ব্যবহার করলে zone অনুযায়ী domain তৈরি হয়।
 
@@ -201,7 +201,7 @@ Hard affinity/anti-affinity rule দিলে উপযুক্ত topology dom
 
 ## 6. Failure domain জুড়ে replica ছড়ানো
 
-ByteBistro-এর তিনটি replica যদি একই Node-এ থাকে, সেই Node failure হলে তিনটিই একসঙ্গে unavailable হতে পারে। **Topology spread constraint** matching Pod-গুলোকে Node বা zone-এর মতো topology domain-এ balanced ভাবে ছড়াতে সাহায্য করে।
+ByteBistro-এর তিনটি replica যদি একই Node-এ থাকে, সেই Node failure হলে তিনটিই একসঙ্গে unavailable হতে পারে। **Topology spread constraint** matching Pod-গুলোকে Node বা zone-এর মতো topology domain-এ যতটা সম্ভব balanced ভাবে ছড়িয়ে দিতে সাহায্য করে।
 
 উদাহরণ:
 

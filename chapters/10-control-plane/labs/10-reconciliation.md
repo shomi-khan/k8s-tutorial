@@ -4,7 +4,7 @@
 
 ## ByteBistro-র incident
 
-Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod object delete করে দেখব কীভাবে ReplicaSet নতুন Pod তৈরি করে। এটি Chapter 02/08-এর container restart থেকে আলাদা: সেখানে Pod object একই থাকে, এখানে নতুন Pod object ও নতুন UID তৈরি হবে।
+Menu API-র তিনটি replica চলছে। হঠাৎ একটি Pod delete হয়ে গেল। Engineer-কে কি হাতে নতুন Pod তৈরি করতে হবে? এই Lab-এ Deployment apply করে controller কীভাবে ReplicaSet ও Pod তৈরি করে, তা দেখব। এরপর একটি Pod delete করে replacement তৈরি হওয়ার প্রক্রিয়া পর্যবেক্ষণ করব। এটি Chapter 02 ও 08-এ দেখা container restart থেকে আলাদা। Container restart হলে Pod object একই থাকে; এখানে নতুন Pod object এবং নতুন UID তৈরি হবে।
 
 > **Safety:** সব resource `control-lab` namespace-এ থাকবে। শুধু lab-এর Pod delete করবে।
 
@@ -39,7 +39,7 @@ kubectl rollout status deployment/menu-api -n control-lab --timeout=120s
 kubectl get deployment,replicaset,pods -n control-lab
 ```
 
-কোন resource user তৈরি করেছে, আর কোনগুলো controller তৈরি করেছে, তা চিহ্নিত করো।
+কোন resource তুমি সরাসরি তৈরি করেছ, আর কোনগুলো controller তৈরি করেছে, তা চিহ্নিত করো।
 
 ## 3. Owner relationship inspect
 
@@ -49,7 +49,7 @@ kubectl get rs -n control-lab -o wide
 kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].name'
 ```
 
-Deployment ReplicaSet manage করে; ReplicaSet Pod manage করে। Owner reference এই relationship প্রকাশ করে।
+Deployment একটি ReplicaSet পরিচালনা করে। ReplicaSet সেই Deployment-এর Pod-গুলো পরিচালনা করে। `ownerReferences` field-এ এই ownership relationship দেখা যায়।
 
 ## 4. Watch শুরু করো
 
@@ -67,7 +67,7 @@ kubectl get pod "$POD" -n control-lab -o 'custom-columns=NAME:.metadata.name,UID
 kubectl delete pod "$POD" -n control-lab
 ```
 
-Terminal A-তে পুরোনো Pod terminating এবং নতুন Pod তৈরি হওয়ার ঘটনা দেখো। Watch শেষ করতে Ctrl+C। এরপর নতুন Pod-এর UID দেখো:
+Terminal A-তে পুরোনো Pod-এর `Terminating` হওয়া এবং নতুন Pod তৈরি হওয়ার ঘটনা দেখো। পর্যবেক্ষণ শেষ হলে Ctrl+C চাপো। এরপর Pod-গুলোর UID দেখো:
 
 ```bash
 kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
@@ -84,7 +84,7 @@ kubectl get events -n control-lab --sort-by=.metadata.creationTimestamp
 kubectl describe deployment menu-api -n control-lab
 ```
 
-Pod delete করার পর ReplicaSet desired count-এর তুলনায় কম Pod observe করেছে এবং replacement তৈরি করেছে।
+Pod delete হওয়ার পর ReplicaSet দেখেছে যে Pod-এর সংখ্যা desired count-এর চেয়ে কমে গেছে। তাই এটি replacement Pod তৈরি করেছে।
 
 ## 6. API object ও event-এর পার্থক্য
 
@@ -93,7 +93,7 @@ kubectl get deployment menu-api -n control-lab -o yaml
 kubectl get events -n control-lab
 ```
 
-Deployment object desired replicas প্রকাশ করে। Events হলো ঘটনার diagnostic record; event permanent source of truth নয় এবং retention সীমিত।
+Deployment object-এ desired replica count সংরক্ষিত থাকে। Events-এ Kubernetes-এর বিভিন্ন ঘটনার diagnostic record পাওয়া যায়। তবে Events স্থায়ী source of truth নয়; নির্দিষ্ট সময় পর এগুলো মুছে যেতে পারে।
 
 ## 7. Cleanup
 
@@ -103,7 +103,7 @@ kubectl wait --for=delete namespace/control-lab --timeout=60s
 kubectl get namespace control-lab
 ```
 
-Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
+Namespace delete করার আগে নিশ্চিত হও, এর মধ্যে এই Lab ছাড়া অন্য কোনো প্রয়োজনীয় resource নেই।
 
 ## Checkpoint
 

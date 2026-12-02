@@ -2,7 +2,7 @@
 
 [← Chapter 11](../README.md)
 
-এই lab-এ কয়েকটি controlled failure তৈরি করব এবং প্রতিটির root cause Kubernetes evidence দিয়ে খুঁজব। আগে symptom দেখো, তারপর command চালাও। প্রতিটি scenario-র শেষে fix ও cleanup করো।
+এই Lab-এ কয়েকটি নিয়ন্ত্রিত failure তৈরি করব। প্রতিটি failure-এর symptom দেখে Kubernetes-এর evidence ব্যবহার করে root cause খুঁজে বের করব। প্রতিটি scenario-র শেষে সমস্যা ঠিক করব এবং প্রয়োজনীয় cleanup করব।
 
 > **Safety:** সব resource `troubleshooting-lab` namespace-এ। Lab-এর বাইরে অন্য namespace বা cluster resource পরিবর্তন কোরো না।
 
@@ -14,7 +14,7 @@ kubectl get nodes
 kubectl get namespace troubleshooting-lab
 ```
 
-Context `minikube` না হলে `kubectl config use-context minikube` করো। Node-এর STATUS `Ready` না হলে Lab শুরু কোরো না.
+Current context `minikube` না হলে `kubectl config use-context minikube` চালাও। এরপর `kubectl config current-context` দিয়ে যাচাই করো। Node-এর status `Ready` না হলে Lab শুরু কোরো না।
 
 ## 2. Namespace প্রস্তুত করো
 
@@ -59,7 +59,7 @@ kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=web
 ```
 
-**Diagnosis:** Service selector কোনো Pod label-এর সঙ্গে match করছে না, তাই endpoint নেই।
+**Diagnosis:** Service-এর selector কোনো Pod-এর label-এর সঙ্গে মিলছে না। তাই Service-এর জন্য endpoint তৈরি হয়নি।
 
 Fix:
 
@@ -84,7 +84,7 @@ kubectl describe pods -n troubleshooting-lab
 kubectl get events -n troubleshooting-lab --sort-by=.metadata.creationTimestamp
 ```
 
-**Diagnosis:** Registry/image/tag resolve বা pull করা যাচ্ছে না। `ImagePullBackOff` দেখো। এটি application process crash নয়।
+**Diagnosis:** Kubernetes registry থেকে নির্দিষ্ট image বা tag খুঁজে পাচ্ছে না, অথবা download করতে পারছে না। `ImagePullBackOff` status ও Events-এ error দেখো। এটি application process crash করার ঘটনা নয়।
 
 Cleanup শুধু এই Deployment-এর:
 
@@ -107,7 +107,7 @@ kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=not-ready -o yaml
 ```
 
-**Diagnosis:** Process চলছে, কিন্তু readiness check port 81-এ connection করতে পারছে না। whoami server port 80-এ listen করছে। নতুন Pod Ready নয়; EndpointSlice-এর `conditions.ready` field-এ সেটি traffic-এর জন্য eligible নয় বলে দেখা যাবে। এটি নিজে থেকে container restart করে না। পুরোনো Ready Pod rollout চলাকালে Service traffic নিতে পারে।
+**Diagnosis:** Application process চলছে, কিন্তু readiness check port `81`-এ connection করতে পারছে না। whoami server আসলে port `80`-এ listen করে। তাই নতুন Pod Ready হচ্ছে না এবং EndpointSlice-এ তার `conditions.ready` traffic-এর জন্য eligible নয় বলে দেখাবে। Readiness failure নিজে থেকে container restart করে না। Rollout চলাকালে পুরোনো Ready Pod Service-এর traffic নিতে পারে।
 
 Fix path:
 
@@ -127,7 +127,7 @@ kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=wrong-port -o yaml
 ```
 
-Endpoint address থাকতে পারে, কারণ selector match করছে। কিন্তু targetPort-এ application listen করছে না। Client Pod থেকে test:
+Service selector Pod খুঁজে পাচ্ছে বলে EndpointSlice-এ Pod-এর address থাকতে পারে। কিন্তু Service ভুল `targetPort` ব্যবহার করছে, যেখানে application listen করছে না। Client Pod থেকে পরীক্ষা করো:
 
 ```bash
 kubectl run client -n troubleshooting-lab --image=busybox:1.36.1 \
@@ -146,7 +146,7 @@ kubectl exec client -n troubleshooting-lab -- wget -T 3 -S -O- http://wrong-port
 
 ## 7. Evidence summary
 
-প্রতিটি scenario-তে নিচের evidence-এর মধ্যে কোনটি root cause চিহ্নিত করেছে, লিখে রাখো:
+প্রতিটি scenario-তে কোন evidence দেখে root cause শনাক্ত করলে, তা লিখে রাখো:
 
 - Pod labels ও readiness
 - Service selector ও port
@@ -163,7 +163,7 @@ kubectl wait --for=delete namespace/troubleshooting-lab --timeout=60s
 kubectl get namespace troubleshooting-lab
 ```
 
-Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
+Namespace delete করার আগে নিশ্চিত হও, এর মধ্যে এই Lab ছাড়া অন্য কোনো প্রয়োজনীয় resource নেই।
 
 ## Checkpoint
 

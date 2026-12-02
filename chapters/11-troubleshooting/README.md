@@ -4,7 +4,7 @@
 
 Customer বলছে ByteBistro খুলছে না। Developer বলছে Pod Running। Operations team বলছে Node Ready। তাহলে request কোথায় আটকে আছে?
 
-Troubleshooting-এর কাজ random command চালানো নয়। একটি hypothesis তৈরি, evidence সংগ্রহ, failure boundary চিহ্নিত এবং পরিবর্তনের পর ফলাফল যাচাই করা।
+Troubleshooting মানে এলোমেলোভাবে command চালানো নয়। প্রথমে একটি সম্ভাব্য কারণ (hypothesis) ভাবতে হবে, তারপর evidence সংগ্রহ করে failure কোন layer-এ ঘটছে তা চিহ্নিত করতে হবে। পরিবর্তন করার পর ফলাফলও যাচাই করতে হবে।
 
 ## 1. Request journey-কে layer-এ ভাগ করো
 
@@ -19,7 +19,7 @@ flowchart TD
   APP --> DEP["Database / dependency"]
 ```
 
-Request journey-র যে boundary-তে failure, সেখান থেকে diagnosis শুরু করো। Client DNS resolve করতে পারছে না মানে Pod restart করে লাভ হবে না। আবার DNS ঠিক থাকলেও Service-এর endpoint না থাকলে application process healthy হলেও request backend-এ পৌঁছাবে না। তাই আগে failure boundary খুঁজে বের করো; তারপর সেই layer-এর evidence দেখো।
+Request যাত্রার যে ধাপে সমস্যা হচ্ছে, সেখান থেকেই diagnosis শুরু করো। Client যদি DNS resolve করতে না পারে, তাহলে Pod restart করে লাভ নেই। আবার DNS ঠিক থাকলেও Service-এর কোনো endpoint না থাকলে healthy application process-এও request পৌঁছাবে না। তাই আগে failure-এর layer খুঁজে বের করো, তারপর সেই layer-এর evidence পরীক্ষা করো।
 
 ## 2. প্রথমে scope ও symptom নির্ধারণ
 
@@ -30,7 +30,7 @@ Request journey-র যে boundary-তে failure, সেখান থেকে
 - সদ্য deploy বা config change হয়েছে?
 - Error timeout, connection refused, 404, 503, নাকি 500?
 
-প্রথমে symptom-এর scope নির্ধারণ করো। শুধু একটি endpoint fail করলে পুরো cluster restart করার কথা ভাববে না। একটি Namespace-এর সব Pod fail করলে namespace-level configuration বা shared dependency দেখো; সব Namespace আক্রান্ত হলে Node, network বা control plane-এর দিকে investigation বাড়াও।
+প্রথমে সমস্যাটি কতটা বিস্তৃত, তা বোঝো। শুধু একটি endpoint fail করলে পুরো cluster restart করার কথা ভাবার প্রয়োজন নেই। একটি Namespace-এর সব Pod fail করলে namespace-level configuration বা shared dependency দেখো; সব Namespace আক্রান্ত হলে Node, network বা control plane-এর দিকে investigation বাড়াও।
 
 প্রথম evidence:
 
@@ -50,11 +50,11 @@ kubectl logs <pod> -n <namespace>
 kubectl logs <pod> -n <namespace> --previous
 ```
 
-- **Pending:** Pod এখনো Node পায়নি, অথবা schedule হওয়ার পর image pull/volume setup-এর মতো কাজের অপেক্ষায় আছে। `kubectl get pod -o wide`-এ NODE column ফাঁকা কি না দেখো। Node assign হয়ে থাকলে `describe`-এর Events দেখো।
-- **ImagePullBackOff:** এটি container-এর waiting reason; Pod phase নয়। Kubernetes image pull করতে পারছে না। Image name/tag, registry DNS/network, private registry credential ও image existence যাচাই করো।
-- **CrashLoopBackOff:** এটিও container-এর waiting reason; Pod phase নয়। Container বারবার exit করছে এবং restart-এর মধ্যে backoff হচ্ছে। `--previous` logs, exit code, command/args, configuration ও OOMKilled reason দেখো।
+- **Pending:** Pod এখনো Node পায়নি, অথবা Node-এ assign হওয়ার পর image pull বা volume setup-এর মতো কাজ শেষ হওয়ার অপেক্ষায় আছে। `kubectl get pod -o wide`-এ NODE column ফাঁকা কি না দেখো। Node assign হয়ে থাকলে `describe`-এর Events দেখো।
+- **ImagePullBackOff:** এটি container-এর waiting reason, Pod-এর phase নয়। Kubernetes container image download করতে পারছে না। Image name/tag, registry DNS/network, private registry credential ও image existence যাচাই করো।
+- **CrashLoopBackOff:** এটিও container-এর waiting reason, Pod-এর phase নয়। Container বারবার বন্ধ হয়ে যাচ্ছে, তাই Kubernetes প্রতিবার restart-এর আগে অপেক্ষার সময় বাড়াচ্ছে (backoff)। `--previous` logs, exit code, command/args, configuration ও OOMKilled reason দেখো।
 - **Running but NotReady:** Process চলছে, কিন্তু readiness condition false। Probe path/port, startup, dependency ও EndpointSlice inspect করো।
-- **OOMKilled:** Container-এর process kernel OOM killer দ্বারা kill হয়েছে। সাধারণ কারণ container memory limit অতিক্রম করা; Node-level memory pressure-ও তদন্ত করতে হতে পারে। Container limit, request, usage, Node condition ও application memory pattern তুলনা করো।
+- **OOMKilled:** Container-এর process memory pressure-এর কারণে kill হয়েছে। সাধারণত container তার memory limit ছাড়ালে এমন হয়। তবে Node-এর সামগ্রিক memory pressure-ও পরীক্ষা করতে হতে পারে। Container limit, request, usage, Node condition ও application memory pattern তুলনা করো।
 
 একাধিক container থাকলে `-c <container>` দাও।
 
@@ -78,7 +78,7 @@ kubectl get endpointslices -n <namespace> \
   -l kubernetes.io/service-name=<service> -o yaml
 ```
 
-EndpointSlice-এ eligible address না থাকলে:
+EndpointSlice-এ traffic নেওয়ার উপযুক্ত endpoint না থাকলে নিচের বিষয়গুলো পরীক্ষা করো:
 - Service selector Pod label-এর সঙ্গে match করে?
 - Pod Ready?
 - Service port ও targetPort ঠিক?
@@ -108,7 +108,7 @@ wget -S -O- http://<service-name>:<port>
 - DNS resolve করে IP দেয়, কিন্তু `wget` বা `curl` connection fail করে, তাহলে DNS layer পেরিয়ে গেছ। এবার Service endpoint, NetworkPolicy, port এবং application listener পরীক্ষা করো।
 - Connection establish হয় কিন্তু HTTP 404/500 আসে, তাহলে request application বা Ingress routing পর্যন্ত পৌঁছেছে কি না দেখো। HTTP status ও response body থেকে পরের hypothesis তৈরি করো।
 
-Connection refused সাধারণত বোঝায় destination-এ পৌঁছানো গেছে, কিন্তু ওই port-এ listener নেই বা connection reject হয়েছে। Timeout হলে route, firewall, NetworkPolicy বা packet drop-এর সম্ভাবনা পরীক্ষা করো। HTTP 404 route/path issue-এর clue হতে পারে, 503 proxy-এর কাছে usable backend না থাকার clue হতে পারে, আর 500 application error-এর clue হতে পারে। এগুলো diagnosis-এর starting point, নিশ্চিত root cause নয়।
+`Connection refused` সাধারণত বোঝায় destination পর্যন্ত পৌঁছানো গেছে, কিন্তু ওই port-এ কোনো process listen করছে না অথবা connection reject হয়েছে। `Timeout` হলে route, firewall, NetworkPolicy বা packet drop-এর সম্ভাবনা পরীক্ষা করো। HTTP 404 route বা path ভুল হওয়ার ইঙ্গিত দিতে পারে, 503 proxy-এর কাছে ব্যবহারযোগ্য backend না থাকার ইঙ্গিত দিতে পারে, আর 500 application-এর ভেতরের error নির্দেশ করতে পারে। এগুলো সম্ভাব্য কারণের ইঙ্গিত, নিশ্চিত root cause নয়।
 
 ## 7. Ingress layer
 
@@ -140,7 +140,7 @@ Metrics-server না থাকলে `kubectl top` কাজ করবে ন�
 - **Metrics:** সময়ের সঙ্গে CPU/memory usage, request rate, latency বা error rate-এর trend দেখায়। `kubectl top` মূলত CPU ও memory resource metrics দেখায়; request rate বা latency দেখতে application instrumentation ও monitoring system দরকার। একটি মুহূর্তের snapshot দিয়ে trend বোঝা যায় না।
 - **Traces:** একটি request একাধিক service পেরিয়ে কোথায় সময় নিচ্ছে, তা দেখতে distributed tracing দরকার হতে পারে; এই tutorial-এর lab-এ tracing setup করা হয়নি.
 
-একটি log line পুরো system-এর health প্রমাণ করে না। Timestamp ও **correlation ID** (একটি request-কে একাধিক service-এর log-এ শনাক্ত করার shared identifier) দিয়ে request trace করতে পারলে diagnosis সহজ হয়।
+একটি log line দেখে পুরো system healthy কি না সিদ্ধান্ত নেওয়া যায় না। Timestamp এবং **correlation ID** (একই request-কে একাধিক service-এর log-এ শনাক্ত করার identifier) ব্যবহার করে request অনুসরণ করতে পারলে diagnosis সহজ হয়।
 
 ## 10. Safe troubleshooting discipline
 
@@ -151,7 +151,7 @@ Metrics-server না থাকলে `kubectl top` কাজ করবে ন�
 5. Change-এর আগে/পরে behavior তুলনা করো।
 6. Root cause ও preventive action document করো।
 
-Production-এ `kubectl delete pod`, `rollout restart`, Secret পরিবর্তন বা Node drain করার আগে impact ও owner নিশ্চিত করো।
+Production-এ `kubectl delete pod`, `rollout restart`, Secret update বা Node drain করার আগে সম্ভাব্য impact এবং resource-এর দায়িত্বে থাকা team/owner নিশ্চিত করো।
 
 ## Lab 11: ইচ্ছাকৃত failure diagnose
 

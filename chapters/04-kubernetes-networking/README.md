@@ -1,6 +1,6 @@
 # Chapter 04: ByteBistro-র Networking Journey
 
-> একটি application চালু থাকলেই কাজ শেষ নয়। Frontend-কে Backend খুঁজে পেতে হবে, Pod বদলালেও address স্থির থাকতে হবে, আর বাইরের User-কে সঠিক application-এ পৌঁছাতে হবে। এই chapter-এ সেই request journey অনুসরণ করব।
+> Application চালু করলেই কাজ শেষ হয় না। Frontend-কে Backend খুঁজে পেতে হবে, Pod বদলালেও Backend-এর address স্থির থাকতে হবে, আর বাইরের User-এর request সঠিক application-এ পৌঁছাতে হবে। এই chapter-এ একটি request-এর যাত্রা অনুসরণ করব।
 
 [← Tutorial home](../../README.md) · [← Chapter 03: Workloads](../03-workloads/README.md)
 
@@ -8,7 +8,7 @@
 
 ByteBistro-র Backend এখন Kubernetes-এ একাধিক Pod হিসেবে চলছে। Deployment Pod replace করতে পারে এবং replica count বজায় রাখার চেষ্টা করে। কিন্তু Pod-এর IP বদলে গেলে Frontend কীভাবে Backend-কে খুঁজে পাবে? আর Browser থেকে আসা request কীভাবে cluster-এর ভিতরের সঠিক Pod-এ পৌঁছাবে?
 
-এই chapter-এ একটি request-এর পথ ধাপে ধাপে অনুসরণ করব। প্রথমে Pod কীভাবে network-এ অংশ নেয়, তারপর Service কীভাবে stable address দেয়, এরপর বাইরের traffic কীভাবে cluster-এ আসে, এবং শেষে Ingress কীভাবে hostname ও path দেখে request route করে।
+এই chapter-এ request-এর পথ ধাপে ধাপে দেখব। প্রথমে Pod কীভাবে network-এ যুক্ত হয়, তারপর Service কীভাবে স্থায়ী address দেয়, এরপর বাইরের traffic কীভাবে cluster-এ প্রবেশ করে এবং সবশেষে Ingress কীভাবে hostname ও path দেখে request সঠিক application-এ পাঠায়।
 
 ## শেখার মানচিত্র
 
@@ -21,21 +21,19 @@ ByteBistro-র Backend এখন Kubernetes-এ একাধিক Pod হিস
 
 ## 1. Pod Networking
 
-
-
 ByteBistro-র Frontend Pod-কে Backend Pod-এ request পাঠাতে হবে। কিন্তু Backend-এর Pod আজ যে Node-এ চলছে, কাল অন্য Node-এও চলতে পারে। Kubernetes কীভাবে Pod-গুলোর মধ্যে communication সম্ভব করে?
 
 ### Pod-এর network identity
 
-একটি Pod-এর নিজস্ব **network namespace** থাকে। Network namespace হলো Linux-এর isolation mechanism, যা একটি process group-এর network interface, IP address, route ও port space আলাদা করে রাখে। একই Pod-এর container-গুলো সেই namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং একে অপরের সঙ্গে `localhost` দিয়ে কথা বলতে পারে। আলাদা Pod-এর network namespace আলাদা, তাই এক Pod-এর `localhost` অন্য Pod-কে বোঝায় না।
+প্রতিটি Pod-এর নিজস্ব **network namespace** থাকে। এটি Linux-এর একটি isolation ব্যবস্থা, যা process-গুলোর network interface, IP address, route এবং port space আলাদা রাখে। একই Pod-এর container-গুলো এই namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং `localhost` দিয়ে একে অপরের application-এ connect করতে পারে। কিন্তু আলাদা Pod-এর network namespace আলাদা। তাই এক Pod-এর `localhost` দিয়ে অন্য Pod-এ পৌঁছানো যায় না।
 
-Kubernetes networking model-এর লক্ষ্য হলো প্রতিটি Pod-কে cluster network-এ addressable করা। সাধারণত এক Pod সরাসরি অন্য Pod-এর IP-তে communicate করতে পারে, তারা একই Node-এ থাকুক বা আলাদা Node-এ। এই Pod-to-Pod communication-এর জন্য সাধারণত application-কে Node IP বা host port জানতে হয় না, এবং cluster network-এ Pod-to-Pod traffic-কে NAT ছাড়াই পৌঁছানোর কথা। বাস্তব packet path CNI implementation-এর ওপর নির্ভর করে। NetworkPolicy দিয়ে সেই communication সীমিত করা যায়।
+Kubernetes networking model অনুযায়ী cluster-এর প্রতিটি Pod-কে network-এ address করা যায়। সাধারণত একটি Pod সরাসরি অন্য Pod-এর IP-তে communicate করতে পারে, Pod দুটি একই Node-এ থাকুক বা আলাদা Node-এ। এই Pod-to-Pod communication-এর জন্য সাধারণত application-কে Node IP বা host port জানতে হয় না, এবং cluster network-এ Pod-to-Pod traffic-কে NAT ছাড়াই পৌঁছানোর কথা। বাস্তব packet path CNI implementation-এর ওপর নির্ভর করে। NetworkPolicy দিয়ে সেই communication সীমিত করা যায়।
 
 ### Pod IP কে তৈরি করে?
 
 Kubernetes API Server নিজে network interface তৈরি করে না। Node-এ kubelet ও container runtime Pod sandbox তৈরি করে। Network setup-এর জন্য runtime integration CNI plugin ব্যবহার করে।
 
-**CNI (Container Network Interface)** হলো container networking-এর plugin interface ও ecosystem। Cluster-এ নির্বাচিত CNI implementation Pod-এর network interface, IP allocation এবং Node-গুলোর মধ্যে connectivity তৈরি করে। কেউ routed network, কেউ overlay tunnel, আবার কেউ অন্য implementation ব্যবহার করে।
+**CNI (Container Network Interface)** হলো container networking plugin-এর interface। Cluster-এ ব্যবহৃত CNI plugin Pod-এর network interface তৈরি, IP address বরাদ্দ এবং Node-গুলোর মধ্যে network connectivity স্থাপনে কাজ করে। কেউ routed network, কেউ overlay tunnel, আবার কেউ অন্য implementation ব্যবহার করে।
 
 ```mermaid
 sequenceDiagram
@@ -141,15 +139,13 @@ spec:
 
 ## 2. Service দিয়ে Backend খুঁজে পাওয়া
 
-
-
 ByteBistro-র Frontend এখন Backend Pod-এর IP-তে request পাঠায়। Backend Deployment-এ তিনটি replica আছে। একটি Pod crash করলে Deployment নতুন Pod তৈরি করে, কিন্তু নতুন Pod-এর IP আগেরটির মতো নাও হতে পারে। Frontend-এর configuration কে update করবে?
 
 আমাদের দরকার Pod-এর সামনে একটি স্থায়ী পরিচয়। Kubernetes **Service** সেই abstraction দেয়।
 
 ### Service কী সমস্যা সমাধান করে?
 
-Service হলো Kubernetes API resource, যা একটি logical group of Pods-এর জন্য stable network endpoint প্রকাশ করে। সাধারণ ClusterIP Service-এর একটি virtual IP এবং DNS name থাকে। Client Pod IP-এর বদলে Service-এ request পাঠায়।
+Service হলো Kubernetes API resource, যা একদল Pod-এর জন্য একটি stable network endpoint দেয়। সাধারণ ClusterIP Service-এর একটি virtual IP ও DNS name থাকে। Client সরাসরি Pod IP-তে request না পাঠিয়ে Service address ব্যবহার করে।
 
 ```mermaid
 flowchart LR
@@ -190,7 +186,7 @@ Client `backend:80`-এ request পাঠায়; Pod-এ request পৌঁছা
 
 ### EndpointSlice: Service-এর backend কারা?
 
-Service selector নিজে Pod-এ packet পাঠায় না। Kubernetes controller-গুলো selector অনুযায়ী matching endpoint খুঁজে EndpointSlice resource update করে। EndpointSlice-এ backend address, port ও readiness condition থাকে।
+Service-এর selector নিজে packet forward করে না। Kubernetes controller selector-এর সঙ্গে মেলে এমন Pod খুঁজে EndpointSlice resource update করে। EndpointSlice-এ backend address, port ও readiness condition থাকে।
 
 ```mermaid
 flowchart TD
@@ -209,7 +205,7 @@ EndpointSlice হলো backend endpoint-এর control-plane representation। 
 
 ### Packet কে forward করে?
 
-Service-এর ClusterIP সাধারণত virtual IP; এটি কোনো Pod-এর IP নয় এবং সাধারণত Node-এর physical network interface-এ আলাদা IP হিসেবে বসানোও হয় না। Kubernetes-এর Service implementation node-level data plane configure করে, যাতে ওই virtual IP ও port-এ আসা traffic eligible endpoint-এ forward হয়।
+Service-এর ClusterIP একটি virtual IP। এটি কোনো Pod-এর IP নয় এবং সাধারণত Node-এর physical network interface-এ আলাদা IP হিসেবেও বসানো হয় না। Kubernetes-এর Service implementation node-level data plane configure করে, যাতে ওই virtual IP ও port-এ আসা traffic eligible endpoint-এ forward হয়।
 
 এখানে **Control Plane** আর **Data Plane** আলাদা করে ভাবো। Control Plane Service ও EndpointSlice-এর মতো resource-এর desired/current information maintain করে। Data Plane হলো Node-এর network forwarding mechanism, যা বাস্তবে packet সঠিক endpoint-এ পাঠায়। ঐতিহাসিকভাবে kube-proxy iptables বা IPVS rules দিয়ে করতে পারে। কিছু cluster kube-proxy বাদ দিয়ে eBPF-based implementation ব্যবহার করে।
 
@@ -246,8 +242,6 @@ DNS নামকে address-এ resolve করে। DNS HTTP path দেখে 
 
 
 ## 3. বাইরের Traffic: NodePort ও LoadBalancer
-
-
 
 ByteBistro-র Backend এখন ClusterIP Service দিয়ে cluster-এর ভেতরে reachable। কিন্তু Browser তো cluster-এর ভেতরে নেই। Internet-এর User কীভাবে application-এ পৌঁছাবে?
 
@@ -308,7 +302,7 @@ flowchart LR
 
 ### Service type LoadBalancer: Kubernetes কী অনুরোধ করে?
 
-তুমি যখন `type: LoadBalancer` Service তৈরি করো, তখন Kubernetes API-তে জানাও যে এই Service-এর জন্য external load-balancer exposure চাই। Kubernetes নিজে AWS/GCP/Azure-এর managed load balancer হয়ে যায় না। Cluster-এর cloud controller manager বা অন্য provider integration Service object observe করে provisioning/configuration-এর কাজ করে.
+`type: LoadBalancer` Service তৈরি করে Kubernetes-কে জানানো হয় যে এই Service-এর জন্য external load-balancer exposure প্রয়োজন। Kubernetes নিজে AWS/GCP/Azure-এর managed load balancer হয়ে যায় না। Cluster-এর cloud controller manager বা অন্য provider integration Service object observe করে provisioning/configuration-এর কাজ করে.
 
 ```mermaid
 sequenceDiagram
@@ -361,19 +355,17 @@ Minikube-এ `type: LoadBalancer` Service ও `minikube tunnel` দিয়ে Kub
 
 ## 4. Ingress ও Request Routing
 
-
-
 ByteBistro-তে Frontend, Backend API এবং Admin application আছে। প্রত্যেকটির জন্য আলাদা public LoadBalancer Service তৈরি করা যায়, কিন্তু এতে অনেক external load balancer ও public endpoint manage করতে হবে। আমাদের দরকার একটি shared HTTP entry point, যা hostname বা path দেখে request সঠিক application-এ পাঠাবে।
 
 ### Ingress কী?
 
-**Ingress হলো Kubernetes API resource**, যেখানে HTTP/HTTPS request-এর routing rule লেখা হয়। যেমন:
+**Ingress হলো Kubernetes API resource**, যেখানে HTTP/HTTPS request কোন Service-এ যাবে, সেই routing rule লেখা হয়। যেমন:
 
 - `shop.example.com/` → Frontend Service
 - `shop.example.com/api` → Backend Service
 - `admin.example.com/` → Admin Service
 
-Ingress resource নিজে network packet receive করে না, reverse proxy চালায় না, rule execute-ও করে না। Rule বাস্তবায়নের জন্য **Ingress Controller** প্রয়োজন।
+Ingress resource নিজে network packet গ্রহণ করে না, reverse proxy চালায় না বা routing rule কার্যকর করে না। এই কাজের জন্য **Ingress Controller** প্রয়োজন।
 
 ```mermaid
 flowchart TD
@@ -390,13 +382,13 @@ flowchart TD
 
 ### Ingress Controller কী করে?
 
-Ingress Controller হলো software/controller, যা Ingress resource observe করে এবং rule অনুযায়ী proxy/data plane configure করে। NGINX, Traefik, HAProxy, Envoy-ভিত্তিক implementation আছে। Annotation ও advanced feature controller-specific।
+Ingress Controller হলো এমন software, যা Ingress resource পর্যবেক্ষণ করে এবং তার rule অনুযায়ী proxy বা data plane configure করে। NGINX, Traefik, HAProxy, Envoy-ভিত্তিক implementation আছে। Annotation ও advanced feature controller-specific।
 
 - **Ingress Resource:** কী routing চাই, সেই declarative rule।
 - **Ingress Controller:** rule observe করে proxy configuration তৈরি/পরিচালনা করে।
 - **Proxy/Data plane:** request receive করে backend-এ forward করে।
 
-Ingress resource apply করলেই controller install হয় না। Controller না থাকলে resource API Server-এ থাকতে পারে, কিন্তু request route হবে না।
+Ingress resource apply করলেই Ingress Controller install হয় না। Controller install না থাকলে resource API Server-এ তৈরি হতে পারে, কিন্তু routing rule কার্যকর হবে না।
 
 ### Controller-কে বাইরে থেকে কে পাবে?
 
@@ -413,7 +405,7 @@ flowchart TD
   APP --> POD["Application Pods"]
 ```
 
-এখানে দুটি Service-এর ভূমিকা আলাদা:
+এখানে দুটি Service-এর কাজ আলাদা:
 
 1. **Controller-এর সামনে LoadBalancer Service:** Internet থেকে shared Ingress Controller-এ traffic পৌঁছায়।
 2. **Application backend Service:** Controller-কে application Pod-গুলোর stable endpoint দেয়; সাধারণত ClusterIP।
@@ -483,7 +475,7 @@ Browser HTTPS ব্যবহার করেছে মানেই Controller �
 
 ### Ingress বনাম Gateway API
 
-Ingress API মূলত HTTP/HTTPS routing-এর abstraction; arbitrary TCP/UDP application expose করার general-purpose API নয়। এটি সহজ host/path routing দেয়, কিন্তু advanced traffic management-এর সব use case-এর জন্য যথেষ্ট expressive নয়। Gateway API-তে GatewayClass, Gateway ও HTTPRoute-এর মতো resource আছে। Ingress API frozen, কিন্তু removed নয়। এই tutorial-এ আগে Ingress-এর mental model পরিষ্কার করব, তারপর Gateway API-এর সঙ্গে এর পার্থক্য ও Gateway API কেন আরও বিস্তৃত routing model দেয়, তা দেখব।
+Ingress API মূলত HTTP/HTTPS routing-এর abstraction; arbitrary TCP/UDP application expose করার general-purpose API নয়। এটি সহজ host/path routing দেয়, কিন্তু advanced traffic management-এর সব use case-এর জন্য যথেষ্ট expressive নয়। Gateway API-তে GatewayClass, Gateway ও HTTPRoute-এর মতো resource আছে। Ingress API-কে frozen ঘোষণা করা হয়েছে, তবে এটি Kubernetes থেকে সরিয়ে দেওয়া হয়নি। এই tutorial-এ আগে Ingress-এর mental model পরিষ্কার করব, তারপর Gateway API-এর সঙ্গে এর পার্থক্য ও Gateway API কেন আরও বিস্তৃত routing model দেয়, তা দেখব।
 
 ### নিজেকে যাচাই করো
 
@@ -498,7 +490,7 @@ Ingress API মূলত HTTP/HTTPS routing-এর abstraction; arbitrary TCP/UD
 
 ## Hands-on Labs
 
-Concept বোঝার পর এই Lab-গুলোতে নিজে পরীক্ষা করো:
+মূল ধারণাগুলো বোঝার পর নিচের Lab-গুলো নিজে হাতে করে দেখো:
 
 | Lab | কী পরীক্ষা করবে |
 |---|---|

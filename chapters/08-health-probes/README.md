@@ -2,13 +2,13 @@
 
 [← Tutorial home](../../README.md) · [← Chapter 07: Scheduling](../07-scheduling/README.md)
 
-ByteBistro-র নতুন Backend Pod Kubernetes-এ Running দেখাচ্ছে। কিন্তু application এখনো database connection তৈরি করছে। এই সময় request পাঠালে error হতে পারে। আবার process জীবিত থাকলেও application deadlock হয়ে request handle করতে না পারে।
+ByteBistro-র নতুন Backend Pod Kubernetes-এ `Running` দেখাচ্ছে। কিন্তু application এখনো database connection তৈরি করছে। এই সময়ে request এলে error হতে পারে। আবার process চললেও application-এর ভেতরে deadlock তৈরি হয়ে request handle করা বন্ধ হতে পারে।
 
-তাই **Running**, **Ready** এবং **Healthy** একই কথা নয়। এই chapter-এ Startup, Readiness ও Liveness probe-এর পার্থক্য শিখব।
+তাই **Running**, **Ready** এবং **Healthy** এক অর্থে ব্যবহার করা যাবে না। এই chapter-এ Startup, Readiness ও Liveness probe কীভাবে আলাদা সমস্যার উত্তর দেয়, তা শিখব।
 
 ## 1. Container Running মানেই User-এর জন্য Ready নয়
 
-Pod-এর phase **Running** মানে Pod একটি Node-এ bind হয়েছে, তার সব container তৈরি হয়েছে এবং অন্তত একটি container running, starting বা restarting অবস্থায় আছে। এটি শুধু Kubernetes-এর lifecycle status। Application customer-এর request নিতে প্রস্তুত কি না, সেটি এর দ্বারা নিশ্চিত হয় না।
+Pod-এর phase `Running` মানে Pod একটি Node-এ bind হয়েছে, তার সব container তৈরি হয়েছে এবং অন্তত একটি container running, starting অথবা restarting অবস্থায় আছে। এটি শুধু Kubernetes-এর lifecycle status। Application customer-এর request নিতে প্রস্তুত কি না, সেটি এর দ্বারা নিশ্চিত হয় না।
 
 উদাহরণ:
 - Application process চলছে, কিন্তু database migration এখনো শেষ হয়নি।
@@ -21,15 +21,15 @@ Pod-এর phase **Running** মানে Pod একটি Node-এ bind হয়�
 - **Ready:** Pod এখন Service-এর traffic নিতে পারবে কি?
 - **Healthy:** Application-এর প্রয়োজনীয় কাজ সঠিকভাবে করছে কি?
 
-Kubernetes-এর Ready condition ও Probe দিয়ে readiness/liveness-এর কিছু অংশ পরীক্ষা করা যায়। কিন্তু কোনো probe success মানেই পুরো business workflow healthy, এমন নয়।
+Kubernetes-এর Ready condition এবং Probe দিয়ে application-এর readiness ও liveness-এর নির্দিষ্ট দিক পরীক্ষা করা যায়। কিন্তু কোনো probe success করলেই পুরো business workflow ঠিকমতো চলছে, এমন নিশ্চয়তা পাওয়া যায় না।
 
 ## 2. Service-এর সঙ্গে Readiness-এর সম্পর্ক
 
 ByteBistro-এর Backend Deployment-এর সামনে একটি Service আছে। Service-এর selector matching Pod খুঁজে পায়, আর EndpointSlice controller তাদের endpoint তথ্য প্রকাশ করে।
 
-Pod Ready না হলে তার endpoint সাধারণত Service traffic-এর জন্য eligible থাকে না। ফলে application start হচ্ছে বা সাময়িকভাবে traffic নিতে পারছে না, এমন Pod-এ Service নতুন request পাঠায় না।
+Pod Ready না থাকলে তার endpoint সাধারণত Service-এর নতুন traffic নেওয়ার জন্য eligible থাকে না। ফলে application startup-এর মধ্যে থাকলে বা সাময়িকভাবে request নিতে না পারলে Service সাধারণত সেই Pod-এ নতুন request পাঠায় না।
 
-Readiness failure container restart করে না। এটি শুধু Pod-কে traffic-এর জন্য unready করে।
+Readiness probe fail করলে container restart হয় না। Pod শুধু Service traffic নেওয়ার জন্য unready হয়ে যায়।
 
 ## 3. তিনটি Probe, তিনটি আলাদা প্রশ্ন
 
@@ -43,7 +43,7 @@ Readiness failure container restart করে না। এটি শুধু P
 
 কিছু application start হতে অনেক সময় নেয়। Startup probe না থাকলে aggressive liveness probe application startup শেষ হওয়ার আগেই তাকে restart করতে পারে।
 
-Startup probe configure থাকলে এটি success না হওয়া পর্যন্ত readiness ও liveness probe execution শুরু হয় না। Startup probe বারবার fail করলে failure threshold পূরণ হওয়ার পর kubelet container terminate করে। এরপর Pod-এর `restartPolicy` অনুযায়ী container আবার চালু হবে কি না নির্ধারিত হয়। Deployment-এর সাধারণ Pod-এ `restartPolicy: Always`, তাই container restart হয়।
+Startup probe configure করা থাকলে এটি সফল না হওয়া পর্যন্ত readiness ও liveness probe চালু হয় না। Startup probe নির্ধারিত সংখ্যকবার fail করলে kubelet container terminate করে। এরপর Pod-এর `restartPolicy` অনুযায়ী container আবার চালু হবে কি না ঠিক হয়। Deployment-এর সাধারণ Pod-এ `restartPolicy: Always`, তাই container restart হয়।
 
 ### Readiness probe
 
@@ -53,7 +53,7 @@ Readiness failure container restart করে না। Application আবার
 
 ### Liveness probe
 
-Liveness probe application process recoverable অবস্থায় আছে কি না পরীক্ষা করে। Process alive হলেও internal deadlock বা stuck state থাকলে liveness probe fail করতে পারে। Failure threshold পূরণ হলে kubelet container terminate করে। এরপর Pod-এর `restartPolicy` অনুযায়ী container আবার চালু হবে কি না নির্ধারিত হয়। Deployment-এর সাধারণ Pod-এ `restartPolicy: Always`, তাই container restart হয়। সাধারণত Pod object ও তার UID একই থাকে; container restart count বাড়ে। Pod object replace হওয়া আলাদা ঘটনা, যা Deployment/ReplicaSet-এর মতো controller পরিচালনা করে।
+Liveness probe পরীক্ষা করে application এমন অবস্থায় আছে কি না, যেখান থেকে নিজে recover করতে পারবে। Process alive হলেও internal deadlock বা stuck state থাকলে liveness probe fail করতে পারে। Failure threshold পূরণ হলে kubelet container terminate করে। এরপর Pod-এর `restartPolicy` অনুযায়ী container আবার চালু হবে কি না নির্ধারিত হয়। Deployment-এর সাধারণ Pod-এ `restartPolicy: Always`, তাই container restart হয়। সাধারণত Pod object ও তার UID একই থাকে; container restart count বাড়ে। Pod object replace হওয়া আলাদা ঘটনা, যা Deployment/ReplicaSet-এর মতো controller পরিচালনা করে।
 
 Liveness probe-এ external database ping যোগ করলে database outage-এর সময় সব Pod একসঙ্গে restart হতে পারে। তাই liveness check সাধারণত application-এর নিজের recoverability যাচাই করবে; dependency readiness আলাদাভাবে readiness probe-এ বিবেচনা করা যায়।
 
@@ -66,7 +66,7 @@ Kubernetes কয়েক ধরনের probe mechanism দেয়:
 - **Exec:** Container-এর ভিতরে command চালায়; exit code 0 হলে success।
 - **gRPC:** gRPC হলো Remote Procedure Call (RPC)-ভিত্তিক communication framework। gRPC probe application-এর নির্ধারিত health-check service-কে জিজ্ঞেস করে সেটি healthy কি না।
 
-Probe চালায় Node-এর kubelet। Probe endpoint lightweight হওয়া ভালো, কারণ kubelet নির্দিষ্ট interval-এ বারবার পরীক্ষা করে।
+Node-এর kubelet Probe চালায়। Probe endpoint হালকা ও দ্রুত হওয়া ভালো, কারণ kubelet নির্দিষ্ট সময় পরপর বারবার পরীক্ষা করে।
 
 ## 5. Probe timing-এর গুরুত্বপূর্ণ setting
 
@@ -86,7 +86,7 @@ readinessProbe:
 - **timeoutSeconds:** একটি probe response-এর জন্য সর্বোচ্চ কতক্ষণ অপেক্ষা করবে।
 - **failureThreshold:** পরপর কতটি failure হলে probe-কে failed ধরা হবে।
 
-Startup probe-এর **failureThreshold × periodSeconds** দিয়ে startup-এর জন্য আনুমানিক সর্বোচ্চ সময় হিসাব করা যায়। তবে প্রথম probe-এর timing ও container startup-এর কারণে বাস্তবে কিছু পার্থক্য হতে পারে।
+Startup probe-এর `failureThreshold × periodSeconds` ব্যবহার করে startup-এর জন্য আনুমানিক failure window হিসাব করা যায়। তবে প্রথম probe কখন শুরু হচ্ছে এবং container কখন চালু হচ্ছে, তার ওপর বাস্তব সময় কিছুটা বদলাতে পারে।
 
 ## 6. Probe configuration-এর উদাহরণ
 
@@ -133,7 +133,7 @@ containers:
 
 [Lab 08: Startup, readiness ও liveness](labs/08-probes.md)
 
-Lab-এ একটি Deployment ও Service তৈরি করবে। Startup probe fail করিয়ে restart observe করবে, readiness failure দিয়ে EndpointSlice-এর traffic eligibility দেখবে, এবং liveness failure দিয়ে container restart count বাড়তে দেখবে।
+Lab-এ একটি Deployment ও Service তৈরি করবে। Startup probe ইচ্ছাকৃতভাবে fail করিয়ে container restart দেখবে। Readiness probe fail করিয়ে EndpointSlice-এ endpoint-এর eligibility পরীক্ষা করবে। সবশেষে liveness probe fail করিয়ে restart count বাড়তে দেখবে।
 
 ## Checkpoint
 

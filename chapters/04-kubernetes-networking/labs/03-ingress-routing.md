@@ -2,7 +2,7 @@
 
 [← Networking Journey](../README.md)
 
-এই lab-এ একাধিক application-এর জন্য একটি shared HTTP entry point তৈরি করব। Traefik Ingress Controller host ও path দেখে request route করবে। আলাদা Minikube profile ব্যবহার করব, যাতে default cluster-এর addon configuration পরিবর্তন না হয়।
+এই lab-এ একাধিক application-এর জন্য একটি shared HTTP entry point তৈরি করব। Traefik Ingress Controller request-এর hostname ও path দেখে সঠিক application-এ পাঠাবে। আলাদা Minikube profile ব্যবহার করছি, যাতে তোমার default cluster-এর addon configuration বদলাতে না হয়।
 
 > **Safety:** এই lab শুধু `ingress-lab` Minikube profile-এ কাজ করবে। Profile-টি আলাদা cluster; cleanup-এ সেটিই delete হবে। এই profile-এ অন্য কোনো কাজের workload রেখো না। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। এটি third-party addon; Minikube maintainers এটি maintain বা verify করে না। [Official addon instructions](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/) দেখে version ও behavior যাচাই করো।
 
@@ -13,7 +13,7 @@ minikube version
 minikube profile list
 ~~~
 
-যদি `ingress-lab` profile আগে থেকেই থাকে, সেটি আগের এই Lab-এর leftover কি না নিশ্চিত হও। Profile-এ অন্য কাজের cluster/data থাকলে থামো। নিশ্চিত হও এটি শুধু আগের Lab-এর cluster, তাহলে fresh শুরু করতে:
+যদি `ingress-lab` profile আগে থেকেই থাকে, সেটি আগেরবার এই Lab চালানোর পর থেকে রয়ে গেছে কি না যাচাই করো। Profile-এ অন্য কোনো প্রয়োজনীয় cluster বা data থাকলে থামো। নিশ্চিত হলে যে এটি শুধু এই Lab-এর পুরোনো cluster, তখন নতুন করে শুরু করতে:
 
 ~~~bash
 minikube delete -p ingress-lab
@@ -52,9 +52,9 @@ minikube addons enable traefik -p ingress-lab
 kubectl get pods -n kube-system
 ~~~
 
-Traefik addon একটি Ingress Controller install করে। এই addon-এর Traefik Pod-এর HTTP ও HTTPS entrypoint যথাক্রমে Node-এর 80 ও 443 port-এ `hostPort` দিয়ে bind করা থাকে। Traefik-এর Kubernetes Service-ও তৈরি হয়, কিন্তু এই Lab-এ Node IP দিয়ে সরাসরি HTTP/HTTPS request পাঠাব। Addon enable করার সময় third-party addon warning দেখলে মনে রেখো, এটি Minikube-এর core component নয়।
+Traefik addon একটি Ingress Controller install করে। এই addon-এ Traefik Pod-এর HTTP ও HTTPS entrypoint Node-এর port `80` ও `443`-এ `hostPort` ব্যবহার করে bind করা থাকে। Traefik-এর Kubernetes Service-ও তৈরি হয়, কিন্তু এই Lab-এ Node IP দিয়ে সরাসরি HTTP/HTTPS request পাঠাব। Addon enable করার সময় third-party addon warning দেখলে মনে রেখো, এটি Minikube-এর core component নয়।
 
-Traefik Pod Ready হওয়া পর্যন্ত অপেক্ষা করো:
+Traefik Pod-এর status `Ready` না হওয়া পর্যন্ত অপেক্ষা করো:
 
 ~~~bash
 kubectl wait --for=condition=Ready pods \
@@ -77,7 +77,7 @@ kubectl rollout status deployment/backend -n bytebistro --timeout=120s
 kubectl get pods,services -n bytebistro
 ~~~
 
-দুটি Service-ই ClusterIP। External traffic প্রথমে Traefik controller-এ আসবে; Traefik rule অনুযায়ী Service-গুলোর দিকে route করবে। এখানে whoami server ব্যবহার করছি, যাতে response দেখে কোন application request পেয়েছে বোঝা যায়।
+দুটি application Service-ই `ClusterIP` type-এর। বাইরের request প্রথমে Traefik Controller-এর কাছে পৌঁছাবে। Traefik Ingress rule দেখে request-টি সংশ্লিষ্ট Service-এ পাঠাবে। whoami server-এর response দেখে বোঝা যাবে কোন application request পেয়েছে।
 
 ## 4. Ingress Resource তৈরি করো
 
@@ -120,7 +120,7 @@ kubectl describe ingress bytebistro -n bytebistro
 kubectl get ingressclass
 ~~~
 
-Ingress resource-এ routing intent আছে। Traefik controller সেটি observe করে proxy routing configure করে। `ingressClassName: traefik` নিশ্চিত করে এই Ingress কোন controller handle করবে।
+Ingress resource-এ routing rule লেখা আছে। Traefik Controller resource-টি observe করে সেই অনুযায়ী proxy configuration তৈরি করে। `ingressClassName: traefik` বলে দেয় কোন Ingress Controller এই resource handle করবে।
 
 ## 5. Host ও path routing পরীক্ষা
 
@@ -137,11 +137,11 @@ curl -i -H "Host: shop.local" "http://$MINIKUBE_IP/api"
 curl -i -H "Host: shop.local" "http://$MINIKUBE_IP/apix"
 ~~~
 
-প্রত্যাশা:
+প্রত্যাশিত ফলাফল:
 
 - `shop.local/` → frontend Service
 - `shop.local/api` → backend Service
-- `shop.local/apix` → frontend Service; Prefix path matching path element অনুযায়ী হয়, তাই `/api` rule `/apix`-কে match করে না।
+- `shop.local/apix` → frontend Service। কারণ `Prefix` matching path element অনুযায়ী হয়; `/api` rule `/apix`-কে match করে না।
 
 Host header-সহ hostname test করতে চাইলে:
 
@@ -150,7 +150,7 @@ curl --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/
 curl --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/api
 ~~~
 
-যদি Node IP host machine থেকে reachable না হয়, একটি terminal-এ Traefik Service-এ port-forward চালাও:
+যদি host machine থেকে Node IP-তে request পাঠানো না যায়, তাহলে একটি terminal-এ Traefik Service-এ port-forward চালাও:
 
 ~~~bash
 kubectl port-forward -n kube-system svc/traefik 8080:80
@@ -222,7 +222,7 @@ curl --cacert shop.local.crt \
   https://shop.local/
 ~~~
 
-এখানে self-signed certificate-টি client-এর trust হিসেবে দেওয়া হয়েছে, কিন্তু hostname verification বন্ধ করা হয়নি। Production-এ trusted CA certificate ব্যবহার করতে হবে। Controller-এ TLS terminate হলে backend connection স্বয়ংক্রিয়ভাবে HTTPS হয়ে যায় না।
+এখানে self-signed certificate-টিকে client-এর trusted certificate হিসেবে দেওয়া হয়েছে। Hostname verification বন্ধ করা হয়নি। Production environment-এ trusted Certificate Authority (CA) থেকে পাওয়া certificate ব্যবহার করবে। মনে রেখো, Controller-এ TLS terminate হলেই Controller থেকে Backend পর্যন্ত connection স্বয়ংক্রিয়ভাবে HTTPS হয় না।
 
 Node IP host থেকে reachable না হলে HTTPS port-এ port-forward করে hostname verification বজায় রাখতে পারো। একটি terminal-এ:
 
@@ -240,7 +240,7 @@ curl --cacert shop.local.crt \
 
 ## 8. Cleanup
 
-যদি HTTP বা HTTPS port-forward terminal এখনো চালু থাকে, আগে সেখানে Ctrl+C চাপো। এরপর profile cleanup করো:
+HTTP বা HTTPS port-forward command এখনো চললে আগে সংশ্লিষ্ট terminal-এ Ctrl+C চাপো। এরপর এই Lab-এর Minikube profile মুছে cleanup করো:
 
 ~~~bash
 rm -f shop.local.key shop.local.crt
@@ -252,8 +252,8 @@ kubectl config current-context
 ## Troubleshooting
 
 - **Traefik Pod Ready নয়:** `kubectl describe pod` ও `kubectl logs` দিয়ে image pull/Event দেখো।
-- **404:** Host header, path এবং `ingressClassName` মিলিয়ে দেখো।
-- **503:** Backend Pod Ready কি না, Service selector ও EndpointSlice-এ endpoint আছে কি না দেখো।
+- **404:** Request-এর Host header, path এবং Ingress-এর `ingressClassName` ঠিক আছে কি না দেখো।
+- **503:** Backend Pod Ready কি না পরীক্ষা করো। Service selector সঠিক Pod খুঁজে পাচ্ছে কি না এবং EndpointSlice-এ ready endpoint আছে কি না দেখো।
 - **Ingress status address ফাঁকা:** Local lab-এ এটি একাই failure প্রমাণ করে না; Minikube Node IP বা port-forward দিয়ে request test করো।
 
 ## নিজেকে যাচাই করো
