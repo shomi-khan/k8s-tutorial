@@ -90,15 +90,15 @@ Service-এর selector **app: web** label-যুক্ত Pod খুঁজে �
 
 ## 3. Startup probe failure তৈরি
 
-Deployment-এর Pod template patch করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod rollout শুরু হয়। পুরোনো Pod-গুলো replacement Ready না হওয়া পর্যন্ত traffic নিতে পারে। এবার Startup probe-এর path এমন একটি path-এ বদলাও যা whoami server-এ নেই:
+Deployment-এর Pod template patch করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod rollout শুরু হয়। পুরোনো Pod-গুলো replacement Ready না হওয়া পর্যন্ত traffic নিতে পারে। এবার Startup probe-এর port 80 থেকে 81 করব। whoami server port 80-এ listen করে, তাই port 81-এ connection সফল হবে না। Path-এর বদলে port ভুল করছি, যাতে server কোন URL path handle করে তার ওপর experiment নির্ভর না করে:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/path","value":"/not-found"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/port","value":81}]'
 kubectl get pods -n probe-lab -w
 ~~~
 
-Startup probe প্রতি 5 সেকেন্ডে পরীক্ষা করছে এবং 12টি consecutive failure-এর পর container restart করবে। তাই প্রায় 60 সেকেন্ড পর্যন্ত অপেক্ষা করতে হতে পারে। Watch-এ restart count বাড়লে Ctrl+C চাপো।
+Startup probe প্রতি 5 সেকেন্ডে পরীক্ষা করছে এবং 12টি consecutive failure-এর পর kubelet container terminate করবে। Pod-এর `restartPolicy: Always` হওয়ায় container আবার start হবে। প্রথম probe কখন চলবে তার ওপর নির্ভর করে প্রায় এক মিনিট অপেক্ষা করতে হতে পারে। Watch-এ restart count বাড়লে Ctrl+C চাপো।
 
 তারপর Events দেখো:
 
@@ -112,7 +112,7 @@ Startup probe fail থাকা অবস্থায় readiness ও liveness pro
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/path","value":"/"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/startupProbe/httpGet/port","value":80}]'
 kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl get pods -n probe-lab
 ~~~
@@ -121,11 +121,11 @@ Startup probe success হলে readiness ও liveness probe কাজ শুর
 
 ## 5. Readiness failure তৈরি
 
-এবার readiness path এমন একটি path-এ বদলাও যা whoami server-এ নেই:
+এবার Readiness probe-এর port 80 থেকে 81 করো। ফলে container চললেও readiness check connection করতে পারবে না:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/not-found"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":81}]'
 kubectl get pods -n probe-lab -w
 ~~~
 
@@ -143,7 +143,7 @@ EndpointSlice-এর **conditions.ready** field দেখো। Readiness fail �
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/port","value":80}]'
 kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl get pods -n probe-lab
 kubectl get endpointslice -n probe-lab \
@@ -154,11 +154,11 @@ kubectl get endpointslice -n probe-lab \
 
 ## 7. Liveness failure তৈরি
 
-এবার Liveness path ভুল করে update করো। Deployment আবার নতুন Pod rollout করবে; নতুন Pod startup ও readiness pass করার পর liveness failure-এর কারণে container restart হবে:
+এবার Liveness probe-এর port 80 থেকে 81 করো। Deployment আবার নতুন Pod rollout করবে; নতুন Pod startup ও readiness pass করার পর liveness check connection করতে না পেরে fail করবে:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/path","value":"/not-found"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/port","value":81}]'
 kubectl get pods -n probe-lab -w
 ~~~
 
@@ -175,7 +175,7 @@ Liveness failure container restart trigger করে। Readiness failure-এর
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/path","value":"/"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/livenessProbe/httpGet/port","value":80}]'
 kubectl rollout status deployment/web -n probe-lab --timeout=120s
 kubectl get pods -n probe-lab
 ~~~
