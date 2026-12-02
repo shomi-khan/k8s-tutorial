@@ -68,7 +68,9 @@ EndpointSlice হলো backend endpoint-এর control-plane representation। 
 
 ## Packet কে forward করে?
 
-Service-এর ClusterIP সাধারণত virtual IP। Kubernetes-এর Service implementation node-level data plane configure করে, যাতে ওই virtual IP ও port-এ আসা traffic eligible endpoint-এ forward হয়। ঐতিহাসিকভাবে kube-proxy iptables বা IPVS rules দিয়ে করতে পারে। কিছু cluster kube-proxy বাদ দিয়ে eBPF-based implementation ব্যবহার করে।
+Service-এর ClusterIP সাধারণত virtual IP; এটি কোনো Pod-এর IP নয় এবং সাধারণত Node-এর physical network interface-এ আলাদা IP হিসেবে বসানোও হয় না। Kubernetes-এর Service implementation node-level data plane configure করে, যাতে ওই virtual IP ও port-এ আসা traffic eligible endpoint-এ forward হয়।
+
+এখানে **Control Plane** আর **Data Plane** আলাদা করে ভাবো। Control Plane Service ও EndpointSlice-এর মতো resource-এর desired/current information maintain করে। Data Plane হলো Node-এর network forwarding mechanism, যা বাস্তবে packet সঠিক endpoint-এ পাঠায়। ঐতিহাসিকভাবে kube-proxy iptables বা IPVS rules দিয়ে করতে পারে। কিছু cluster kube-proxy বাদ দিয়ে eBPF-based implementation ব্যবহার করে।
 
 - **Service API object:** stable service intent ও identity প্রকাশ করে।
 - **EndpointSlice:** backend endpoint-এর তথ্য প্রকাশ করে।
