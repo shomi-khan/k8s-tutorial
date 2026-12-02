@@ -6,7 +6,7 @@ ByteBistro-র Frontend Pod-কে Backend Pod-এ request পাঠাতে �
 
 ## Pod-এর network identity
 
-একটি Pod-এর নিজস্ব network namespace থাকে। একই Pod-এর container-গুলো সেই namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং একে অপরের সঙ্গে `localhost` দিয়ে কথা বলতে পারে। আলাদা Pod-এর network namespace আলাদা, তাই এক Pod-এর `localhost` অন্য Pod-কে বোঝায় না।
+একটি Pod-এর নিজস্ব **network namespace** থাকে। Network namespace হলো Linux-এর isolation mechanism, যা একটি process group-এর network interface, IP address, route ও port space আলাদা করে রাখে। একই Pod-এর container-গুলো সেই namespace share করে। তাই তারা একই Pod IP ব্যবহার করে এবং একে অপরের সঙ্গে `localhost` দিয়ে কথা বলতে পারে। আলাদা Pod-এর network namespace আলাদা, তাই এক Pod-এর `localhost` অন্য Pod-কে বোঝায় না।
 
 Kubernetes networking model-এর লক্ষ্য হলো প্রতিটি Pod-কে cluster network-এ addressable করা। সাধারণত এক Pod সরাসরি অন্য Pod-এর IP-তে communicate করতে পারে, তারা একই Node-এ থাকুক বা আলাদা Node-এ। এই Pod-to-Pod communication-এর জন্য সাধারণত application-কে Node IP বা host port জানতে হয় না, এবং cluster network-এ Pod-to-Pod traffic-কে NAT ছাড়াই পৌঁছানোর কথা। বাস্তব packet path CNI implementation-এর ওপর নির্ভর করে। NetworkPolicy দিয়ে সেই communication সীমিত করা যায়।
 
@@ -69,6 +69,32 @@ spec:
 ```
 
 এটি শুধু ingress isolate করে; egress বন্ধ করে না। NetworkPolicy কার্যকর হতে cluster-এর network plugin-কে enforcement support করতে হবে। শুধু resource apply করলেই সব CNI-তে traffic block হবে না।
+
+এবার শুধু Frontend Pod থেকে Backend Pod-এর TCP 8080 port-এ inbound traffic allow করার উদাহরণ দেখি:
+
+~~~yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: app
+spec:
+  podSelector:
+    matchLabels:
+      app: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: frontend
+      ports:
+        - protocol: TCP
+          port: 8080
+~~~
+
+এখানে policy-এর উপরের `podSelector` বলে কোন destination Pod-কে protect করা হবে। `from`-এর `podSelector` একই Namespace-এর source Pod বেছে নেয়, আর `ports` destination Pod-এর কোন port allow হবে তা নির্দিষ্ট করে। এই policy apply হলে Backend Pod-এর Ingress isolation চালু হয়; Frontend label না থাকা অন্য Pod থেকে inbound traffic allow হবে না।
 
 একটি Pod থেকে অন্য Pod-এ connection সফল হতে হলে দুই দিকের isolation বিবেচনা করতে হবে। Source Pod-এর Egress isolation চালু থাকলে তার Egress rule-এ connection allow থাকতে হবে। Destination Pod-এর Ingress isolation চালু থাকলে তার Ingress rule-এও connection allow থাকতে হবে। যে direction isolated নয়, সেখানে default behavior হলো allow।
 
