@@ -2,7 +2,9 @@
 
 [← Chapter 10](../README.md)
 
-এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব। একটি Pod delete করে watch করব কীভাবে desired replicas পুনরুদ্ধার হয়।
+## ByteBistro-র incident
+
+Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod delete করে দেখব কীভাবে desired replica count ফিরে আসে।
 
 > **Safety:** সব resource `control-lab` namespace-এ থাকবে। শুধু lab-এর Pod delete করবে।
 
