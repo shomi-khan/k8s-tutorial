@@ -8,7 +8,7 @@ ByteBistro নতুন release দিতে যাচ্ছে। Frontend cust
 
 - Frontend কীভাবে Backend খুঁজে পাবে, যখন Pod IP বদলে যেতে পারে?
 - Application configuration কীভাবে image rebuild না করে বদলানো যাবে?
-- Backend Pod replace হলেও order-related file data কীভাবে থাকবে?
+- Dedicated data-writer Pod replace হলেও proof file কীভাবে থাকবে?
 - Application healthy না হলে traffic কীভাবে থামবে?
 - কে Kubernetes API-তে কী করতে পারবে?
 - Request route না হলে কোন evidence দিয়ে কারণ খুঁজবে?
@@ -37,9 +37,9 @@ flowchart TD
   IC --> BS["Backend Service"]
   FS --> FP["Frontend Pods"]
   BS --> BP["Backend Pods"]
-  BP --> CM["ConfigMap"]
-  BP --> SEC["Secret"]
-  DATA["Data-writer Pod"] --> PVC["PersistentVolumeClaim"]
+  CM["ConfigMap"] --> BP["Backend Pods"]
+  SEC["Secret"] --> BP
+  PVC["PersistentVolumeClaim"] --> DATA["Data-writer Pod"]
   PVC --> PV["PersistentVolume"]
   SA["ServiceAccount + RBAC"] -.-> BP
 ~~~
@@ -70,7 +70,7 @@ Architecture-টি learning-এর জন্য সরল করা। Local Mi
 
 **সমস্যা:** Container-এর writable filesystem Pod replacement-এর সঙ্গে হারিয়ে যেতে পারে।
 
-**সমাধান:** PVC-backed volume-এ proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। PVC Pod replacement-এর পর data ধরে রাখতে পারে, কিন্তু underlying disk/Node failure বা accidental deletion থেকে backup-এর মতো সুরক্ষা দেয় না। এটি database backup-এর বিকল্প নয়।
+**সমাধান:** আলাদা data-writer Pod-এ PVC-backed volume mount করে proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। এই exercise PVC-এর lifecycle বোঝায়; Backend Deployment নিজে এই volume ব্যবহার করছে না। PVC Pod replacement-এর পর data ধরে রাখতে পারে, কিন্তু underlying disk/Node failure বা accidental deletion থেকে backup-এর মতো সুরক্ষা দেয় না। এটি database backup-এর বিকল্প নয়।
 
 ## 7. Mission 5: Unhealthy workload ও access control
 
