@@ -13,6 +13,7 @@ Menu API-র তিনটি replica চালু। একটি Pod হঠা�
 ```bash
 kubectl config current-context
 kubectl get nodes
+kubectl get namespace control-lab
 ```
 
 Context `minikube` না হলে `kubectl config use-context minikube` করো।
@@ -34,7 +35,7 @@ kubectl get deployment,replicaset,pods -n control-lab
 ```bash
 kubectl get deployment menu-api -n control-lab -o yaml
 kubectl get rs -n control-lab -o wide
-kubectl get pods -n control-lab -o custom-columns=NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].name
+kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].name'
 ```
 
 Deployment ReplicaSet manage করে; ReplicaSet Pod manage করে। Owner reference এই relationship প্রকাশ করে।
@@ -51,10 +52,17 @@ Terminal B-তে একটি Pod delete করো:
 
 ```bash
 POD=$(kubectl get pods -n control-lab -o jsonpath='{.items[0].metadata.name}')
+kubectl get pod "$POD" -n control-lab -o jsonpath='{.metadata.uid}{"\\n"}'
 kubectl delete pod "$POD" -n control-lab
 ```
 
-Terminal A-তে পুরোনো Pod terminating এবং নতুন Pod তৈরি হওয়ার ঘটনা দেখো। Watch শেষ করতে Ctrl+C।
+Terminal A-তে পুরোনো Pod terminating এবং নতুন Pod তৈরি হওয়ার ঘটনা দেখো। Watch শেষ করতে Ctrl+C। এরপর নতুন Pod-এর UID দেখো:
+
+```bash
+kubectl get pods -n control-lab -o jsonpath='{.items[0].metadata.uid}{"\\n"}'
+```
+
+নতুন Pod-এর UID আলাদা হবে। অর্থাৎ পুরোনো container restart হয়নি; নতুন Pod object তৈরি হয়েছে।
 
 ## 5. Controller-এর evidence
 
@@ -79,7 +87,10 @@ Deployment object desired replicas প্রকাশ করে। Events হল
 
 ```bash
 kubectl delete namespace control-lab
+kubectl get namespace control-lab
 ```
+
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
 
 ## Checkpoint
 
