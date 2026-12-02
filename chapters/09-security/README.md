@@ -1,0 +1,131 @@
+# Chapter 09: Kubernetes-এ কে কী করতে পারবে?
+
+[← Tutorial home](../../README.md) · [← Chapter 08: Health Probes](../08-health-probes/README.md)
+
+ByteBistro-র Engineering Team বড় হয়েছে। Developer, QA, release automation ও support team Kubernetes cluster ব্যবহার করছে। কিন্তু প্রত্যেককে cluster administrator বানানো যাবে না। একজন developer যেন নিজের namespace-এর Deployment দেখতে পারে, কিন্তু production Secret পড়তে না পারে।
+
+এই chapter-এ Authentication, Authorization ও RBAC-এর মৌলিক mental model এবং workload identity শিখব।
+
+## 1. Kubernetes API access-এর পথ
+
+```mermaid
+flowchart LR
+  U["User / automation"] --> AUTH["Authentication"]
+  AUTH --> AUTHZ["Authorization"]
+  AUTHZ --> AD["Admission control"]
+  AD --> API["API Server persists request"]
+```
+
+- **Authentication:** request কে পাঠাচ্ছে?
+- **Authorization:** authenticated identity এই action করতে পারবে?
+- **Admission:** request policy ও validation মেনে চলেছে?
+
+এগুলো একেকটি আলাদা ধাপ। RBAC authorization-এর একটি mechanism।
+
+## 2. RBAC: Role-Based Access Control
+
+RBAC-এ চারটি resource গুরুত্বপূর্ণ:
+
+- **Role:** একটি namespace-এর মধ্যে permission rule।
+- **ClusterRole:** cluster-wide বা reusable permission rule।
+- **RoleBinding:** namespace-এর Role বা ClusterRole নির্দিষ্ট subject-কে bind করে।
+- **ClusterRoleBinding:** ClusterRole-কে cluster-wide subject-এর সঙ্গে bind করে।
+
+Kubernetes RBAC সাধারণত additive; explicit deny rule নেই। কোনো permission grant না থাকলে সেই permission পাওয়া যায় না।
+
+## 3. Namespace-scoped developer access
+
+ধরো QA engineer `bytebistro-dev` namespace-এ Deployment ও Pod দেখতে পারবে, কিন্তু Secret read করতে পারবে না।
+
+```yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bytebistro-dev
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workload-reader
+  namespace: bytebistro-dev
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: qa-workload-reader
+  namespace: bytebistro-dev
+subjects:
+  - kind: User
+    name: qa-engineer
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: workload-reader
+  apiGroup: rbac.authorization.k8s.io
+```
+
+RoleBinding-এ User-এর নামটি authentication system যে identity দেয়, তার সঙ্গে match করতে হবে। YAML-এ arbitrary name লিখলেই সেই user তৈরি হয় না।
+
+## 4. ServiceAccount: Pod-এর পরিচয়
+
+User human বা external identity provider-এর identity হতে পারে। Pod-এর মধ্যে চলা application Kubernetes API access করতে চাইলে সাধারণত **ServiceAccount** identity ব্যবহার করে।
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: order-reader
+  namespace: bytebistro-dev
+automountServiceAccountToken: false
+```
+
+Pod spec-এ `serviceAccountName: order-reader` দিলে Pod ওই identity ব্যবহার করতে পারে। API access দরকার না হলে token mount বন্ধ রাখা ভালো। Access দরকার হলে least-privilege Role/RoleBinding দিতে হবে।
+
+Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived, projected token হিসেবে পাওয়া যায়; পুরোনো long-lived Secret token pattern অকারণে ব্যবহার কোরো না।
+
+## 5. Least privilege ও security boundary
+
+- Application Pod-কে cluster-admin দেবে না।
+- Namespace অনুযায়ী permission সীমিত করো।
+- Secret access আলাদা permission হিসেবে বিবেচনা করো।
+- প্রয়োজন নেই এমন ServiceAccount token mount কোরো না।
+- Container security context-এ non-root user, read-only filesystem, dropped capabilities বিবেচনা করো।
+- NetworkPolicy দিয়ে workload-to-workload traffic সীমিত করো।
+- Image provenance, vulnerability scanning ও patching আলাদা supply-chain কাজ।
+
+RBAC Pod-to-Pod network traffic control করে না; সেটি NetworkPolicy-এর কাজ। RBAC authorization control করে।
+
+## 6. Lab 09: Namespace-scoped RBAC
+
+[Lab 09: Role, RoleBinding ও ServiceAccount](labs/09-rbac.md)
+
+Lab-এ QA user-এর জন্য read-only Role/RoleBinding তৈরি করবে, `kubectl auth can-i` দিয়ে permission পরীক্ষা করবে এবং একটি ServiceAccount-কে শুধু Pod list permission দেবে।
+
+## Checkpoint
+
+1. Authentication ও Authorization-এর পার্থক্য কী?
+2. Role এবং ClusterRole-এর scope কীভাবে আলাদা?
+3. RoleBinding-এ ClusterRole reference করলে permission কি cluster-wide হয়?
+4. ServiceAccount কেন Pod-এর workload identity?
+5. Least privilege কীভাবে blast radius কমায়?
+6. RBAC ও NetworkPolicy কি একই সমস্যা সমাধান করে?
+
+## Next Chapter
+
+[Chapter 10: Kubernetes Control Plane ও Reconciliation](../10-control-plane/README.md)
+
+এবার API Server-এ Deployment apply করলে cluster-এর ভেতরে কী ঘটে, তা অনুসরণ করব।
+
+## Further Reading
+
+- [Kubernetes RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
+- [Service Accounts](https://kubernetes.io/docs/concepts/security/service-accounts/)
+- [Authorization Overview](https://kubernetes.io/docs/reference/access-authn-authz/authorization/)
+- [Security Context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)
