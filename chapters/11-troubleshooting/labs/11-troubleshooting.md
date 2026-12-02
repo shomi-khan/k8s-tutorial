@@ -14,6 +14,8 @@ kubectl get nodes
 kubectl get namespace troubleshooting-lab
 ```
 
+## 2. Namespace প্রস্তুত করো
+
 Namespace `troubleshooting-lab` আগে থেকেই থাকলে resource inspect করো:
 
 ```bash
