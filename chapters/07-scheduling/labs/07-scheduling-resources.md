@@ -169,7 +169,49 @@ kubectl label node "$NODE" bytebistro_scheduling=general --overwrite
 
 লক্ষ করো, আগে থেকে চলমান Deployment Pod-গুলো Node label বদলানোর কারণে evict হয়নি। Node selector scheduling-এর সময় পরীক্ষা করা হয়; এটি চলমান Pod-কে label পরিবর্তনের পর স্বয়ংক্রিয়ভাবে সরায় না।
 
-## 7. Resource request ও actual usage
+## 7. Resource request-এর কারণে Pending তৈরি করো
+
+এবার এমন একটি Pod তৈরি করব, যার CPU request Minikube Node-এর Allocatable capacity-এর চেয়ে অনেক বেশি। এটি ইচ্ছাকৃত failure experiment:
+
+~~~yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-hungry
+  namespace: scheduling-lab
+spec:
+  nodeSelector:
+    bytebistro_scheduling: general
+  containers:
+    - name: probe
+      image: busybox:1.36.1
+      command: ["sh", "-c", "sleep 3600"]
+      resources:
+        requests:
+          cpu: "100"
+          memory: 32Mi
+~~~
+
+`cpu: "100"` মানে 100 CPU core request। Minikube Node-এ এত Allocatable CPU নেই, তাই Pod schedule হওয়ার কথা নয়।
+
+Apply ও inspect করো:
+
+~~~bash
+kubectl apply -f cpu-hungry.yaml
+kubectl get pod cpu-hungry -n scheduling-lab -w
+~~~
+
+Pod Pending হলে Ctrl+C চাপো, তারপর:
+
+~~~bash
+kubectl describe pod cpu-hungry -n scheduling-lab
+kubectl get events -n scheduling-lab --sort-by=.metadata.creationTimestamp
+kubectl delete pod cpu-hungry -n scheduling-lab
+~~~
+
+Events-এ `Insufficient cpu` খুঁজে দেখো। এটি দেখায় Scheduler actual CPU usage নয়, declared request ও Node-এর Allocatable capacity বিবেচনা করে।
+
+## 8. Resource request ও actual usage
 
 ~~~bash
 kubectl get pods -n scheduling-lab
@@ -185,7 +227,7 @@ kubectl top nodes
 kubectl top pods -n scheduling-lab
 ~~~
 
-## 8. Cleanup
+## 9. Cleanup
 
 প্রথমে Lab-এর resource delete করো:
 
