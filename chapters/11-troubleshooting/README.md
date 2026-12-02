@@ -19,7 +19,7 @@ flowchart TD
   APP --> DEP["Database / dependency"]
 ```
 
-Request journey-র যে boundary-তে failure, সেখান থেকে diagnosis শুরু করো। সব সমস্যার জন্য Pod restart সমাধান নয়।
+Request journey-র যে boundary-তে failure, সেখান থেকে diagnosis শুরু করো। Client DNS resolve করতে পারছে না মানে Pod restart করে লাভ হবে না। আবার DNS ঠিক থাকলেও Service-এর endpoint না থাকলে application process healthy হলেও request backend-এ পৌঁছাবে না। তাই আগে failure boundary খুঁজে বের করো; তারপর সেই layer-এর evidence দেখো।
 
 ## 2. প্রথমে scope ও symptom নির্ধারণ
 
@@ -29,6 +29,8 @@ Request journey-র যে boundary-তে failure, সেখান থেকে
 - একটি namespace, নাকি cluster-wide?
 - সদ্য deploy বা config change হয়েছে?
 - Error timeout, connection refused, 404, 503, নাকি 500?
+
+প্রথমে symptom-এর scope নির্ধারণ করো। শুধু একটি endpoint fail করলে পুরো cluster restart করার কথা ভাববে না। একটি Namespace-এর সব Pod fail করলে namespace-level configuration বা shared dependency দেখো; সব Namespace আক্রান্ত হলে Node, network বা control plane-এর দিকে investigation বাড়াও।
 
 প্রথম evidence:
 
@@ -48,11 +50,11 @@ kubectl logs <pod> -n <namespace>
 kubectl logs <pod> -n <namespace> --previous
 ```
 
-- **Pending:** scheduling, PVC, quota বা image pull issue।
-- **ImagePullBackOff:** image name, tag, registry access বা pull secret।
-- **CrashLoopBackOff:** process বারবার exit করছে; previous logs ও exit reason দেখো।
-- **Running but NotReady:** readiness probe, startup বা application readiness।
-- **OOMKilled:** memory limit ও usage investigate করো।
+- **Pending:** Pod এখনো Node পায়নি, অথবা schedule হওয়ার পর image pull/volume setup-এর মতো কাজের অপেক্ষায় আছে। `kubectl get pod -o wide`-এ NODE column এবং `describe`-এর Events দেখো।
+- **ImagePullBackOff:** Kubernetes image pull করতে পারছে না। Image name/tag, registry DNS/network, private registry credential ও image existence যাচাই করো।
+- **CrashLoopBackOff:** Container বারবার exit করছে এবং restart-এর মধ্যে backoff হচ্ছে। `--previous` logs, exit code, command/args, configuration ও OOMKilled reason দেখো।
+- **Running but NotReady:** Process চলছে, কিন্তু readiness condition false। Probe path/port, startup, dependency ও EndpointSlice inspect করো।
+- **OOMKilled:** Container memory limit অতিক্রম করেছে বা Node memory pressure-এর কারণে kill হয়েছে কি না দেখো। Container limit, request, usage ও application memory pattern তুলনা করো।
 
 একাধিক container থাকলে `-c <container>` দাও।
 
@@ -82,7 +84,7 @@ EndpointSlice-এ eligible address না থাকলে:
 - Service port ও targetPort ঠিক?
 - Pod-এর application সত্যিই targetPort-এ listen করছে?
 
-Service ClusterIP আছে মানেই backend endpoint আছে, এমন নয়।
+Service ClusterIP আছে মানেই backend endpoint আছে, এমন নয়। Selector match করলেও Pod Ready না হলে endpoint traffic-এর জন্য eligible নাও হতে পারে। EndpointSlice-এ address, port ও conditions.ready একসঙ্গে পড়ো। Address আছে কিন্তু client connection fail করলে targetPort-এ application listen করছে কি না পরীক্ষা করো।
 
 ## 6. DNS ও Network
 
@@ -127,9 +129,10 @@ Metrics-server না থাকলে `kubectl top` কাজ করবে ন�
 
 ## 9. Logs, Events ও Metrics আলাদা evidence
 
-- **Logs:** Application বা component কী লিখেছে।
-- **Events:** Kubernetes resource-এর lifecycle-এ কী ঘটেছে, তার short-lived diagnostic record।
-- **Metrics:** সময়ের সঙ্গে resource usage, request rate, latency ইত্যাদি trend।
+- **Logs:** Application বা component কী ঘটেছে তা লিখেছে। CrashLoopBackOff-এ current container-এর বদলে আগের crashed instance-এর output দরকার হলে `--previous` ব্যবহার করো।
+- **Events:** Kubernetes resource lifecycle-এ scheduling, image pull, probe failure বা volume attach-এর মতো ঘটনা দেখায়। Events short-lived; সব ঘটনা চিরকাল থাকে না।
+- **Metrics:** সময়ের সঙ্গে CPU/memory usage, request rate, latency বা error rate-এর trend দেখায়। একটি মুহূর্তের snapshot দিয়ে trend বোঝা যায় না।
+- **Traces:** একটি request একাধিক service পেরিয়ে কোথায় সময় নিচ্ছে, তা দেখতে distributed tracing দরকার হতে পারে; এই tutorial-এর lab-এ tracing setup করা হয়নি.
 
 একটি log line পুরো system-এর health প্রমাণ করে না। Timestamp ও correlation ID দিয়ে request trace করতে পারলে diagnosis সহজ হয়।
 
