@@ -94,9 +94,7 @@ automountServiceAccountToken: false
 
 Pod spec-এ `serviceAccountName: order-reader` দিলে Pod ওই identity ব্যবহার করতে পারে। কোনো ServiceAccount specify না করলে Namespace-এর `default` ServiceAccount ব্যবহার হয়।
 
-API access দরকার না হলে token auto-mount বন্ধ রাখা ভালো। Access দরকার হলে least-privilege Role/RoleBinding দিতে হবে। Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived projected token; token mount বন্ধ থাকলে RBAC permission থাকলেও Pod নিজে token ছাড়া API request authenticate করতে পারবে না।
-
-Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived, projected token হিসেবে পাওয়া যায়; পুরোনো long-lived Secret token pattern অকারণে ব্যবহার কোরো না।
+API access দরকার না হলে token auto-mount বন্ধ রাখা ভালো। Access দরকার হলে least-privilege Role/RoleBinding দিতে হবে। Modern Kubernetes-এ ServiceAccount token সাধারণত short-lived projected token; পুরোনো long-lived Secret token pattern অকারণে ব্যবহার কোরো না। Token mount বন্ধ থাকলে RBAC permission থাকলেও Pod নিজে token ছাড়া API request authenticate করতে পারবে না।
 
 ## 5. Least privilege ও security boundary
 
