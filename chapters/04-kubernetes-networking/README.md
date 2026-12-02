@@ -145,6 +145,8 @@ spec:
 
 একটি গুরুত্বপূর্ণ বিষয়: NetworkPolicy resource API Server-এ তৈরি হলেই enforcement হবে না। Cluster-এর network plugin-কে NetworkPolicy support করতে হবে। Plugin support না করলে resource তৈরি হলেও traffic block নাও হতে পারে। তাই CNI নির্বাচন করার সময় NetworkPolicy support-ও যাচাই করতে হয়। এই উদাহরণটি শুধু বোঝার জন্য, lab namespace-এ apply করার নির্দেশ নয়।
 
+Ingress ও egress policy আলাদা করে বুঝতে হবে। Source Pod-এর egress policy এবং destination Pod-এর ingress policy দুটোই connection allow করতে হবে। কোনো একটি দিক deny করলে connection হবে না। একাধিক matching NetworkPolicy একই direction-এর জন্য যে traffic allow করে, সেগুলোর union-ই effective allow list। তাই একটি policy-কে আরেকটি policy-র পরে লিখে override করা যায় না।
+
 ### একই Node বনাম আলাদা Node
 
 দুটি Pod একই Node-এ থাকলে তাদের packet একই Node-এর networking stack-এর মধ্য দিয়ে যেতে পারে। Pod দুটি আলাদা Node-এ থাকলে cluster network-কে Node-গুলোর মধ্যে packet পৌঁছে দিতে হয়। CNI implementation অনুযায়ী এটি routed network, overlay tunnel অথবা অন্য পদ্ধতিতে হতে পারে।
