@@ -39,7 +39,7 @@ Ingress resource apply করলেই controller install হয় না। Contr
 
 ## Controller-কে বাইরে থেকে কে পাবে?
 
-Ingress Controller-ও Kubernetes-এ চলা workload। বাইরের request তার কাছে পৌঁছাতে হবে, তাই controller-কে Service দিয়ে expose করা হয়।
+Ingress Controller-ও Kubernetes-এ চলা workload। বাইরের request তার কাছে পৌঁছানোর জন্য একটি network entry point দরকার। সাধারণত Controller Pod-গুলোকে Service দিয়ে expose করা হয়, যেমন `NodePort` বা `LoadBalancer` Service। তবে সব installation একই পদ্ধতি ব্যবহার করে না; কিছু setup-এ `hostPort` বা `hostNetwork` দিয়ে Node-এর port-এ সরাসরি bind করা হয়। এই chapter-এর Traefik lab-এ Minikube addon `hostPort` ব্যবহার করবে।
 
 ```mermaid
 flowchart TD
