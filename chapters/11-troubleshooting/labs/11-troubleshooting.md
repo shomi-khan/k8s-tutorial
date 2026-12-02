@@ -14,7 +14,26 @@ kubectl get nodes
 kubectl get namespace troubleshooting-lab
 ```
 
-## Scenario A: Service-এর endpoint নেই
+Namespace `troubleshooting-lab` আগে থেকেই থাকলে resource inspect করো:
+
+```bash
+kubectl get all,configmap,secret,pvc,serviceaccount -n troubleshooting-lab
+```
+
+অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+
+```bash
+kubectl delete namespace troubleshooting-lab
+kubectl wait --for=delete namespace/troubleshooting-lab --timeout=60s
+```
+
+Namespace না থাকলে তৈরি করো:
+
+```bash
+kubectl create namespace troubleshooting-lab
+```
+
+## 3. Scenario A: Service-এর endpoint নেই
 
 Deployment ও Service তৈরি করো:
 
@@ -84,7 +103,7 @@ kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
 kubectl rollout status deployment/not-ready -n troubleshooting-lab --timeout=60s || true
 kubectl get pods -n troubleshooting-lab
 kubectl describe pods -n troubleshooting-lab
-kubectl get endpointslices -n troubleshooting-lab \\
+kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=not-ready -o yaml
 ```
 
@@ -96,7 +115,7 @@ Fix path:
 kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
 kubectl rollout status deployment/not-ready -n troubleshooting-lab
-kubectl get endpointslices -n troubleshooting-lab \\
+kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=not-ready -o yaml
 ```
 
