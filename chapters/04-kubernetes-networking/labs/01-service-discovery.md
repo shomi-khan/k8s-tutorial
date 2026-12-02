@@ -1,77 +1,42 @@
-# Lab 04.1: Service discovery, EndpointSlice ও DNS
+# Lab 04.1: Service, EndpointSlice ও DNS
 
-এই lab-এ আমরা একটি Backend application deploy করব। তারপর Service দিয়ে stable endpoint তৈরি করব এবং একটি temporary client Pod থেকে Service-এর DNS name ব্যবহার করে request পাঠাব। শেষে একটি backend Pod delete করে দেখব Deployment replacement তৈরি করলে Service-এর backend list কীভাবে update হয়।
+[← Networking Journey](../README.md)
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab `networking-lab` namespace-এর resource এবং `minikube tunnel`-এর temporary route ব্যবহার করবে। Cleanup শুধু lab namespace মুছবে। Tunnel অন্য terminal-এ চালু থাকলে শেষে সেটি `Ctrl+C` দিয়ে বন্ধ করো।
+এই lab-এ ByteBistro-র Backend deploy করব। তারপর Service দিয়ে stable endpoint তৈরি করব, DNS name দিয়ে request পাঠাব এবং একটি Pod delete করে দেখব Deployment replacement তৈরি করলে EndpointSlice কীভাবে update হয়।
+
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই lab শুধু `networking-lab` namespace-এ resource তৈরি করবে। Cleanup-এ শুধু এই namespace delete হবে।
 
 ## 1. Cluster context যাচাই
 
-~~~bash
+```bash
 minikube status -p minikube
-kubectl config get-contexts
 kubectl config current-context
 kubectl get nodes
-~~~
+```
 
-Active context `minikube` না হলে:
+Context `minikube` না হলে:
 
-~~~bash
+```bash
 kubectl config use-context minikube
-kubectl config current-context
-~~~
+```
 
-Node-এর status `Ready` না হলে lab শুরু করো না। Active context `minikube` না হলে পরের command চালানোর আগে `kubectl config use-context minikube` দিয়ে select করে আবার verify করো।
+Node `Ready` না হলে lab শুরু কোরো না।
 
-## 2. Lab namespace ও application তৈরি
+## 2. Backend Deployment তৈরি
 
-আমরা দুটি replica-সহ একটি ছোট web Deployment তৈরি করব। Minikube-এর echo server image request-এর তথ্য response-এ দেখায়, তাই কোন Pod request serve করছে তা বোঝা সহজ হবে।
-
-`backend.yaml` নামে নিচের manifest save করো:
-
-~~~yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: networking-lab
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: backend
-  namespace: networking-lab
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: backend
-  template:
-    metadata:
-      labels:
-        app: backend
-    spec:
-      containers:
-        - name: echo
-          image: kicbase/echo-server:1.0
-          ports:
-            - name: http
-              containerPort: 8080
-~~~
-
-Apply করো:
-
-~~~bash
-kubectl apply -f backend.yaml
+```bash
+kubectl create namespace networking-lab
+kubectl create deployment backend --image=kicbase/echo-server:1.0 -n networking-lab
+kubectl scale deployment/backend --replicas=2 -n networking-lab
 kubectl rollout status deployment/backend -n networking-lab
 kubectl get pods -n networking-lab -o wide --show-labels
-~~~
+```
 
-দুটি Pod-এর label-এ `app=backend` আছে কি না দেখো। Pod-এর IP ও Node-ও লক্ষ্য করো। এই lab-এর বাকি command-এ namespace স্পষ্টভাবে দেওয়া হয়েছে, যাতে অন্য namespace-এর একই নামের resource-এ ভুল করে কাজ না হয়।
+দুটি Pod-এর label লক্ষ্য করো। Deployment-এর Pod template-এ `app=backend` label রয়েছে।
 
-## 3. Service তৈরি করো
+## 3. Service তৈরি
 
-`backend-service.yaml` নামে save করো:
-
-~~~yaml
+```yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -86,175 +51,99 @@ spec:
       port: 80
       targetPort: 8080
       protocol: TCP
-~~~
+```
 
-Apply করে inspect করো:
+Manifest-টি `backend-service.yaml` নামে save করে apply করো:
 
-~~~bash
+```bash
 kubectl apply -f backend-service.yaml
 kubectl get service backend -n networking-lab
 kubectl describe service backend -n networking-lab
-~~~
+```
 
-Service port 80, কিন্তু Pod-এর targetPort 8080। Service-এর ClusterIP লক্ষ্য করো। Pod-এর IP-র সঙ্গে এটি এক হবে না।
+Service port 80, কিন্তু Pod-এর targetPort 8080। ClusterIP-টি Pod IP থেকে আলাদা হবে।
 
 ## 4. EndpointSlice inspect করো
 
-Service কোন backend Pod-কে traffic পাঠাতে পারে, সেটি EndpointSlice-এ দেখা যায়:
-
-~~~bash
+```bash
 kubectl get endpointslice -n networking-lab
-kubectl get endpointslice -n networking-lab -l kubernetes.io/service-name=backend -o yaml
-~~~
+kubectl get endpointslice -n networking-lab \
+  -l kubernetes.io/service-name=backend -o yaml
+```
 
-EndpointSlice-এর `endpoints.addresses` এবং `conditions.ready` field লক্ষ্য করো। এখানে backend Pod-এর IP দেখতে পাবে। Service-এর selector কোনো Pod-এর label-এর সঙ্গে match না করলে ready endpoint নাও থাকতে পারে।
+`endpoints.addresses` ও `conditions.ready` field লক্ষ্য করো। Service selector কোনো Pod-এর label-এর সঙ্গে match না করলে ready endpoint নাও থাকতে পারে।
 
-## 5. Service DNS দিয়ে request পাঠাও
+## 5. DNS name দিয়ে request পাঠাও
 
-একটি temporary client Pod চালু করো। এটি Service-এর DNS resolve ও HTTP request পাঠাবে:
+একটি temporary client Pod তৈরি করো:
 
-~~~bash
-kubectl run dns-client   --namespace networking-lab   --image=busybox:1.36.1   --restart=Never   --command -- sleep 3600
+```bash
+kubectl run dns-client -n networking-lab \
+  --image=busybox:1.36.1 --restart=Never --command -- sleep 3600
 
-kubectl wait --for=condition=Ready pod/dns-client -n networking-lab --timeout=90s
-~~~
+kubectl wait --for=condition=Ready pod/dns-client \
+  -n networking-lab --timeout=90s
+```
 
-প্রথমে DNS lookup করো:
+DNS lookup:
 
-~~~bash
+```bash
 kubectl exec dns-client -n networking-lab -- nslookup backend
-kubectl exec dns-client -n networking-lab -- nslookup backend.networking-lab.svc.cluster.local
-~~~
+kubectl exec dns-client -n networking-lab -- \
+  nslookup backend.networking-lab.svc.cluster.local
+```
 
-দুটি command-ই Service-এর ClusterIP resolve করার কথা। এবার request পাঠাও:
+তারপর HTTP request:
 
-~~~bash
+```bash
 kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
 kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
 kubectl exec dns-client -n networking-lab -- wget -qO- http://backend
-~~~
+```
 
-Response-এ request serve করা Pod-এর hostname বা request details দেখতে পাবে। প্রতিবার একই Pod response দেবে এমন guarantee নেই। ছোট lab-এ load distribution perfectly even হবে, এমন প্রত্যাশাও করো না।
+Response-এ কোন Pod request serve করেছে তা দেখতে পাবে। প্রতিবার একই Pod response দেবে এমন guarantee নেই।
 
-## 6. Pod replace হলে EndpointSlice কীভাবে বদলায়?
+## 6. Pod replace হলে কী হয়?
 
-বর্তমান Pod name ও IP দেখো:
+বর্তমান Pod ও endpoint list দেখো:
 
-~~~bash
+```bash
 kubectl get pods -n networking-lab -o wide
-kubectl get endpointslice -n networking-lab -l kubernetes.io/service-name=backend
-~~~
+kubectl get endpointslice -n networking-lab \
+  -l kubernetes.io/service-name=backend
+```
 
-একটি backend Pod delete করো। Deployment-এর desired replicas দুই, তাই ReplicaSet replacement Pod তৈরি করবে:
+একটি Backend Pod delete করো:
 
-~~~bash
-POD_TO_DELETE=$(kubectl get pods -n networking-lab -l app=backend -o jsonpath='{.items[0].metadata.name}')
+```bash
+POD_TO_DELETE=$(kubectl get pods -n networking-lab \
+  -l app=backend -o jsonpath='{.items[0].metadata.name}')
+
 kubectl delete pod "$POD_TO_DELETE" -n networking-lab
 kubectl rollout status deployment/backend -n networking-lab
-~~~
+```
 
-আবার Pod ও EndpointSlice দেখো:
+আবার দেখো:
 
-~~~bash
+```bash
 kubectl get pods -n networking-lab -o wide
-kubectl get endpointslice -n networking-lab -l kubernetes.io/service-name=backend -o yaml
-~~~
+kubectl get endpointslice -n networking-lab \
+  -l kubernetes.io/service-name=backend -o yaml
+kubectl get service backend -n networking-lab
+```
 
-নতুন Pod-এর নাম ও IP আগেরটির থেকে আলাদা হতে পারে, কিন্তু Service-এর নাম এবং ClusterIP একই থাকে। EndpointSlice নতুন eligible backend-এর তথ্য প্রকাশ করে। এ কারণেই client-কে Pod IP ধরে রাখতে হয় না।
+নতুন Pod-এর নাম ও IP বদলাতে পারে, কিন্তু Service-এর নাম ও ClusterIP একই থাকে। EndpointSlice নতুন eligible endpoint প্রকাশ করে। Client-কে Pod IP মনে রাখতে হয় না।
 
-## 7. NodePort দিয়ে Service বাইরে থেকে access করো
+## 7. Cleanup
 
-ClusterIP কেবল cluster-এর ভেতর থেকে access করার জন্য। এবার NodePort Service তৈরি করব:
-
-~~~bash
-kubectl expose deployment backend \
-  --name=backend-nodeport \
-  --type=NodePort \
-  --port=80 \
-  --target-port=8080 \
-  -n networking-lab
-
-kubectl get service backend-nodeport -n networking-lab
-~~~
-
-Output-এর `PORT(S)` field-এ `80:3xxxx/TCP` ধরনের একটি NodePort দেখতে পাবে। Minikube-এর service helper দিয়ে URL বের করো। একটি terminal-এ command-টি চালাও:
-
-~~~bash
-minikube service backend-nodeport -n networking-lab --url
-~~~
-
-Command যে URL দেখাবে সেটি copy করো। অন্য terminal-এ request পাঠাও:
-
-~~~bash
-curl "PASTE_THE_URL_PRINTED_BY_MINIKUBE"
-~~~
-
-কিছু driver বা operating system-এ `minikube service --url` command host-side tunnel চালু রেখে দেয়। সে ক্ষেত্রে URL দেখানো terminal খোলা রাখো যতক্ষণ request পরীক্ষা করছ। Linux Docker driver-এ সাধারণত আলাদা tunnel প্রয়োজন হয় না। URL-টি `http://127.0.0.1:...` হতে পারে, তাই শুধু NodePort number অনুমান করে request পাঠিও না।
-
-NodePort দিয়ে access করতে পারলেও এটি hostname/path অনুযায়ী application route করার সুবিধা দেয় না। পরের lab-এ Ingress Controller দিয়ে সেটি করব।
-
-## 8. LoadBalancer Service ও Minikube tunnel (ঐচ্ছিক)
-
-NodePort-এর পাশাপাশি LoadBalancer type-ও পরীক্ষা করা যাক:
-
-~~~bash
-kubectl expose deployment backend \
-  --name=backend-loadbalancer \
-  --type=LoadBalancer \
-  --port=80 \
-  --target-port=8080 \
-  -n networking-lab
-
-kubectl get service backend-loadbalancer -n networking-lab
-~~~
-
-এবার **আলাদা terminal** খুলে tunnel চালু রাখো। এটি local machine-এ route তৈরি করতে পারে এবং administrator permission চাইতে পারে:
-
-~~~bash
-minikube tunnel
-~~~
-
-কিছু Linux setup-এ route তৈরি করতে administrator permission চাইতে পারে। Tunnel process চলতে থাকবে; এটি বন্ধ কোরো না। আগের terminal-এ ফিরে Service-এর external address দেখো:
-
-~~~bash
-kubectl get service backend-loadbalancer -n networking-lab
-~~~
-
-`EXTERNAL-IP` Pending থেকে address-এ পরিবর্তিত হলে request পাঠাও। Address assign হতে কিছু সময় লাগতে পারে, তাই কয়েকবার status check করো:
-
-~~~bash
-LB_IP=$(kubectl get service backend-loadbalancer -n networking-lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-curl "http://$LB_IP"
-~~~
-
-পরীক্ষা শেষ হলে tunnel চালানো terminal-এ `Ctrl+C` চাপো। এরপর namespace cleanup করলে LoadBalancer Service-টিও delete হবে।
-
-NodePort ও LoadBalancer দুটোতেই access path আলাদা, কিন্তু hostname/path অনুযায়ী application route করার সুবিধা Ingress Controller দেয়।
-
-## 9. Cleanup
-
-এই lab-এর namespace মুছে ফেললে এর Deployment, Service, Pod এবং অন্যান্য namespaced resource মুছে যাবে:
-
-~~~bash
+```bash
 kubectl delete namespace networking-lab
-~~~
-
-Namespace `Terminating` থাকলে কিছুক্ষণ অপেক্ষা করো। `minikube tunnel` চালু থাকলে সেটি আলাদা terminal-এ বন্ধ করো।
-
-Namespace `Terminating` থাকলে কিছুক্ষণ অপেক্ষা করো:
-
-~~~bash
-kubectl get namespace networking-lab
-~~~
-
-যদি `minikube service --url` বা `minikube tunnel` আলাদা terminal-এ চালু রেখে থাকো, lab শেষে সেই process-ও `Ctrl+C` দিয়ে বন্ধ করো।
+```
 
 ## নিজেকে যাচাই করো
 
 1. Pod delete করার পরও Service-এর ClusterIP কেন একই থাকল?
-2. Service-এর selector ভুল হলে EndpointSlice-এ কী দেখতে পেতে?
+2. Service selector ভুল হলে EndpointSlice-এ কী দেখতে পেতে?
 3. DNS lookup এবং HTTP request-এর কাজ কীভাবে আলাদা?
-4. Service port 80 এবং targetPort 8080 হলে request কোথায় যায়?
-5. EndpointSlice কেন দরকার, Service কি নিজে Pod-এর IP list স্থায়ীভাবে ধরে রাখে?
-6. `minikube service --url` কেন কিছু environment-এ terminal খোলা রাখতে বলে?
-7. `minikube tunnel` এবং `minikube service --url` কি একই কাজ করে?
+4. Service port 80 ও targetPort 8080 হলে request কোথায় যায়?
+5. EndpointSlice কি packet forward করে?
