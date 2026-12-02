@@ -8,7 +8,7 @@
 
 ধরো, তুমি Go, Python বা JavaScript দিয়ে একটি backend application লিখেছ। তোমার কাছে source code আছে। কিন্তু source code নিজে থেকে network request গ্রহণ করে না। Operating System-কে program execute করতে হয়।
 
-Language অনুযায়ী execution-এর পদ্ধতি আলাদা হতে পারে। Go-এর source code সাধারণত build করে executable তৈরি করা হয়। Python-এর ক্ষেত্রে Python interpreter source code execute করে।
+কোন language-এর program কীভাবে execute হবে, তা language ও তার implementation-এর ওপর নির্ভর করে। Go-এর source code সাধারণত build করে executable তৈরি করা হয়। Python-এর ক্ষেত্রে Python interpreter source code বা bytecode execute করে।
 
 **Program** হলো computer-কে কাজ করানোর নির্দেশনার সমষ্টি। Build করা program-এর executable file সরাসরি চালানো যায়; Python-এর মতো ক্ষেত্রে interpreter source code বা bytecode execute করে। Program execute হলে Operating System তার জন্য একটি **process** তৈরি করে।
 
@@ -63,7 +63,7 @@ Cloud provider-এর virtual machine একটি আলাদা computer envi
 
 ## 5. Container কেন এলো?
 
-Container এই সমস্যার কিছুটা সমাধান দেয়। Container হলো এক বা একাধিক process চালানোর জন্য তৈরি একটি isolated runtime environment। এর সঙ্গে application-এর প্রয়োজনীয় filesystem, dependency এবং network configuration যুক্ত থাকতে পারে, যাতে একই application বিভিন্ন compatible machine-এ আরও consistent ভাবে চালানো যায়। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভিতরে একাধিক process চলতে পারে।
+Container এই সমস্যার কিছুটা সমাধান দেয়। Container হলো এক বা একাধিক process চালানোর জন্য তৈরি একটি isolated runtime environment। এতে application-এর প্রয়োজনীয় filesystem থাকে; container runtime network configuration ও isolation তৈরি করে। ফলে compatible machine-এ একই image থেকে application তুলনামূলকভাবে consistent ভাবে চালানো যায়। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভিতরে একাধিক process চলতে পারে।
 
 Container-কে ছোট আলাদা computer ভাবার দরকার নেই। সাধারণ Linux container host-এর Linux kernel ব্যবহার করে। Linux-এ namespaces process-কে আলাদা view দেয়, আর cgroups resource usage limit ও monitor করতে সাহায্য করে। Container runtime এই isolation ও lifecycle পরিচালনায় সহায়তা করে।
 
