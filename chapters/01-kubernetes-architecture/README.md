@@ -16,7 +16,9 @@
 - কোনো component unavailable হলে cluster-এর কোন capability প্রভাবিত হবে, তা reasoning করতে পারবে।
 - Minikube cluster inspect করে diagram-এর সঙ্গে বাস্তব component মিলিয়ে দেখতে পারবে।
 
-এই chapter-এ architecture-এর mental model তৈরি করব। Pod-এর গঠন ও lifecycle Chapter 02-তে, workload controller Chapter 03-তে, networking Chapter 04-তে এবং scheduling/resource management Chapter 07-তে বিস্তারিত আসবে। API Server, etcd, controller ও reconciliation-এর internal mechanics Chapter 10-তে আরও গভীরভাবে দেখব।
+এই chapter-এ architecture-এর mental model তৈরি করব। তার আগে একটি শব্দ পরিষ্কার করে নিই: **Pod** হলো Kubernetes-এ deploy ও schedule করার সবচেয়ে ছোট unit। একটি Pod-এ সাধারণত একটি application container থাকে, তবে tightly-coupled একাধিক container-ও থাকতে পারে। Kubernetes আলাদা container-কে নয়, Pod-কে Node-এ schedule করে। Pod-এর গঠন ও lifecycle Chapter 02-তে, workload controller Chapter 03-তে, networking Chapter 04-তে এবং scheduling/resource management Chapter 07-তে বিস্তারিত আসবে। API Server, etcd, controller ও reconciliation-এর internal mechanics Chapter 10-তে আরও গভীরভাবে দেখব।
+
+Chapter 00-এর [code থেকে container পর্যন্ত companion lesson](../00-kubernetes-foundation/01-from-code-to-container.md) পড়ে এলে server, process, container এবং orchestration-এর প্রেক্ষাপট মাথায় থাকবে।
 
 ---
 
@@ -71,7 +73,9 @@ flowchart TB
     style CLUSTER fill:#f8fafc,stroke:#64748b
 ```
 
-Diagram-টি architecture-এর logical view। বাস্তবে component-গুলো API Server-এর মাধ্যমে Kubernetes object ও state নিয়ে যোগাযোগ করে। সব component একে অপরকে সরাসরি call করে না। পরের section-গুলোতে এই boundary পরিষ্কার হবে।
+Diagram-টি একটি সাধারণ multi-node architecture-এর logical view, Minikube-এর default local topology নয়। Minikube-এ সাধারণত একটি Node থাকে, যেখানে Control Plane component এবং application workload একই Node-এ থাকতে পারে। অর্থাৎ Control Plane ও Worker Node আলাদা responsibility বোঝায়, সবসময় আলাদা machine নয়।
+
+বাস্তবে component-গুলো Kubernetes API Server-এর মাধ্যমে object ও state নিয়ে যোগাযোগ করে। সব component একে অপরকে সরাসরি call করে না। পরের section-গুলোতে এই boundary পরিষ্কার হবে।
 
 ---
 
@@ -106,7 +110,7 @@ API Server-এর গুরুত্বপূর্ণ দায়িত্ব:
 
 > Kubernetes component-গুলোর মধ্যে API Server হলো shared coordination point। সাধারণ architecture-এ component-গুলো সরাসরি etcd-তে গিয়ে state পরিবর্তন করে না; API Server-এর মাধ্যমে কাজ করে।
 
-API Server request গ্রহণ করলেই application সঙ্গে সঙ্গে চালু হয়ে যায় না। Request persist হওয়ার পর অন্য component তাদের নিজ নিজ দায়িত্ব অনুযায়ী কাজ করে।
+API Server request গ্রহণ করলেই application সঙ্গে সঙ্গে চালু হয়ে যায় না। ধরো, তুমি তিনটি replica-সহ একটি Deployment তৈরি করলে। API Server প্রথমে Deployment object গ্রহণ ও persist করবে। এরপর সংশ্লিষ্ট controller-গুলো API-তে object observe করে প্রয়োজনীয় ReplicaSet ও Pod object তৈরি করবে। Scheduler Pod-গুলোর জন্য Node বেছে নেবে, আর Node-এর kubelet runtime-এর মাধ্যমে container চালাবে। অর্থাৎ API Server request-এর entry point এবং coordination layer, নিজে application চালানোর component নয়।
 
 ### 2.2 etcd: Cluster state-এর persistent store
 
@@ -124,6 +128,8 @@ Architecture-এ API Server etcd-র সঙ্গে কথা বলে। Sche
 
 **কেন etcd গুরুত্বপূর্ণ?** Control Plane-এর জন্য cluster-এর বর্তমান ও কাঙ্ক্ষিত state নির্ভরযোগ্যভাবে সংরক্ষিত থাকা জরুরি। etcd unavailable হলে API Server-এর state read/write operation ব্যাহত হয় এবং Control Plane-এর management capability ক্ষতিগ্রস্ত হয়।
 
+একটি সহজ উদাহরণ: Deployment-এ replica সংখ্যা 3 থেকে 5 করলে সেই কাঙ্ক্ষিত সংখ্যা Kubernetes-এর persistent state-এর অংশ হয়। Control Plane পরে এই state-এর ভিত্তিতেই cluster-কে পাঁচটি replica-র দিকে নিয়ে যাওয়ার চেষ্টা করে।
+
 ### 2.3 kube-scheduler: Pod-এর জন্য উপযুক্ত Node নির্বাচন
 
 **kube-scheduler** এমন Pod খুঁজে দেখে যেগুলো তৈরি হয়েছে কিন্তু এখনো কোনো Node-এ assign হয়নি। এরপর Pod-এর resource request, Node-এর available capacity এবং scheduling constraint বিবেচনা করে উপযুক্ত Node নির্বাচন করে।
@@ -137,20 +143,24 @@ Architecture-এ API Server etcd-র সঙ্গে কথা বলে। Sche
 
 কোনো উপযুক্ত Node না পেলে Pod schedule না-ও হতে পারে। শুধু নতুন Node যোগ করলেই সব scheduling problem সমাধান হয় না; Node-এর label, taint, resource এবং Pod-এর constraint-ও মিলতে হবে।
 
+একটি ছোট scenario: তোমার Deployment-এর তিনটি Pod তৈরি হয়েছে, কিন্তু এখনো কোনো Node-এ assign হয়নি। Scheduler প্রতিটি Pod-এর resource request ও Node-এর capacity/constraint দেখে উপযুক্ত Node নির্বাচন করে। Cluster-এ মাত্র একটি উপযুক্ত Node থাকলে তিনটি Pod-ই সেই Node-এ যেতে পারে, যদি capacity ও অন্য constraint অনুমতি দেয়।
+
 Scheduling-এর scoring, filtering ও resource calculation Chapter 07-তে বিস্তারিত দেখব।
 
 ### 2.4 kube-controller-manager: Desired state-এর সঙ্গে বাস্তব state মেলানোর চেষ্টা
 
 Kubernetes-এ একটিমাত্র universal controller নেই। অনেকগুলো controller আলাদা resource বা responsibility নিয়ে কাজ করে।
 
-**kube-controller-manager** একই process-এর মধ্যে বেশ কিছু built-in controller চালায়। উদাহরণ:
+**kube-controller-manager** সাধারণ self-managed Kubernetes Control Plane-এ একই process-এর মধ্যে বেশ কিছু built-in controller চালায়। উদাহরণ:
 
 - Node controller
 - Job controller
 - Namespace controller
+- Deployment controller
+- ReplicaSet controller
 - অন্যান্য built-in controller
 
-কিছু workload controller, যেমন Deployment/ReplicaSet-সংশ্লিষ্ট controller-ও controller manager-এর control-loop model-এর অংশ।
+Deployment ও ReplicaSet controller-এর দায়িত্ব আলাদা। **Deployment controller** Deployment-এর desired configuration দেখে প্রয়োজনমতো ReplicaSet তৈরি বা update করে। এরপর **ReplicaSet controller** নির্দিষ্ট সংখ্যক Pod বজায় রাখে। এই controller-গুলো API Server-এর মাধ্যমে object observe ও update করে; তারা সরাসরি container চালায় না। Kubernetes distribution ও managed environment অনুযায়ী controller কোথায় চলে বা কীভাবে package করা হয়, তা ভিন্ন হতে পারে।
 
 প্রতিটি controller সাধারণত:
 
@@ -160,6 +170,8 @@ Kubernetes-এ একটিমাত্র universal controller নেই। অ
 4. আবার state observe করে।
 
 এটাই Chapter 00-তে পরিচিত হওয়া reconciliation ধারণার বাস্তব architecture-level উদাহরণ। Controller নিজে container চালায় না; সে API object-এর state পরিবর্তন করে বা অন্য component-কে কাজ করার মতো state তৈরি করে।
+
+একটি concrete উদাহরণ: তুমি Deployment-এ `replicas: 3` লিখেছ। Deployment controller নিশ্চিত করে উপযুক্ত ReplicaSet থাকে, আর ReplicaSet controller চেষ্টা করে তিনটি Pod object বজায় রাখতে। কোনো Pod মুছে গেলে ReplicaSet controller সেটি লক্ষ্য করে replacement Pod তৈরি করবে। এরপর Scheduler নতুন Pod-এর Node নির্বাচন করবে।
 
 Controller ও reconciliation-এর internal behavior Chapter 10-তে গভীরভাবে দেখব।
 
@@ -247,43 +259,55 @@ Networking ও storage-এর বিস্তারিত সংশ্লিষ�
 
 ### Architecture flow
 
+এবার আগের তিন-replica Deployment উদাহরণটি component অনুযায়ী দেখি। এখানে Deployment controller এবং ReplicaSet controller আলাদা ধাপে কাজ করে। Diagram-টি high-level flow; বাস্তবে controller-গুলো watch/event-এর মাধ্যমে object observe করে এবং কাজগুলো asynchronous ভাবে চলে।
+
 ```mermaid
 sequenceDiagram
     participant U as kubectl / Developer
     participant API as API Server
     participant E as etcd
-    participant C as Controller
+    participant DC as Deployment Controller
+    participant RC as ReplicaSet Controller
     participant S as Scheduler
     participant K as kubelet
     participant R as Container Runtime
 
-    U->>API: Submit workload configuration
+    U->>API: Create Deployment (replicas: 3)
     API->>API: Authenticate, authorize, admission, validate
-    API->>E: Persist accepted API objects
+    API->>E: Persist Deployment object
     E-->>API: Confirm persistence
     API-->>U: Return API response
 
-    Note over C,API: Controller observes relevant objects
-    C->>API: Create or update dependent Pod objects
+    Note over DC,API: Deployment Controller observes Deployment
+    DC->>API: Create or update ReplicaSet
+    API->>E: Persist ReplicaSet object
+
+    Note over RC,API: ReplicaSet Controller observes ReplicaSet
+    RC->>API: Create 3 Pod objects
     API->>E: Persist Pod objects
 
     Note over S,API: Scheduler observes unscheduled Pods
-    S->>API: Select and bind a suitable Node
+    S->>API: Bind each Pod to a suitable Node
+    API->>E: Persist Pod-to-Node assignment
 
-    Note over K,API: kubelet observes Pods assigned to its Node
-    K->>R: Ask runtime to create/start containers
-    R-->>K: Container runtime status
-    K->>API: Report Pod/Node status
+    Note over K,R: kubelet on the selected Node
+    K->>API: Observe assigned Pod specification
+    K->>R: Create and start containers
+    R-->>K: Container status
+    K->>API: Report Pod status
     API->>E: Persist updated status
 ```
 
 এই flow-তে কয়েকটি গুরুত্বপূর্ণ boundary আছে:
 
+- Deployment controller-এর কাজ ReplicaSet পরিচালনা করা; ReplicaSet controller-এর কাজ Pod সংখ্যা বজায় রাখা।
+
 1. Developer API Server-এ request পাঠায়; etcd-তে সরাসরি নয়।
 2. API Server accepted object persist করে।
 3. Controller API object observe করে প্রয়োজনীয় dependent object তৈরি বা update করে।
-4. Scheduler unscheduled Pod-এর জন্য Node নির্বাচন করে।
-5. সংশ্লিষ্ট Node-এর kubelet Pod specification দেখে runtime-এর মাধ্যমে container চালায়।
+4. Deployment controller প্রয়োজনমতো ReplicaSet তৈরি বা update করে; ReplicaSet controller desired সংখ্যক Pod object তৈরি ও বজায় রাখে।
+5. Scheduler প্রতিটি unscheduled Pod-এর জন্য Node নির্বাচন করে।
+6. সংশ্লিষ্ট Node-এর kubelet Pod specification দেখে runtime-এর মাধ্যমে container চালায়।
 6. kubelet status API Server-এ report করে।
 
 বাস্তবে এই কাজগুলো asynchronous এবং বারবার ঘটে। একটি component unavailable হলে অন্য component-এর কাজের ওপর তার প্রভাব নির্ভর করে। প্রতিটি ধাপ সঙ্গে সঙ্গে শেষ হবে, এমন guarantee নেই।
@@ -319,6 +343,8 @@ Control Plane workload-এর desired configuration, placement এবং managem
 ### 5.4 Architecture logical; deployment environment অনুযায়ী বদলায়
 
 Self-managed cluster-এ Control Plane component-গুলোর machine, process এবং configuration পরিচালনার দায়িত্ব তোমার হতে পারে। Managed Kubernetes-এ provider Control Plane-এর বড় অংশ পরিচালনা করে; তুমি API ব্যবহার করলেও etcd বা API Server host-এ সরাসরি access নাও পেতে পারো।
+
+Minikube-এ `minikube start` দিয়ে তৈরি default local cluster সাধারণত single-node। এই Node-এ Control Plane component-ও চলে, আবার Pod schedule করে application workload-ও চালানো যায়। তাই Minikube inspect করার সময় `kubectl get nodes`-এ একটি Node দেখলে সেটি architecture diagram-এর Worker Node অনুপস্থিত, এমন নয়। একই Node একাধিক logical role পালন করছে।
 
 অর্থাৎ, logical architecture একই ধরনের হলেও component কোথায় চলে, কে manage করে এবং কোন অংশ inspect করা যায়, তা environment অনুযায়ী বদলায়।
 
