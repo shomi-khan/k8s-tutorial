@@ -76,7 +76,7 @@ Architecture-টি learning-এর জন্য সরল করা। Local Mi
 
 **সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
 
-**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর permission পরীক্ষা করব। এই Lab-এ kubectl auth can-i দিয়ে RBAC authorization পরীক্ষা হবে; echo-server নিজে Kubernetes API call করবে না।
+**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর echo-server নিজে Kubernetes API call করবে না। এই Lab-এ kubectl auth can-i দিয়ে RBAC authorization পরীক্ষা হবে; echo-server নিজে Kubernetes API call করবে না।
 
 ## 8. Mission 6: Request failure diagnose করা
 
