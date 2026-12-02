@@ -217,7 +217,12 @@ Lab-এ যাওয়ার আগে command-এর কয়েকটি notation 
 - `--for=<condition>` ও `--timeout=<time>`: `kubectl wait`-এ কোন condition-এর জন্য অপেক্ষা করবে এবং সর্বোচ্চ কতক্ষণ অপেক্ষা করবে, তা বলে।
 - `--`: `kubectl exec`-এর option শেষ হয়েছে বোঝায়; এর পরের অংশটি container-এর ভিতরে চালানোর command।
 
-Command-এর মূল অংশটি হলো `kubectl <verb> <resource>`। যেমন `get pods` resource দেখায়, `describe pod` বিস্তারিত তথ্য ও Events দেখায়, আর `apply` manifest-এর desired configuration API Server-এ পাঠায়। Flag command-কে অতিরিক্ত নির্দেশ দেয়.
+Command-এর মূল কাঠামো হলো `kubectl <verb> <resource>`:
+
+- **`get pods`**: Pod-এর তালিকা দেখায়।
+- **`describe pod`**: নির্দিষ্ট Pod-এর বিস্তারিত তথ্য ও Events দেখায়।
+- **`apply`**: manifest-এর desired configuration API Server-এ পাঠায়।
+- **Flag**: command-কে অতিরিক্ত নির্দেশ দেয়, যেমন কোন Namespace বা output format ব্যবহার হবে।
 
 [Lab 01: ByteBistro-এর প্রথম Kubernetes workload](labs/01-first-workload.md)
 
