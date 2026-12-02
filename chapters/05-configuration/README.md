@@ -4,7 +4,7 @@
 
 ByteBistro এখন Kubernetes-এ চলছে। Frontend Service দিয়ে Backend-এ request পাঠাতে পারছে। এবার নতুন release এল। Development environment-এ Backend-এর database address এক রকম, staging-এ আরেক রকম, production-এ অন্য রকম।
 
-প্রতিটি environment-এর জন্য আলাদা image বানাতে চাই না। আবার database password application image বা Git repository-তে রাখাও নিরাপদ নয়।
+প্রতিটি environment-এর জন্য আলাদা Container Image build করতে চাই না। আবার database password application image বা Git repository-তে রাখাও নিরাপদ নয়।
 
 তাহলে একই application image-কে environment অনুযায়ী আলাদা configuration কীভাবে দেব?
 
@@ -98,7 +98,7 @@ Secret-এর value Git repository-তে commit কোরো না। Manifest
 
 ## 4. Pod-এ configuration পৌঁছায় কীভাবে?
 
-ConfigMap বা Secret নিজে application-এর environment পরিবর্তন করে না। Pod specification-এ reference করলে kubelet container তৈরি করার সময় সেই value সরবরাহ করে।
+ConfigMap বা Secret তৈরি করলেই চলমান application-এর configuration বদলে যায় না। Pod specification-এ reference করলে kubelet container তৈরি করার সময় নির্দিষ্ট value environment variable বা mounted file হিসেবে সরবরাহ করে।
 
 ### Environment variable হিসেবে
 
