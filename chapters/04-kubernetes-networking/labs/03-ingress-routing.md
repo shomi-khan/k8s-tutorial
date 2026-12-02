@@ -36,13 +36,7 @@ Context `ingress-lab` এবং Node `Ready` হতে হবে।
 kubectl get namespace bytebistro
 ~~~
 
-Namespace পাওয়া গেলে তবেই এর resource inspect করো:
-
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount,ingress,role,rolebinding,endpointslices -n bytebistro
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। যদি নিশ্চিত হও Namespace-টি শুধু আগের এই Lab-এর leftover resource ধারণ করছে, তাহলে:
+Namespace পাওয়া গেলে থামো। এটি আগের এই Lab-এর leftover কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না। যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ~~~bash
 kubectl delete namespace bytebistro
