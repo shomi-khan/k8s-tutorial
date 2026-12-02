@@ -105,9 +105,9 @@ spec:
       serviceAccountName: backend-identity
       containers:
         - name: backend
-          image: kicbase/echo-server:1.0
+          image: traefik/whoami:v1.11.0
           ports:
-            - containerPort: 8080
+            - containerPort: 80
           env:
             - name: APP_ENV
               valueFrom:
@@ -121,11 +121,11 @@ spec:
                   key: DATABASE_PASSWORD
           readinessProbe:
             tcpSocket:
-              port: 8080
+              port: 80
             periodSeconds: 5
           livenessProbe:
             tcpSocket:
-              port: 8080
+              port: 80
             initialDelaySeconds: 10
             periodSeconds: 10
           resources:
@@ -146,7 +146,7 @@ spec:
     app: backend
   ports:
     - port: 80
-      targetPort: 8080
+      targetPort: 80
 ```
 
 ```bash
@@ -156,7 +156,7 @@ kubectl get pods,services -n bytebistro
 kubectl get endpointslices -n bytebistro
 ```
 
-এই echo-server database connection তৈরি করে না এবং environment variable ব্যবহার করে business logic চালায় না। এখানে ConfigMap/Secret Pod-এ inject হওয়া ও Service-এর stable address শেখানো হচ্ছে।
+এই whoami server database connection তৈরি করে না এবং environment variable ব্যবহার করে business logic চালায় না। এখানে ConfigMap/Secret Pod-এ inject হওয়া ও Service-এর stable address শেখানো হচ্ছে।
 
 ## Mission 3: Frontend আলাদা workload হিসেবে চালাও
 
@@ -183,8 +183,8 @@ spec:
         app: frontend
     spec:
       containers:
-        - name: nginx
-          image: nginx:1.27
+        - name: whoami
+          image: traefik/whoami:v1.11.0
           ports:
             - containerPort: 80
           readinessProbe:
@@ -223,7 +223,7 @@ kubectl rollout status deployment/frontend -n bytebistro --timeout=120s
 kubectl get pods,services -n bytebistro
 ```
 
-Frontend হলো default NGINX static page। এটি নিজে Backend API call করে না; পরের Ingress test-এ `/` ও `/api` path আলাদাভাবে route হচ্ছে কি না যাচাই করবে।
+Frontend হলো whoami request-information response। এটি নিজে Backend API call করে না; পরের Ingress test-এ `/` ও `/api` path আলাদাভাবে route হচ্ছে কি না যাচাই করবে।
 
 ## Mission 4: Pod replace হলেও data রাখো
 
@@ -402,7 +402,7 @@ kubectl auth can-i get secrets -n bytebistro \
   --as=system:serviceaccount:bytebistro:backend-identity
 ```
 
-প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। `kubectl auth can-i --as` impersonation দিয়ে RBAC authorization পরীক্ষা করে; এটি Backend process থেকে বাস্তব API request নয়। এখানে `get secrets` no মানে ServiceAccount Kubernetes API দিয়ে Secret resource read করতে পারে না। কিন্তু Backend Pod-এর environment-এ `DATABASE_PASSWORD` Secret থেকে explicitly inject করা হয়েছে, তাই application process সেই নির্দিষ্ট value ব্যবহার করতে পারে। API permission না থাকা আর Pod specification দিয়ে Secret inject না করা এক বিষয় নয়। এই lab-এ `automountServiceAccountToken: false`, কারণ echo-server Kubernetes API ব্যবহার করে না। Production-এ application API access প্রয়োজন হলেই কেবল প্রয়োজনীয় permission ও projected token configure করবে।
+প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। `kubectl auth can-i --as` impersonation দিয়ে RBAC authorization পরীক্ষা করে; এটি Backend process থেকে বাস্তব API request নয়। এখানে `get secrets` no মানে ServiceAccount Kubernetes API দিয়ে Secret resource read করতে পারে না। কিন্তু Backend Pod-এর environment-এ `DATABASE_PASSWORD` Secret থেকে explicitly inject করা হয়েছে, তাই application process সেই নির্দিষ্ট value ব্যবহার করতে পারে। API permission না থাকা আর Pod specification দিয়ে Secret inject না করা এক বিষয় নয়। এই lab-এ `automountServiceAccountToken: false`, কারণ whoami server Kubernetes API ব্যবহার করে না। Production-এ application API access প্রয়োজন হলেই কেবল প্রয়োজনীয় permission ও projected token configure করবে।
 
 ## Mission 7: Running Pod থাকা সত্ত্বেও request ব্যর্থ হলে diagnose করো
 
