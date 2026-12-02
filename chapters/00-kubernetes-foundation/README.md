@@ -45,7 +45,7 @@ Virtual Machine (VM) হলো software দিয়ে তৈরি একটি �
 
 ### ঘটনা ১: Server ধীর হয়ে যাচ্ছে
 
-একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য resource bottleneck হতে পারে। ফলে response ধীর হয়, request timeout হয়, কখনো application process crash করে।
+একই সময়ে অনেক request এলে CPU, memory, database connection বা অন্য resource bottleneck হতে পারে। Backend যখন Database-এ কাজ করতে চায়, তখন তাকে connection ব্যবহার করতে হয়; connection সীমিত বা ধীর হলে request অপেক্ষা করতে পারে। নির্দিষ্ট সময়ের মধ্যে response না এলে client timeout দেখাতে পারে। ফলে response ধীর হয়, request timeout হয়, কখনো application process crash করে।
 
 একটি উপায় হলো আরও CPU ও memory-সহ বড় machine নেওয়া। একে **Vertical Scaling** বা **Scale Up** বলে।
 
