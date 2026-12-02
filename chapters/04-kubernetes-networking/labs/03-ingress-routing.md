@@ -4,7 +4,7 @@
 
 এই lab-এ একাধিক application-এর জন্য একটি shared HTTP entry point তৈরি করব। Traefik Ingress Controller host ও path দেখে request route করবে। আলাদা Minikube profile ব্যবহার করব, যাতে default cluster-এর cluster-level addon configuration পরিবর্তন না হয়।
 
-> **Safety:** এই lab শুধু `ingress-lab` Minikube profile-এ কাজ করবে। Profile-টি আলাদা cluster; cleanup-এ সেটিই delete হবে। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন হতে পারে। তোমার Minikube version-এ addon documentation যাচাই করো।
+> **Safety:** এই lab শুধু `ingress-lab` Minikube profile-এ কাজ করবে। Profile-টি আলাদা cluster; cleanup-এ সেটিই delete হবে। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। এটি third-party addon; Minikube maintainers এটি maintain বা verify করে না। [Official addon instructions](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/) দেখে version ও behavior যাচাই করো।
 
 ## 1. Isolated profile তৈরি করো
 
