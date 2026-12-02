@@ -4,7 +4,7 @@
 
 ByteBistro এখন Kubernetes-এ চলছে। Frontend Service দিয়ে Backend-এ request পাঠাতে পারছে। এবার নতুন release এল। Development environment-এ Backend-এর database address এক রকম, staging-এ আরেক রকম, production-এ অন্য রকম।
 
-প্রতিটি environment-এর জন্য আলাদা Container Image build করতে চাই না। আবার database password application image বা Git repository-তে রাখাও নিরাপদ নয়।
+প্রতিটি environment-এর জন্য আলাদা Container Image তৈরি করতে চাই না। আবার database password application image বা Git repository-তে রাখাও নিরাপদ নয়।
 
 তাহলে একই application image-কে environment অনুযায়ী আলাদা configuration কীভাবে দেব?
 
@@ -12,7 +12,7 @@ Kubernetes-এ এর জন্য **ConfigMap** এবং **Secret** আছে�
 
 ## 1. Application configuration image থেকে আলাদা কেন?
 
-একটি application-এর code বা binary সাধারণত সব environment-এ একই থাকতে পারে। কিন্তু application কোন database-এ connect করবে, কতটা detail log করবে, কোন feature চালু থাকবে, এসব environment অনুযায়ী বদলাতে পারে।
+একটি application-এর code বা binary সাধারণত সব environment-এ একই রাখা যায়। কিন্তু কোন database-এ connect করবে, কত বিস্তারিত log করবে বা কোন feature চালু থাকবে, এসব setting environment অনুযায়ী বদলাতে পারে।
 
 যেমন:
 
@@ -23,13 +23,13 @@ Kubernetes-এ এর জন্য **ConfigMap** এবং **Secret** আছে�
 | `DATABASE_HOST` | local database | production database |
 | `DATABASE_PASSWORD` | dummy password | production credential |
 
-এই value-গুলো code-এর মধ্যে hard-code করলে environment বদলানোর জন্য code edit বা rebuild করতে হতে পারে। Configuration আলাদা রাখলে একই image বিভিন্ন environment-এ deploy করা যায়।
+এই value-গুলো code-এর মধ্যে hard-code করলে environment বদলানোর সময় code edit করে আবার build করতে হতে পারে। Configuration আলাদা রাখলে একই image বিভিন্ন environment-এ ব্যবহার করা যায়।
 
 Configuration-এর সব value কিন্তু একই ধরনের নয়। Log level বা database hostname sensitive নয়; password বা API token sensitive। এই পার্থক্য থেকেই ConfigMap ও Secret-এর প্রয়োজন।
 
 ## 2. ConfigMap: sensitive নয় এমন configuration
 
-**ConfigMap** হলো Kubernetes API resource, যেখানে non-sensitive configuration key-value আকারে রাখা যায়। যেমন:
+**ConfigMap** হলো Kubernetes API resource। এতে password বা token-এর মতো sensitive নয়, এমন configuration key-value আকারে রাখা যায়। যেমন:
 
 ~~~yaml
 apiVersion: v1
@@ -66,7 +66,7 @@ Environment variable application process শুরু হওয়ার সময় 
 
 ## 3. Secret: sensitive configuration
 
-Password, API token বা private key-এর মতো data-এর জন্য Kubernetes **Secret** resource দেয়।
+Password, API token এবং private key-এর মতো sensitive data রাখার জন্য Kubernetes **Secret** resource দেয়।
 
 ~~~yaml
 apiVersion: v1
@@ -84,7 +84,7 @@ stringData:
 
 কিন্তু **Base64 encryption নয়**। এটি reversible encoding; যার কাছে encoded value আছে, সে সহজেই original value বের করতে পারে। তাই Base64 দেখে Secret নিরাপদ মনে করা যাবে না।
 
-Secret একটি Kubernetes resource, পূর্ণাঙ্গ secret-management system নয়। Secret তৈরি করলেই data স্বয়ংক্রিয়ভাবে encrypted হয়ে যায় না বা কে পড়তে পারবে তা সীমিত হয়ে যায় না।
+Secret Kubernetes-এর একটি resource, কিন্তু এটি পূর্ণাঙ্গ secret-management system নয়। Secret তৈরি করলেই data স্বয়ংক্রিয়ভাবে encrypted হয় না। কে Secret পড়তে পারবে, সেটিও নিজে থেকে সীমিত হয়ে যায় না।
 
 ### Production-এ Secret নিরাপদ রাখতে কী দরকার?
 
@@ -98,7 +98,7 @@ Secret-এর value Git repository-তে commit কোরো না। Manifest
 
 ## 4. Pod-এ configuration পৌঁছায় কীভাবে?
 
-ConfigMap বা Secret তৈরি করলেই চলমান application-এর configuration বদলে যায় না। Pod specification-এ reference করলে kubelet container তৈরি করার সময় নির্দিষ্ট value environment variable বা mounted file হিসেবে সরবরাহ করে।
+ConfigMap বা Secret তৈরি করলেই চলমান application নতুন configuration পেয়ে যায় না। Pod specification-এ এগুলো reference করলে kubelet container তৈরি করার সময় নির্দিষ্ট value environment variable অথবা mounted file হিসেবে সরবরাহ করে।
 
 ### Environment variable হিসেবে
 
@@ -141,9 +141,9 @@ Secret-ও volume হিসেবে mount করা যায়। এতে cred
 
 ## 5. Configuration update করলে কী হয়?
 
-এখানে একটি গুরুত্বপূর্ণ পার্থক্য আছে। ConfigMap বা Secret update করলেই চলমান process-এর environment variable নিজে থেকে বদলায় না। কারণ container start হওয়ার সময় environment variable তৈরি হয়।
+এখানে একটি গুরুত্বপূর্ণ পার্থক্য আছে। ConfigMap বা Secret update করলেও চলমান process-এর environment variable বদলায় না। Container start হওয়ার সময় process তার environment variable পায়; পরে ConfigMap update হলে সেই value নিজে থেকে পরিবর্তিত হয় না।
 
-Volume হিসেবে mount করা ConfigMap বা Secret file kubelet-এর মাধ্যমে কিছু সময় পরে update হতে পারে। কিন্তু application-কে file আবার read করতে জানতে হবে। Application যদি একবার startup-এ file পড়ে value memory-তে রেখে দেয়, তাহলে file update হলেও application-এর ব্যবহৃত value বদলাবে না।
+Volume হিসেবে mount করা ConfigMap বা Secret-এর file kubelet কিছু সময় পর update করতে পারে। তবে নতুন value ব্যবহার করতে application-কে file আবার read করতে জানতে হবে। Application যদি একবার startup-এ file পড়ে value memory-তে রেখে দেয়, তাহলে file update হলেও application-এর ব্যবহৃত value বদলাবে না।
 
 আর `subPath` দিয়ে ConfigMap বা Secret file mount করলে running container-এ projected file automatic update হয় না।
 
@@ -153,7 +153,7 @@ Volume হিসেবে mount করা ConfigMap বা Secret file kubelet-�
 | Volume mount | Kubelet eventually file update করতে পারে; application-কে file reread করতে হবে |
 | Volume mount with `subPath` | Running container-এ automatic projected update হয় না |
 
-Configuration update-এর পরে application reload করতে পারবে কি না, সেটি application design-এর বিষয়। Kubernetes configuration সরবরাহ করে; application-এর internal state নিজে থেকে reload করে না।
+Configuration update-এর পর application নতুন value reload করতে পারবে কি না, তা application-এর design-এর ওপর নির্ভর করে। Kubernetes configuration সরবরাহ করে, কিন্তু application-এর internal state নিজে থেকে reload করে না।
 
 ## 6. ByteBistro-র সিদ্ধান্ত
 
