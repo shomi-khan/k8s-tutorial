@@ -158,7 +158,7 @@ kubectl get pod pod-explorer -n pod-lab -w
 Output-এর `RESTARTS` column আগের চেয়ে বাড়লে Ctrl+C চাপো। তারপর:
 
 ~~~bash
-kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.containerStatuses[*].restartCount}{"\n"}'
+kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{range .status.containerStatuses[*]}{.name}{": "}{.restartCount}{"\n"}{end}'
 kubectl describe pod pod-explorer -n pod-lab
 ~~~
 
