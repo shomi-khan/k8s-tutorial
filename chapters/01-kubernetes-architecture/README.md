@@ -12,7 +12,7 @@ ByteBistro-র Backend এখন Container Image হিসেবে তৈরি
 - কোনো machine restart হলে application আবার চালু করার দায়িত্বও কাউকে নিতে হচ্ছে।
 - কতগুলো copy চলছে, কোনটি কাজ করছে, সেটি এক জায়গা থেকে বোঝা যাচ্ছে না।
 
-Chapter 00-তে দেখেছ, container application ও dependency package করতে সাহায্য করে। কিন্তু অনেক container পরিচালনার জন্য orchestration দরকার। ByteBistro এবার Kubernetes ব্যবহার করে একটি ছোট workload চালাতে চায়।
+Chapter 00-তে দেখেছ, container application ও dependency package করতে সাহায্য করে। কিন্তু অনেক container পরিচালনার জন্য orchestration দরকার। এবার ByteBistro Kubernetes ব্যবহার করে একটি ছোট workload চালাতে চায়।
 
 ## 1. Kubernetes-কে কী দায়িত্ব দিতে চাই?
 
@@ -20,9 +20,9 @@ Chapter 00-তে দেখেছ, container application ও dependency package 
 
 > “আমাদের menu web application-এর একটি copy চালু রাখো। আমরা যেন একই manifest ব্যবহার করে local test environment-এ workload তৈরি করতে পারি।”
 
-Kubernetes একটি container orchestration platform। আমরা Kubernetes API-তে resource-এর desired configuration জানাই। Cluster-এর বিভিন্ন component সেই configuration বাস্তবায়নের চেষ্টা করে।
+Kubernetes একটি container orchestration platform। এখানে আমরা Kubernetes API-র মাধ্যমে resource-এর কাঙ্ক্ষিত configuration জানাই। Cluster-এর বিভিন্ন component মিলে সেই configuration বাস্তবায়নের চেষ্টা করে।
 
-Kubernetes শুধু container start করার command-এর বিকল্প নয়। এটি workload কোথায় চলবে তা নির্ধারণ, container চালানো, এবং higher-level resource-এর মাধ্যমে replica ও rollout পরিচালনায় সাহায্য করে। সব কাজ একই component করে না; পরের chapter-গুলোতে তাদের দায়িত্ব আলাদা করে দেখব।
+Kubernetes শুধু container চালু করার command-এর বিকল্প নয়। এটি workload কোন Node-এ চলবে তা নির্ধারণ করতে, container চালাতে এবং higher-level resource-এর সাহায্যে replica ও rollout পরিচালনা করতে পারে। এই কাজগুলো Kubernetes-এর আলাদা component ভাগ করে করে। পরের chapter-গুলোতে তাদের দায়িত্ব দেখব।
 
 ## 2. Cluster ও Node কী?
 
@@ -36,7 +36,7 @@ flowchart TD
   N2 --> P2["অন্য workload"]
 ~~~
 
-একটি cluster-এ সাধারণত দুই ধরনের দায়িত্ব থাকে:
+একটি cluster-এ সাধারণত দুটি প্রধান ধরনের দায়িত্ব থাকে:
 
 - **Control Plane:** Cluster-এর অবস্থা পরিচালনা ও সিদ্ধান্ত নেওয়ার component-গুলো এখানে থাকে। যেমন API Server এবং Scheduler।
 - **Worker Node:** Application-এর Pod চালায়। Node-এ kubelet ও Container Runtime-এর মতো component থাকে।
@@ -61,7 +61,7 @@ flowchart TB
   end
 ~~~
 
-এটি একটি conceptual diagram। Control Plane-এর component-গুলো API Server-এর মাধ্যমে cluster state নিয়ে কাজ করে। Worker Node-এর kubelet তার Node-এ চালানোর জন্য নির্ধারিত Pod পরিচালনা করে।
+এটি ধারণা বোঝানোর diagram, সব component-এর সম্পূর্ণ যোগাযোগ দেখায় না। Control Plane-এর component-গুলো API Server-এর মাধ্যমে cluster-এর state নিয়ে কাজ করে। Worker Node-এর kubelet তার Node-এ চালানোর জন্য নির্ধারিত Pod পরিচালনা করে।
 
 Local learning-এর জন্য Minikube ব্যবহার করব। Minikube-এর default setup-এ সাধারণত একটি Node থাকে, এবং সেই Node-ই Control Plane ও workload দুটির দায়িত্ব পালন করতে পারে। Production cluster-এ Control Plane ও Worker Node আলাদা machine-এ রাখা হতে পারে।
 
@@ -69,7 +69,7 @@ Local learning-এর জন্য Minikube ব্যবহার করব। M
 
 Team terminal থেকে resource তৈরি বা inspect করতে চায়। এ কাজের জন্য **kubectl** ব্যবহার করব। এটি Kubernetes API-তে request পাঠানো command-line client।
 
-Cluster-এর **API Server** হলো Kubernetes API-র entry point। kubectl যখন manifest apply করে, তখন API Server-এর কাছে resource create বা update করার request পাঠায়।
+Cluster-এর **API Server** হলো Kubernetes API-তে request পাঠানোর মূল প্রবেশপথ। `kubectl` দিয়ে manifest apply করলে API Server-এর কাছে resource তৈরি বা update করার request যায়।
 
 ~~~mermaid
 flowchart LR
@@ -82,7 +82,7 @@ API Server request গ্রহণ করলেই container নিজে থে
 
 ## 4. Container-কে Kubernetes কীভাবে চালায়?
 
-Kubernetes-এ container-কে সরাসরি deploy করার বদলে **Pod**-এর মধ্যে চালানো হয়। Pod হলো Kubernetes-এর সবচেয়ে ছোট deployable unit। Kubernetes Scheduler Pod-কে Node-এ place করে, container-কে আলাদাভাবে নয়।
+Kubernetes-এ container-কে সরাসরি deploy করা হয় না; container চলে **Pod**-এর মধ্যে। Pod হলো Kubernetes-এর সবচেয়ে ছোট deployable unit। Scheduler container-কে আলাদাভাবে নয়, Pod-কে একটি Node-এ place করে।
 
 সাধারণ application-এর ক্ষেত্রে একটি Pod-এ একটি container থাকে। তবে tightly coupled একাধিক container-ও একই Pod-এ থাকতে পারে। একই Pod-এর container-গুলো network identity ও নির্দিষ্ট shared storage ব্যবহার করতে পারে। কেন এমন দরকার হয় এবং তারা কী share করে, Chapter 02-তে বিস্তারিত দেখব।
 
@@ -93,7 +93,7 @@ flowchart TD
   P --> C["Container: ByteBistro menu web"]
 ~~~
 
-Pod-কে Kubernetes-এর এমন একটি resource unit হিসেবে ভাবো, যার মধ্যে application container চলে এবং যেটিকে Scheduler একটি Node-এ place করে। সাধারণত Pod-এর নিজস্ব cluster-internal IP থাকে। তবে Pod replace হলে IP বদলাতে পারে, তাই application configuration-এ এই IP hard-code করা ঠিক নয়। Service ও Pod networking Chapter 04-তে শিখব।
+Pod-কে এমন একটি resource unit হিসেবে ভাবতে পারো, যার ভেতরে application container চলে এবং Scheduler পুরো Pod-টিকে একটি Node-এ place করে। সাধারণত Pod-এর নিজস্ব cluster-internal IP থাকে। তবে Pod replace হলে IP বদলাতে পারে, তাই application configuration-এ এই IP hard-code করা ঠিক নয়। Service ও Pod networking Chapter 04-তে শিখব।
 
 প্রথমে একটি Pod চালাব। পরে যখন Pod-এর replica maintain, replace বা update করার প্রয়োজন হবে, তখন Deployment-এর মতো higher-level resource শিখব।
 
@@ -109,7 +109,7 @@ Namespace resource organize করতে সাহায্য করে, কি
 
 Chapter 00-এর Lab-এ Docker Engine সম্পর্কে ধারণা পেয়েছ। Minikube ও kubectl install না থাকলে repository root-এর [Learning environment](../../README.md#learning-environment) অংশ অনুসরণ করো। এখানে Minikube local Kubernetes cluster তৈরি করবে। আমরা Docker driver ব্যবহার করব, তাই Minikube Node-টি host-এর Docker Engine-এ container হিসেবে চলবে। কিন্তু Kubernetes-এর Pod container Node-এর ভিতরের Container Runtime দিয়ে চালানো হয়; Docker host-এর container আর Kubernetes Pod-এর container একই layer নয়। Optional inspection lab-এ এই পার্থক্য নিজে দেখতে পারবে।
 
-`kubectl context` হলো cluster-এ connect করার জন্য kubectl-এর ব্যবহৃত configuration-এর নাম। একটি context-এ কোন cluster, কোন user credentials এবং কোন default Namespace ব্যবহার হবে, তা নির্ধারিত থাকে। তাই command চালানোর আগে context যাচাই করা জরুরি; ভুল context থাকলে অজান্তে অন্য cluster পরিবর্তন হয়ে যেতে পারে।
+`kubectl context` হলো kubectl-এর একটি connection profile। এতে কোন cluster-এ connect করবে, কোন user credentials ব্যবহার করবে এবং default হিসেবে কোন Namespace ধরবে, তা নির্ধারিত থাকে। তাই command চালানোর আগে context যাচাই করা জরুরি; ভুল context থাকলে অজান্তে অন্য cluster পরিবর্তন হয়ে যেতে পারে।
 
 ~~~bash
 minikube start --driver=docker
@@ -121,7 +121,7 @@ kubectl get nodes
 - `kubectl config current-context` দেখায় kubectl বর্তমানে কোন cluster context ব্যবহার করছে।
 - `kubectl get nodes` cluster-এর Node ও readiness দেখায়।
 
-এই tutorial-এ context-এর নাম `minikube` এবং Node-এর status `Ready` থাকা দরকার। অন্য context দেখালে থামো, তারপর সঠিক context নির্বাচন করো। `Ready` মানে Node Kubernetes-এর কাছে workload চালানোর উপযোগী। তবে এর অর্থ এই নয় যে Node-এ চলা প্রতিটি application-ও healthy।
+এই tutorial-এ current context-এর নাম `minikube` এবং Node-এর status `Ready` থাকা দরকার। অন্য context দেখালে থামো এবং সঠিক context নির্বাচন করো। `Ready` মানে Kubernetes-এর দৃষ্টিতে Node workload চালানোর জন্য প্রস্তুত। তবে Node-এ চলা প্রতিটি application-ও healthy, এমন নিশ্চয়তা এর অর্থ নয়।
 
 ## 7. ByteBistro-র প্রথম workload
 
@@ -149,7 +149,7 @@ spec:
           containerPort: 80
 ~~~
 
-এই YAML-এ দুটি Kubernetes object আছে। `---` দিয়ে object দুটিকে আলাদা করা হয়েছে।
+এই YAML file-এ দুটি Kubernetes object আছে। `---` চিহ্ন দিয়ে object দুটিকে আলাদা করা হয়েছে।
 
 প্রথম object Namespace তৈরি করে। দ্বিতীয় object একটি Pod তৈরি করে। Pod-এর manifest-এ:
 
@@ -160,7 +160,7 @@ spec:
 - `containers`-এ কোন image থেকে container চালাতে হবে তা বলা হয়।
 - `containerPort: 80` manifest-এ জানায় যে container-এর application port 80 ব্যবহার করার কথা। এটি application-কে port 80-এ listen করায় না; application-এর নিজের configuration-এই listening port নির্ধারিত হয়। এই field নিজে থেকে host বা Internet-এ port খুলে দেয় না। পরে Service-এর `targetPort` দিয়ে Pod-এর application port-এ traffic পাঠানোর বিষয়টি Chapter 04-তে শিখব।
 
-এই manifest-এ সরাসরি Pod তৈরি করা হচ্ছে, Deployment নয়। তাই Pod object delete করলে Kubernetes নিজে থেকে নতুন Pod object তৈরি করবে না। Pod-এর container process crash করলে kubelet Pod-এর restart policy অনুযায়ী container আবার চালানোর চেষ্টা করতে পারে, কিন্তু সেটি নতুন Pod তৈরি করার সমান নয়। Deployment কীভাবে Pod-এর সংখ্যা বজায় রাখে, Chapter 03-তে শিখব।
+এই manifest-এ সরাসরি একটি Pod তৈরি করছি, Deployment নয়। তাই Pod object delete করলে Kubernetes নিজে থেকে replacement Pod তৈরি করবে না। তবে Pod-এর ভেতরের container process crash করলে kubelet Pod-এর restart policy অনুযায়ী container-টি আবার চালানোর চেষ্টা করতে পারে। Container restart আর নতুন Pod তৈরি হওয়া এক ঘটনা নয়। Deployment কীভাবে Pod-এর replica সংখ্যা বজায় রাখে, Chapter 03-তে শিখব।
 
 File-টি `bytebistro-first-pod.yaml` নামে save করে Lab 01 অনুসরণ করো।
 
@@ -187,7 +187,7 @@ sequenceDiagram
   Node->>API: Report Pod status
 ~~~
 
-এটি simplified flow। বাস্তবে Scheduler ও kubelet API Server-এর resource watch করে; API Server cluster state সংরক্ষণের workflow পরিচালনা করে। Container image download, container start এবং Pod status update হতে কিছু সময় লাগতে পারে। Chapter 10-এ Control Plane-এর component-গুলোর কাজ একসঙ্গে খুলে দেখব।
+এটি একটি simplified flow। বাস্তবে Scheduler ও kubelet API Server-এর resource watch করে। API Server cluster state সংরক্ষণের প্রক্রিয়ার সঙ্গে সমন্বয় করে। Container image download, container start এবং Pod status update হতে কিছু সময় লাগতে পারে। Chapter 10-এ Control Plane-এর component-গুলোর কাজ একসঙ্গে খুলে দেখব।
 
 ## 9. Lab 01: প্রথম workload deploy করো
 
