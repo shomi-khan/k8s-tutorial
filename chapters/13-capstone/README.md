@@ -1,94 +1,112 @@
-# Chapter 13: ByteBistro Capstone
+# Chapter 13: ByteBistro-র Release Day: Capstone
 
 [← Tutorial home](../../README.md) · [← Chapter 12: Production](../12-production/README.md)
 
-এতক্ষণে ByteBistro-র application চালানো, Pod lifecycle, Deployment, networking, configuration, storage, scheduling, health check, security এবং production reliability-এর মৌলিক ধারণা শিখেছ। এবার আলাদা আলাদা concept একত্রে ব্যবহার করব।
+## Incident: নতুন release-এর পর ByteBistro-তে order নেওয়া যাচ্ছে না
 
-এই capstone একটি learning environment, production-ready commerce platform নয়। Database, payment gateway, real credential, TLS certificate authority বা cloud infrastructure থাকবে না। লক্ষ্য হলো Kubernetes resource-গুলোর সম্পর্ক ও operational behavior বোঝা।
+ByteBistro নতুন release দিতে যাচ্ছে। Frontend customer-এর request নেবে, Backend menu ও order API চালাবে। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
 
-## 1. Architecture
+- Frontend কীভাবে Backend খুঁজে পাবে, যখন Pod IP বদলে যেতে পারে?
+- Application configuration কীভাবে image rebuild না করে বদলানো যাবে?
+- Backend Pod replace হলেও order-related file data কীভাবে থাকবে?
+- Application healthy না হলে traffic কীভাবে থামবে?
+- কে Kubernetes API-তে কী করতে পারবে?
+- Request route না হলে কোন evidence দিয়ে কারণ খুঁজবে?
 
-আমাদের stack:
-- **Frontend:** NGINX web workload।
-- **Backend:** HTTP echo workload, যাতে request route হওয়া বোঝা যায়।
-- **Configuration:** ConfigMap।
-- **Credential example:** dummy Secret, কোনো real password নয়।
-- **Persistent data:** একটি PVC ও file-writer Pod, যা storage lifecycle দেখায়।
-- **Networking:** Frontend ও Backend-এর ClusterIP Service।
-- **External entry:** Ingress Controller ও Ingress resource।
-- **Health:** readiness/liveness probe।
-- **Security:** dedicated ServiceAccount ও namespace-scoped RBAC।
+আগের chapter-গুলোতে প্রতিটি সমস্যার আলাদা সমাধান শিখেছ। এবার ByteBistro-র release day-তে সেগুলো একসঙ্গে প্রয়োগ করবে।
 
-```mermaid
+এই capstone learning environment, production-ready commerce platform নয়। এখানে real database, payment gateway, real credential, trusted TLS certificate authority বা cloud infrastructure থাকবে না।
+
+## 1. Release plan: সমস্যা থেকে সমাধান
+
+| ByteBistro-র প্রয়োজন | যে failure এড়াতে চাই | Kubernetes সমাধান |
+|---|---|---|
+| Frontend-কে Backend খুঁজে পেতে হবে | Pod IP বদলালে connection ভেঙে যায় | ClusterIP Service ও Ingress |
+| Replica-র configuration একই হতে হবে | Image rebuild বা manual edit | ConfigMap ও Secret |
+| Pod replacement-এর পর data রাখতে হবে | Container filesystem হারিয়ে যায় | PVC |
+| Unhealthy Pod-এ traffic যাওয়া যাবে না | Process চলছে, কিন্তু application প্রস্তুত নয় | Readiness/Liveness Probe |
+| API access সীমিত করতে হবে | Application অপ্রয়োজনীয় privilege পায় | ServiceAccount ও RBAC |
+| Failure-এর কারণ জানতে হবে | অনুমান করে debugging | Events, EndpointSlice ও logs |
+
+## 2. Target architecture
+
+~~~mermaid
 flowchart TD
-  U["Browser / curl"] --> IC["Ingress Controller"]
-  IC --> F["Frontend Service"]
-  IC --> B["Backend Service"]
-  F --> FP["Frontend Deployment Pods"]
-  B --> BP["Backend Deployment Pods"]
+  U["Customer / curl"] --> IC["Ingress Controller"]
+  IC --> FS["Frontend Service"]
+  IC --> BS["Backend Service"]
+  FS --> FP["Frontend Pods"]
+  BS --> BP["Backend Pods"]
   BP --> CM["ConfigMap"]
   BP --> SEC["Secret"]
-  DATA["Data writer Pod"] --> PVC["PersistentVolumeClaim"]
+  DATA["Data-writer Pod"] --> PVC["PersistentVolumeClaim"]
   PVC --> PV["PersistentVolume"]
-```
+  SA["ServiceAccount + RBAC"] -.-> BP
+~~~
 
-## 2. Capstone deliverables
+Architecture-টি learning-এর জন্য সরল করা। Real application-এ database, message broker, payment provider, secret manager, monitoring ও backup system আলাদা service হতে পারে।
 
-Capstone শেষ হলে তোমার কাছে থাকবে:
-- একটি Namespace-এ deploy করা application stack।
-- দুইটি Deployment ও তাদের Service।
-- ConfigMap ও dummy Secret reference।
-- PVC-backed data persistence demonstration।
-- Readiness ও liveness probe।
-- Ingress rule।
-- Least-privilege ServiceAccount/Role/RoleBinding।
-- Troubleshooting evidence ও short architecture explanation।
+## 3. Mission 1: Frontend ও Backend আলাদা workload
 
-## 3. Build sequence
+**সমস্যা:** Frontend ও Backend একই container-এ রাখলে আলাদাভাবে scale বা release করা কঠিন হবে।
 
-একবারে সব manifest apply না করে নিচের order-এ এগোও:
+**সমাধান:** আলাদা Deployment তৈরি করব। প্রতিটি Deployment নিজের Pod replica maintain করবে।
 
-1. Minikube context ও Ingress Controller যাচাই।
-2. Namespace, ConfigMap, Secret ও ServiceAccount।
-3. Backend Deployment ও Service।
-4. Frontend Deployment ও Service।
-5. PVC ও data-writer Pod।
-6. Ingress Resource।
-7. RBAC permission verify।
-8. Request path test।
-9. Failure experiment ও diagnosis।
-10. Cleanup।
+## 4. Mission 2: Pod IP বদলালেও service discovery
 
-## 4. Lab 13: ByteBistro deploy ও troubleshoot
+**সমস্যা:** Backend Pod delete/recreate হলে নতুন Pod-এর IP বদলাতে পারে। Frontend যদি পুরোনো Pod IP hard-code করে, request ব্যর্থ হবে।
 
-[Lab 13: Full stack capstone](labs/13-bytebistro-capstone.md)
+**সমাধান:** Backend-এর সামনে ClusterIP Service থাকবে। Ingress Controller host/path rule দিয়ে Frontend বা Backend Service-এ request পাঠাবে।
 
-Lab-এ step-by-step manifest তৈরি করবে, deploy করবে, request route করবে, Pod replacement ও PVC persistence পরীক্ষা করবে, এবং controlled selector failure diagnose করবে।
+## 5. Mission 3: Configuration ও credential আলাদা রাখা
 
-## 5. Architecture review questions
+**সমস্যা:** Environment-specific configuration image-এর মধ্যে bake করলে প্রতিটি environment-এর জন্য image rebuild করতে হয়। Credential image-এ রাখলে leak-এর ঝুঁকি থাকে।
 
-1. Frontend কেন Backend Pod IP hard-code করে না?
-2. Ingress Resource এবং Controller-এর কাজ কীভাবে আলাদা?
-3. ConfigMap ও Secret-এর value কীভাবে Pod-এ পৌঁছায়?
-4. Backend Pod replace হলে Service কীভাবে নতুন endpoint পায়?
-5. PVC কেন Deployment-এর container filesystem থেকে আলাদা?
-6. Readiness failure হলে Service traffic behavior কী?
-7. ServiceAccount-কে cluster-admin না দিয়ে Role দেওয়া হলো কেন?
-8. একটি Node failure হলে এই single-node lab environment-এর কী সীমাবদ্ধতা?
-9. Real production-এ কোন componentগুলো external managed service হবে?
-10. কোন data backup, monitoring ও recovery strategy এখনো অনুপস্থিত?
+**সমাধান:** ConfigMap দিয়ে non-sensitive configuration এবং dummy Secret দিয়ে secret delivery demonstrate করব। Lab-এর Secret-এ কোনো real credential ব্যবহার করবে না।
+
+## 6. Mission 4: Pod replacement-এর পর data রাখা
+
+**সমস্যা:** Container-এর writable filesystem Pod replacement-এর সঙ্গে হারিয়ে যেতে পারে।
+
+**সমাধান:** PVC-backed volume-এ proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। এটি database backup-এর বিকল্প নয়।
+
+## 7. Mission 5: Unhealthy workload ও access control
+
+**সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
+
+**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর permission পরীক্ষা করব।
+
+## 8. Mission 6: Request failure diagnose করা
+
+**সমস্যা:** Backend Service-এর selector ভুল হলে Pod Running থাকলেও Service-এর ready endpoint নাও থাকতে পারে।
+
+**সমাধান:** EndpointSlice ও Events inspect করব, ইচ্ছাকৃত selector mismatch তৈরি করব, তারপর root cause fix করব।
+
+## 9. Lab 13: ByteBistro release deploy ও troubleshoot
+
+[Lab 13: Full-stack capstone](labs/13-bytebistro-capstone.md)
+
+Lab-এ isolated Minikube profile ব্যবহার করে mission-গুলো একে একে সম্পন্ন করবে। প্রতিটি ধাপে আগে failure scenario পড়বে, তারপর resource তৈরি করবে, behavior observe করবে এবং evidence দিয়ে যাচাই করবে।
 
 ## Completion criteria
 
-Capstone complete তখনই, যখন শুধু `kubectl apply` সফল হয়েছে তা নয়, তুমি ব্যাখ্যা করতে পারবে:
-- প্রতিটি resource কেন আছে।
-- কোন controller resource তৈরি বা reconcile করে।
-- Request কোথা দিয়ে Pod-এ পৌঁছায়।
-- Pod replace হলে কোন identity বদলায়, কোনটি থাকে।
-- Configuration/Secret কীভাবে delivered হয়।
-- Failure হলে কোন evidence দিয়ে root cause খুঁজবে।
+Capstone complete তখনই, যখন ব্যাখ্যা করতে পারবে:
+- Frontend কেন Backend Pod IP hard-code করে না।
+- Ingress Resource ও Controller-এর কাজ কীভাবে আলাদা।
+- ConfigMap ও Secret কীভাবে Pod-এ পৌঁছায়।
+- Backend Pod replace হলে Service কীভাবে নতুন endpoint পায়।
+- PVC কেন container filesystem থেকে আলাদা।
+- Readiness failure হলে traffic behavior কী।
+- ServiceAccount-কে cluster-admin না দিয়ে Role দেওয়া কেন ভালো।
+- Selector mismatch হলে কোন evidence root cause দেখায়।
 - Local Minikube demonstration আর production cloud architecture কোথায় আলাদা।
 
-## শেখা চালিয়ে যাও
+## Reflection: ByteBistro কি release-এর জন্য প্রস্তুত?
 
-Kubernetes শেখা এই capstone-এ শেষ নয়। এরপর তুমি Gateway API, StatefulSet, Jobs/CronJobs, NetworkPolicy, Helm, GitOps, policy engines, service mesh, observability stack এবং managed Kubernetes-এর মতো topic গভীরভাবে শিখতে পারো। প্রতিটি নতুন tool শেখার আগে কোন operational problem সেটি সমাধান করছে, সেটি চিহ্নিত করো।
+1. কোন mission-এ কোন Kubernetes concept ব্যবহার করলে?
+2. কোন failure scenario ইচ্ছাকৃতভাবে তৈরি ও diagnose করেছ?
+3. এই capstone-এ কোন production concern এখনো অনুপস্থিত?
+4. Real order database-এর জন্য কী ধরনের backup ও recovery দরকার?
+5. Traffic বাড়লে capacity, autoscaling ও multi-Node availability কীভাবে পরিকল্পনা করবে?
+
+নতুন tool শেখার আগে ByteBistro-র কোন operational problem সেটি সমাধান করছে, তা চিহ্নিত করো।
