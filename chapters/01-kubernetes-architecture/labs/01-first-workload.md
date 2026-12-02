@@ -1,6 +1,10 @@
 # Lab 01: ByteBistro-এর প্রথম Kubernetes workload
 
-এই lab-এ Minikube cluster-এ একটি Namespace ও NGINX Pod তৈরি করব। এরপর Pod status, event ও HTTP response inspect করব।
+## ByteBistro-র সমস্যা
+
+Developer-এর laptop-এ menu web container চলছে, কিন্তু team-এর অন্য engineer-রা একইভাবে environment তৈরি করতে পারছে না। হাতে-কলমে একটি repeatable Kubernetes workload তৈরি করে দেখি, manifest থেকে running Pod পর্যন্ত কী ঘটে।
+
+এই lab-এ Minikube cluster-এ Namespace ও NGINX Pod তৈরি করব। এরপর Pod status, Events ও HTTP response inspect করব।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। Apply/delete করার আগে active context যাচাই করো।
 
