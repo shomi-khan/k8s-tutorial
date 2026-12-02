@@ -1,0 +1,113 @@
+# Lab 10: Deployment Reconciliation ও Watch
+
+[← Chapter 10](../README.md)
+
+## ByteBistro-র incident
+
+Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod object delete করে দেখব কীভাবে ReplicaSet নতুন Pod তৈরি করে। এটি Chapter 02/08-এর container restart থেকে আলাদা: সেখানে Pod object একই থাকে, এখানে নতুন Pod object ও নতুন UID তৈরি হবে.
+
+> **Safety:** সব resource `control-lab` namespace-এ থাকবে। শুধু lab-এর Pod delete করবে।
+
+## 1. Cluster যাচাই
+
+```bash
+kubectl config current-context
+kubectl get nodes
+kubectl get namespace control-lab
+```
+
+Context `minikube` না হলে `kubectl config use-context minikube` করো। `kubectl get nodes` output-এ Node-এর STATUS `Ready` থাকতে হবে.
+
+Namespace `control-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
+
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
+
+```bash
+kubectl delete namespace control-lab
+kubectl wait --for=delete namespace/control-lab --timeout=60s
+```
+
+Namespace না থাকলে পরের ধাপে যাও।
+
+## 2. Deployment apply
+
+```bash
+kubectl create namespace control-lab --dry-run=client -o yaml | kubectl apply -f -
+kubectl create deployment menu-api --image=nginx:1.27 -n control-lab
+kubectl scale deployment/menu-api --replicas=3 -n control-lab
+kubectl rollout status deployment/menu-api -n control-lab --timeout=120s
+kubectl get deployment,replicaset,pods -n control-lab
+```
+
+কোন resource user তৈরি করেছে, আর কোনগুলো controller তৈরি করেছে, তা চিহ্নিত করো।
+
+## 3. Owner relationship inspect
+
+```bash
+kubectl get deployment menu-api -n control-lab -o yaml
+kubectl get rs -n control-lab -o wide
+kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,OWNER:.metadata.ownerReferences[0].name'
+```
+
+Deployment ReplicaSet manage করে; ReplicaSet Pod manage করে। Owner reference এই relationship প্রকাশ করে।
+
+## 4. Watch শুরু করো
+
+Terminal A:
+
+```bash
+kubectl get pods -n control-lab -w
+```
+
+Terminal B-তে একটি Pod delete করো:
+
+```bash
+POD=$(kubectl get pods -n control-lab -o jsonpath='{.items[0].metadata.name}')
+kubectl get pod "$POD" -n control-lab -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
+kubectl delete pod "$POD" -n control-lab
+```
+
+Terminal A-তে পুরোনো Pod terminating এবং নতুন Pod তৈরি হওয়ার ঘটনা দেখো। Watch শেষ করতে Ctrl+C। এরপর নতুন Pod-এর UID দেখো:
+
+```bash
+kubectl get pods -n control-lab -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
+```
+
+নতুন Pod-এর UID আলাদা হবে। অর্থাৎ পুরোনো container restart হয়নি; নতুন Pod object তৈরি হয়েছে।
+
+## 5. Controller-এর evidence
+
+```bash
+kubectl get deployment,rs,pods -n control-lab
+kubectl describe rs -n control-lab
+kubectl get events -n control-lab --sort-by=.metadata.creationTimestamp
+kubectl describe deployment menu-api -n control-lab
+```
+
+Pod delete করার পর ReplicaSet desired count-এর তুলনায় কম Pod observe করেছে এবং replacement তৈরি করেছে।
+
+## 6. API object ও event-এর পার্থক্য
+
+```bash
+kubectl get deployment menu-api -n control-lab -o yaml
+kubectl get events -n control-lab
+```
+
+Deployment object desired replicas প্রকাশ করে। Events হলো ঘটনার diagnostic record; event permanent source of truth নয় এবং retention সীমিত।
+
+## 7. Cleanup
+
+```bash
+kubectl delete namespace control-lab
+kubectl wait --for=delete namespace/control-lab --timeout=60s
+kubectl get namespace control-lab
+```
+
+Namespace delete করার আগে নিশ্চিত হও এটি শুধু এই Lab-এর resource ধারণ করছে।
+
+## Checkpoint
+
+1. Deployment apply-এর পর ReplicaSet কে তৈরি করে?
+2. Pod delete হলে replacement request কে পাঠায়?
+3. Watch event আর desired state-এর পার্থক্য কী?
+4. Event list-এ পুরোনো সব ঘটনা চিরকাল থাকবে কি?

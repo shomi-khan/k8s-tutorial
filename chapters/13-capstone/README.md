@@ -1,0 +1,125 @@
+# Chapter 13: ByteBistro-র Release Day: Capstone
+
+[← Tutorial home](../../README.md) · [← Chapter 12: Production](../12-production/README.md)
+
+## Incident: নতুন release-এর পর ByteBistro-তে order নেওয়া যাচ্ছে না
+
+ByteBistro নতুন release দিতে যাচ্ছে। Frontend customer-এর request নেবে, Backend menu ও order API চালাবে। Release-এর আগে team কয়েকটি প্রশ্নের উত্তর চায়:
+
+- Frontend কীভাবে Backend খুঁজে পাবে, যখন Pod IP বদলে যেতে পারে?
+- Application configuration কীভাবে image rebuild না করে বদলানো যাবে?
+- Dedicated data-writer Pod replace হলেও proof file কীভাবে থাকবে?
+- Application healthy না হলে traffic কীভাবে থামবে?
+- কে Kubernetes API-তে কী করতে পারবে?
+- Request route না হলে কোন evidence দিয়ে কারণ খুঁজবে?
+
+আগের chapter-গুলোতে প্রতিটি সমস্যার আলাদা সমাধান শিখেছ। এবার ByteBistro-র release day-তে সেগুলো একসঙ্গে প্রয়োগ করবে।
+
+এই capstone learning environment, production-ready commerce platform নয়। এখানে real database, payment gateway, real credential, trusted TLS certificate authority বা cloud infrastructure থাকবে না।
+
+## 1. Release plan: সমস্যা থেকে সমাধান
+
+| ByteBistro-র প্রয়োজন | যে failure এড়াতে চাই | Kubernetes সমাধান |
+|---|---|---|
+| Frontend-কে Backend খুঁজে পেতে হবে | Pod IP বদলালে connection ভেঙে যায় | ClusterIP Service ও Ingress |
+| Replica-র configuration একই হতে হবে | Image rebuild বা manual edit | ConfigMap ও Secret |
+| Pod replacement-এর পর data রাখতে হবে | Container filesystem হারিয়ে যায় | PVC |
+| Unhealthy Pod-এ traffic যাওয়া যাবে না | Process চলছে, কিন্তু application প্রস্তুত নয় | Readiness/Liveness Probe |
+| API access সীমিত করতে হবে | Application অপ্রয়োজনীয় privilege পায় | ServiceAccount ও RBAC |
+| Failure-এর কারণ জানতে হবে | অনুমান করে debugging | Events, EndpointSlice ও logs |
+
+## 2. Target architecture
+
+~~~mermaid
+flowchart TD
+  U["Customer / curl"] --> IC["Ingress Controller"]
+  IC --> FS["Frontend Service"]
+  IC --> BS["Backend Service"]
+  FS --> FP["Frontend Pods"]
+  BS --> BP["Backend Pods"]
+  CM["ConfigMap"] --> BP["Backend Pods"]
+  SEC["Secret"] --> BP
+  PVC["PersistentVolumeClaim"] --> DATA["Data-writer Pod"]
+  PVC --> PV["PersistentVolume"]
+  SA["ServiceAccount + RBAC"] -.-> BP
+~~~
+
+Architecture-টি learning-এর জন্য সরল করা। Local Minikube-এ Traefik Controller Node/host-এর HTTP entry point-এ expose হবে; বাস্তব cloud-এ সেটি সাধারণত NodePort বা LoadBalancer Service এবং cloud integration দিয়ে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
+
+এই capstone-এ Backend হলো echo server, Frontend হলো default NGINX static page, আর data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend-এ route হবে, কিন্তু NGINX page নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; echo-server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
+
+## 3. Mission 1: Frontend ও Backend আলাদা workload
+
+**সমস্যা:** Frontend ও Backend একই container-এ রাখলে আলাদাভাবে scale বা release করা কঠিন হবে।
+
+**সমাধান:** আলাদা Deployment তৈরি করব। প্রতিটি Deployment নিজের Pod replica maintain করবে।
+
+## 4. Mission 2: Pod IP বদলালেও service discovery
+
+**সমস্যা:** Backend Pod delete/recreate হলে নতুন Pod-এর IP বদলাতে পারে। Frontend যদি পুরোনো Pod IP hard-code করে, request ব্যর্থ হবে।
+
+**সমাধান:** Backend-এর সামনে ClusterIP Service থাকবে। Ingress Controller host/path rule দিয়ে Frontend বা Backend Service-এ request পাঠাবে।
+
+## 5. Mission 3: Configuration ও credential আলাদা রাখা
+
+**সমস্যা:** Environment-specific configuration image-এর মধ্যে bake করলে প্রতিটি environment-এর জন্য image rebuild করতে হয়। Credential image-এ রাখলে leak-এর ঝুঁকি থাকে।
+
+**সমাধান:** ConfigMap দিয়ে non-sensitive configuration এবং dummy Secret দিয়ে secret delivery demonstrate করব। Lab-এর Secret-এ কোনো real credential ব্যবহার করবে না।
+
+## 6. Mission 4: Pod replacement-এর পর data রাখা
+
+**সমস্যা:** Container-এর writable filesystem Pod replacement-এর সঙ্গে হারিয়ে যেতে পারে।
+
+**সমাধান:** আলাদা data-writer Pod-এ PVC-backed volume mount করে proof file রাখব। Pod delete করে আবার তৈরি করার পর file অক্ষত আছে কি না পরীক্ষা করব। এই exercise PVC-এর lifecycle বোঝায়; Backend Deployment নিজে এই volume ব্যবহার করছে না। PVC Pod replacement-এর পর data ধরে রাখতে পারে, কিন্তু underlying disk/Node failure বা accidental deletion থেকে backup-এর মতো সুরক্ষা দেয় না। এটি database backup-এর বিকল্প নয়।
+
+## 7. Mission 5: Unhealthy workload ও access control
+
+**সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
+
+**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর echo-server নিজে Kubernetes API call করবে না। এই Lab-এ kubectl auth can-i দিয়ে RBAC authorization পরীক্ষা হবে; echo-server নিজে Kubernetes API call করবে না।
+
+## 8. Mission 6: Request failure diagnose করা
+
+**সমস্যা:** Backend Service-এর selector ভুল হলে Pod Running থাকলেও Service-এর ready endpoint নাও থাকতে পারে।
+
+**সমাধান:** EndpointSlice ও Events inspect করব, ইচ্ছাকৃত selector mismatch তৈরি করব, তারপর root cause fix করব।
+
+## 9. Lab 13: ByteBistro release deploy ও troubleshoot
+
+[Lab 13: Full-stack capstone](labs/13-bytebistro-capstone.md)
+
+Lab-এ isolated Minikube profile ব্যবহার করে mission-গুলো একে একে সম্পন্ন করবে। প্রতিটি ধাপে আগে failure scenario পড়বে, তারপর resource তৈরি করবে, behavior observe করবে এবং evidence দিয়ে যাচাই করবে।
+
+## Expected request path
+
+Customer request-এর logical path হবে:
+
+~~~text
+Customer → Minikube Node/host HTTP entry → Traefik Ingress Controller
+         → Ingress host/path rule → Frontend or Backend Service → Ready Pod
+~~~
+
+এটি local lab-এর path। Production cloud-এ external Load Balancer, DNS, TLS termination ও network target mode provider অনুযায়ী আলাদা হতে পারে।
+
+## Completion criteria
+
+Capstone complete তখনই, যখন ব্যাখ্যা করতে পারবে:
+- Frontend কেন Backend Pod IP hard-code করে না।
+- Ingress Resource ও Controller-এর কাজ কীভাবে আলাদা।
+- ConfigMap ও Secret কীভাবে Pod-এ পৌঁছায়।
+- Backend Pod replace হলে Service কীভাবে নতুন endpoint পায়।
+- PVC কেন container filesystem থেকে আলাদা।
+- Readiness failure হলে traffic behavior কী।
+- ServiceAccount-কে cluster-admin না দিয়ে Role দেওয়া কেন ভালো।
+- Selector mismatch হলে কোন evidence root cause দেখায়।
+- Local Minikube demonstration আর production cloud architecture কোথায় আলাদা।
+
+## Reflection: ByteBistro কি release-এর জন্য প্রস্তুত?
+
+1. কোন mission-এ কোন Kubernetes concept ব্যবহার করলে?
+2. কোন failure scenario ইচ্ছাকৃতভাবে তৈরি ও diagnose করেছ?
+3. এই capstone-এ কোন production concern এখনো অনুপস্থিত?
+4. Real order database-এর জন্য কী ধরনের backup ও recovery দরকার?
+5. Traffic বাড়লে capacity, autoscaling ও multi-Node availability কীভাবে পরিকল্পনা করবে?
+
+নতুন tool শেখার আগে ByteBistro-র কোন operational problem সেটি সমাধান করছে, তা চিহ্নিত করো।

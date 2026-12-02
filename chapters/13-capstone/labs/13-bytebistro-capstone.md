@@ -1,0 +1,471 @@
+# Lab 13: ByteBistro Full-stack Capstone
+
+[← Chapter 13](../README.md)
+
+## Release-day mission: ByteBistro-কে আবার request নিতে সক্ষম করো
+
+Release-এর আগে team জানে Frontend ও Backend আলাদা deploy করতে হবে, Backend Pod IP বদলাতে পারে, configuration environment অনুযায়ী বদলাবে এবং Pod replacement-এর পর data টিকে থাকতে হবে। Release-এর পর request route না হলে root cause-ও খুঁজে বের করতে হবে।
+
+প্রতিটি section একটি বাস্তব operational প্রয়োজনের সমাধান। আগে সমস্যাটি বুঝবে, তারপর Kubernetes resource তৈরি করবে, শেষে evidence দিয়ে যাচাই করবে।
+
+এই lab-এ isolated Minikube profile-এ Frontend, Backend, ConfigMap, dummy Secret, PVC, Ingress ও RBAC একত্রে deploy করব। Ingress controller-এর জন্য Minikube Traefik addon ব্যবহার করব।
+
+> **Safety:** `capstone-lab` নামে আলাদা Minikube profile ব্যবহার করব। Cleanup-এ শুধু এই profile delete হবে; default `minikube` cluster পরিবর্তন হবে না। শুরু করার আগে `minikube profile list` দিয়ে profile আছে কি না দেখো। Profile আগে থেকেই থাকলে সেটি তোমার আগের Capstone run-এর কি না নিশ্চিত হও; নিশ্চিত না হলে থামো। Traefik addon-এর জন্য Minikube v1.39.0 বা পরবর্তী version প্রয়োজন। এটি third-party addon; Minikube maintainers এটি maintain বা verify করে না। [Official addon instructions](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/) দেখে version ও behavior যাচাই করো।
+
+## 1. Isolated cluster তৈরি
+
+প্রথমে existing profile যাচাই করো:
+
+```bash
+minikube version
+minikube profile list
+```
+
+যদি `capstone-lab` আগের interrupted Capstone run থেকে থাকে এবং তাতে অন্য কাজের data না থাকে, fresh শুরু করতে:
+
+```bash
+minikube delete -p capstone-lab
+```
+
+এরপর cluster তৈরি করো:
+
+```bash
+minikube start -p capstone-lab --driver=docker
+kubectl config use-context capstone-lab
+kubectl config current-context
+kubectl get nodes
+minikube addons enable traefik -p capstone-lab
+kubectl wait --for=condition=Ready pods \
+  -l app.kubernetes.io/name=traefik -n kube-system --timeout=180s
+kubectl get ingressclass
+```
+
+Traefik addon একটি third-party Ingress Controller install করে। Local addon Node-এর HTTP/HTTPS entry point expose করে; এটি cloud Load Balancer তৈরি করে না।
+
+## Mission 1: Environment ও configuration-এর ভিত্তি
+
+একই image test ও production-এ চালাতে configuration আলাদা রাখতে হবে। Namespace দিয়ে capstone resource isolate করব; ConfigMap ও dummy Secret দিয়ে configuration delivery দেখব।
+
+## 2. Namespace ও configuration
+
+এই profile-এ `bytebistro` Namespace আগে থেকে আছে কি না দেখো:
+
+```bash
+kubectl get namespace bytebistro
+```
+
+Namespace পাওয়া গেলে থামো। এটি আগের Capstone run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। কয়েকটি resource type-এর তালিকা দেখে Namespace সম্পূর্ণ খালি বা নিরাপদ ধরে নিও না। যদি নিশ্চিত হও Namespace-টি শুধু আগের Capstone run-এর resource ধারণ করছে, তখনই cleanup করো:
+
+```bash
+kubectl delete namespace bytebistro
+kubectl wait --for=delete namespace/bytebistro --timeout=60s
+```
+
+Namespace না থাকলে বা আগের lab resource নিরাপদে cleanup হলে তৈরি করো:
+
+```bash
+kubectl create namespace bytebistro --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap backend-config -n bytebistro \
+  --from-literal=APP_ENV=capstone \
+  --from-literal=LOG_LEVEL=info
+kubectl create secret generic backend-credentials -n bytebistro \
+  --from-literal=DATABASE_USER=demo-user \
+  --from-literal=DATABASE_PASSWORD=dummy-only
+kubectl create serviceaccount backend-identity -n bytebistro
+kubectl patch serviceaccount backend-identity -n bytebistro \
+  --type=merge -p '{"automountServiceAccountToken":false}'
+```
+
+এই Secret-এর value dummy। কোনো real credential ব্যবহার করবে না।
+
+## Mission 2: Backend চালাও এবং stable address দাও
+
+Backend Pod replace হলে তার IP বদলাতে পারে। তাই Frontend-কে Pod IP না দিয়ে Service-এর stable name ব্যবহার করতে হবে।
+
+## 3. Backend workload ও Service
+
+`backend.yaml`:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: bytebistro
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      serviceAccountName: backend-identity
+      containers:
+        - name: backend
+          image: kicbase/echo-server:1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-config
+                  key: APP_ENV
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backend-credentials
+                  key: DATABASE_PASSWORD
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: bytebistro
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 80
+      targetPort: 8080
+```
+
+```bash
+kubectl apply -f backend.yaml
+kubectl rollout status deployment/backend -n bytebistro --timeout=120s
+kubectl get pods,services -n bytebistro
+kubectl get endpointslices -n bytebistro
+```
+
+এই echo-server database connection তৈরি করে না এবং environment variable ব্যবহার করে business logic চালায় না। এখানে ConfigMap/Secret Pod-এ inject হওয়া ও Service-এর stable address শেখানো হচ্ছে।
+
+## Mission 3: Frontend আলাদা workload হিসেবে চালাও
+
+Frontend ও Backend আলাদা Deployment হলে independently update ও scale করা যায়। Frontend-এর জন্যও Service তৈরি করব।
+
+## 4. Frontend workload ও Service
+
+`frontend.yaml`:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: bytebistro
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: bytebistro
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+```
+
+```bash
+kubectl apply -f frontend.yaml
+kubectl rollout status deployment/frontend -n bytebistro --timeout=120s
+kubectl get pods,services -n bytebistro
+```
+
+Frontend হলো default NGINX static page। এটি নিজে Backend API call করে না; পরের Ingress test-এ `/` ও `/api` path আলাদাভাবে route হচ্ছে কি না যাচাই করবে।
+
+## Mission 4: Pod replace হলেও data রাখো
+
+Pod-এর writable container filesystem স্থায়ী storage নয়। PVC-backed volume-এ proof file রেখে Pod delete/recreate করে যাচাই করব।
+
+## 5. PVC ও persistent data
+
+`pvc.yaml`:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orders-data
+  namespace: bytebistro
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 1Gi
+```
+
+Default StorageClass-এর নাম `standard` না হলে manifest-এ তোমার cluster-এর উপযুক্ত StorageClass-এর নাম বসাও:
+
+```bash
+kubectl get storageclass
+kubectl apply -f pvc.yaml
+kubectl get pvc -n bytebistro
+kubectl describe pvc orders-data -n bytebistro
+```
+
+PVC status `Bound` হলে পরের ধাপে যাও। যদি `Pending` থাকে, `kubectl describe pvc`-এর Events এবং StorageClass-এর `volumeBindingMode` দেখো। `WaitForFirstConsumer` হলে PVC consumer Pod schedule না হওয়া পর্যন্ত Pending থাকা স্বাভাবিক; writer Pod তৈরি করার পর আবার PVC status দেখবে।
+
+একটি writer Pod তৈরি করব। Manifest-টি `data-writer.yaml` নামে save করো:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: data-writer
+  namespace: bytebistro
+spec:
+  containers:
+    - name: writer
+      image: busybox:1.36.1
+      command: ["sh", "-c", "while true; do sleep 3600; done"]
+      volumeMounts:
+        - name: orders
+          mountPath: /data
+  volumes:
+    - name: orders
+      persistentVolumeClaim:
+        claimName: orders-data
+```
+
+```bash
+kubectl apply -f data-writer.yaml
+kubectl wait --for=condition=Ready pod/data-writer -n bytebistro --timeout=120s
+kubectl get pvc orders-data -n bytebistro
+kubectl get pod data-writer -n bytebistro -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
+kubectl exec data-writer -n bytebistro -- sh -c 'echo "capstone order proof" > /data/order-proof.txt'
+kubectl delete pod data-writer -n bytebistro
+kubectl apply -f data-writer.yaml
+kubectl wait --for=condition=Ready pod/data-writer -n bytebistro --timeout=120s
+kubectl get pod data-writer -n bytebistro -o 'custom-columns=NAME:.metadata.name,UID:.metadata.uid'
+kubectl exec data-writer -n bytebistro -- cat /data/order-proof.txt
+```
+
+## Mission 5: Customer request-এর entry point তৈরি করো
+
+একাধিক application-এর জন্য আলাদা external entry না বানিয়ে host/path rule দিয়ে একটি ingress entry point-এ request route করব।
+
+## 6. Ingress Resource
+
+``bytebistro-ingress.yaml``:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bytebistro
+  namespace: bytebistro
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: shop.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+```
+
+```bash
+kubectl apply -f bytebistro-ingress.yaml
+kubectl get ingress -n bytebistro
+kubectl get ingressclass
+kubectl get pods -n kube-system
+```
+
+Minikube profile-এর IP নিয়ে host/path route test:
+
+```bash
+MINIKUBE_IP=$(minikube ip -p capstone-lab)
+curl -i --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/
+curl -i --resolve "shop.local:80:$MINIKUBE_IP" http://shop.local/api
+```
+
+যদি driver-এর কারণে host machine থেকে Minikube IP reachable না হয়, একটি terminal-এ Traefik Service-এ port-forward চালাও:
+
+```bash
+kubectl port-forward -n kube-system svc/traefik 8080:80
+```
+
+অন্য terminal-এ:
+
+```bash
+curl -i -H "Host: shop.local" http://localhost:8080/
+curl -i -H "Host: shop.local" http://localhost:8080/api
+```
+
+Port-forward terminal খোলা রাখতে হবে; কাজ শেষে Ctrl+C চাপো। Ingress controller Node/host exposure local environment-এর ওপর নির্ভর করে।
+
+## Mission 6: Backend-এর permission সীমিত রাখো
+
+Backend-এর জন্য ServiceAccount identity ও namespace-scoped permission define করব। `kubectl auth can-i` দিয়ে Pod list অনুমোদিত এবং Secret read নিষিদ্ধ কি না পরীক্ষা করব।
+
+## 7. Least-privilege RBAC
+
+`rbac.yaml`:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: backend-pod-reader
+  namespace: bytebistro
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: backend-pod-reader
+  namespace: bytebistro
+subjects:
+  - kind: ServiceAccount
+    name: backend-identity
+    namespace: bytebistro
+roleRef:
+  kind: Role
+  name: backend-pod-reader
+  apiGroup: rbac.authorization.k8s.io
+```
+
+```bash
+kubectl apply -f rbac.yaml
+kubectl auth can-i list pods -n bytebistro \
+  --as=system:serviceaccount:bytebistro:backend-identity
+kubectl auth can-i get secrets -n bytebistro \
+  --as=system:serviceaccount:bytebistro:backend-identity
+```
+
+প্রথমটি yes এবং দ্বিতীয়টি no হওয়া উচিত। `kubectl auth can-i --as` impersonation দিয়ে RBAC authorization পরীক্ষা করে; এটি Backend process থেকে বাস্তব API request নয়। এই lab-এ `automountServiceAccountToken: false`, কারণ echo-server Kubernetes API ব্যবহার করে না। Production-এ application API access প্রয়োজন হলেই কেবল প্রয়োজনীয় permission ও projected token configure করবে।
+
+## Mission 7: Running Pod থাকা সত্ত্বেও request ব্যর্থ হলে diagnose করো
+
+Service selector ভুল করলে Pod Running থাকলেও Service-এর endpoint হারাতে পারে। ইচ্ছাকৃত failure তৈরি করে EndpointSlice দেখে root cause খুঁজব, তারপর fix করব।
+
+## 8. Controlled failure ও troubleshooting
+
+Service selector ইচ্ছাকৃতভাবে ভুল করো:
+
+```bash
+kubectl patch service backend -n bytebistro --type=merge \
+  -p '{"spec":{"selector":{"app":"wrong-label"}}}'
+kubectl get endpointslices -n bytebistro \
+  -l kubernetes.io/service-name=backend
+```
+
+EndpointSlice-এর ready endpoint হারিয়ে যাওয়ার কথা। Evidence নিয়ে root cause লিখে রাখো। তারপর fix:
+
+```bash
+kubectl patch service backend -n bytebistro --type=merge \
+  -p '{"spec":{"selector":{"app":"backend"}}}'
+kubectl get endpointslices -n bytebistro \
+  -l kubernetes.io/service-name=backend
+```
+
+## 9. Architecture inspection
+
+```bash
+kubectl get all -n bytebistro
+kubectl get configmap,secret,pvc,ingress,role,rolebinding,serviceaccount -n bytebistro
+kubectl get endpointslices -n bytebistro
+kubectl get events -n bytebistro --sort-by=.metadata.creationTimestamp
+```
+
+নিজেকে প্রশ্ন করো: কোন resource desired state, কোনটি backend endpoint, কোনটি runtime status, কোনটি access policy?
+
+## 10. Cleanup
+
+যদি port-forward terminal এখনো চালু থাকে, আগে Ctrl+C চাপো। এরপর profile cleanup করো:
+
+```bash
+kubectl config use-context minikube
+minikube delete -p capstone-lab
+```
+
+এই profile-এর সব lab resource মুছে যাবে। অন্য Minikube profile অক্ষত থাকবে।
+
+## Capstone submission checklist
+
+- [ ] Frontend ও Backend Deployment Ready
+- [ ] দুইটি ClusterIP Service-এর selector সঠিক
+- [ ] EndpointSlice-এ ready endpoint আছে
+- [ ] ConfigMap ও dummy Secret Pod-এ inject হয়েছে
+- [ ] PVC-backed file Pod replacement-এর পরও আছে
+- [ ] Ingress host/path routing কাজ করছে
+- [ ] ServiceAccount Pod list করতে পারে, Secret read করতে পারে না
+- [ ] Selector mismatch diagnose ও fix করা হয়েছে
+- [ ] Local Minikube এবং real production cloud-এর পার্থক্য ব্যাখ্যা করতে পারি
+
+## Reflection
+
+1. Backend Pod IP hard-code না করে Service ব্যবহার করলে কী সুবিধা?
+2. Ingress Controller-এর সামনে কোন external exposure mechanism ব্যবহার করা হয়েছে?
+3. Application Pod এবং data volume-এর lifecycle কীভাবে আলাদা?
+4. Production-এ dummy Secret-এর বদলে credential কীভাবে manage করবে?
+5. Capstone-এ কোন failure mode এখনো পরীক্ষা করা হয়নি?
