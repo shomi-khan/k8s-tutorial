@@ -54,7 +54,7 @@ NetworkPolicy দিয়ে কোন Pod-এ কোন দিক থেকে tr
 
 এখানে একটি default behavior বোঝা জরুরি: কোনো Pod-এর জন্য Ingress বা Egress isolation চালু না থাকলে সেই direction-এ traffic সাধারণত allow থাকে। যে direction-এ policy দিয়ে isolation চালু করা হয়, সেই direction-এর traffic matching allow rule দিয়ে অনুমোদন করতে হয়।
 
-নিচের policy `app` Namespace-এর সব Pod-এর জন্য Ingress isolation চালু করছে, কিন্তু কোনো ingress allow rule দেয়নি। তাই ওই Pod-গুলোর দিকে inbound connection block হবে; Egress এখনো default-এ allow থাকবে।
+নিচের policy `app` Namespace-এর সব Pod-এর জন্য Ingress isolation চালু করছে, কিন্তু কোনো ingress allow rule দেয়নি। তাই অন্য Pod বা external source থেকে ওই Pod-গুলোর দিকে inbound connection allow হবে না; Egress এখনো default-এ allow থাকবে। Node থেকে আসা traffic এবং অনুমোদিত connection-এর reply traffic-এর ক্ষেত্রে Kubernetes-এর আলাদা semantics আছে, তাই এটিকে সাধারণ Pod-to-Pod traffic-এর mental model হিসেবে ধরো।
 
 ```yaml
 apiVersion: networking.k8s.io/v1
