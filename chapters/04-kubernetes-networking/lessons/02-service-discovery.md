@@ -76,9 +76,11 @@ Service-এর ClusterIP সাধারণত virtual IP। Kubernetes-এর S
 
 ## DNS: IP মুখস্থ না করে নাম ব্যবহার
 
-Cluster DNS Service-এর নাম resolve করতে সাহায্য করে। একই namespace-এর Pod সাধারণত `http://backend` ব্যবহার করতে পারে। অন্য namespace থেকে fully qualified name:
+Cluster DNS Service-এর নাম resolve করতে সাহায্য করে। একই Namespace-এর Pod সাধারণত `http://backend` ব্যবহার করতে পারে। অন্য Namespace থেকে fully qualified service name-এর default format:
 
 `backend.app.svc.cluster.local`
+
+এখানে `backend` Service-এর নাম, `app` Namespace এবং `svc.cluster.local` হলো default cluster DNS suffix। Cluster domain configure করে অন্য suffix-ও ব্যবহার করা যায়।
 
 DNS নামকে address-এ resolve করে। DNS HTTP path দেখে Backend বা Frontend বেছে নেয় না, application response proxy-ও করে না।
 
@@ -87,7 +89,7 @@ DNS নামকে address-এ resolve করে। DNS HTTP path দেখে 
 - **ClusterIP:** cluster-এর ভেতরে stable virtual endpoint।
 - **NodePort:** প্রতিটি Node-এর IP-তে নির্দিষ্ট port খুলে Service-কে বাইরে থেকে পৌঁছানোর পথ দেয়।
 - **LoadBalancer:** environment-এর external load-balancer integration-কে external exposure provision/configure করতে অনুরোধ করে।
-- **ExternalName:** DNS CNAME দিয়ে Service name-কে external DNS name-এর সঙ্গে map করে।
+- **ExternalName:** DNS CNAME দিয়ে Service name-কে external DNS name-এর সঙ্গে map করে। এটি ClusterIP-এর মতো packet forward করে না; DNS alias দেয়।
 
 পরের lesson-এ NodePort ও LoadBalancer-এর বাইরের traffic path আলাদা করে দেখব।
 
