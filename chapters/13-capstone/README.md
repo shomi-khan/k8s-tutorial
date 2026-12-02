@@ -46,7 +46,7 @@ flowchart TD
 
 Architecture-টি learning-এর জন্য সরল করা। Local Minikube-এ Traefik Controller Node/host-এর HTTP entry point-এ expose হবে; বাস্তব cloud-এ সেটি সাধারণত NodePort বা LoadBalancer Service এবং cloud integration দিয়ে expose করা হয়। Frontend ও Backend Service-এর ClusterIP address stable রাখে; Ingress Controller host/path rule অনুযায়ী Service বেছে নেয়।
 
-এই capstone-এ Backend হলো echo server, Frontend হলো default NGINX static page, আর data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend-এ route হবে, কিন্তু NGINX page নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; echo-server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
+এই capstone-এ Backend হলো whoami server, Frontend হলো whoami request-information response, আর data-writer Pod আলাদাভাবে PVC পরীক্ষা করে। Ingress-এর `/api` path Backend-এ route হবে, কিন্তু NGINX page নিজে Backend API call করবে না। ConfigMap/Secret inject হওয়া দেখানো হবে; whoami server ওই value দিয়ে database connection তৈরি করবে না। এখানে real database, order processing logic, message broker, payment provider, trusted production certificate, secret manager, monitoring বা backup system নেই। এগুলো production design-এর আলাদা দায়িত্ব।
 
 ## 3. Mission 1: Frontend ও Backend আলাদা workload
 
@@ -76,7 +76,7 @@ Architecture-টি learning-এর জন্য সরল করা। Local Mi
 
 **সমস্যা:** Process চলছে মানেই application customer-এর request নিতে প্রস্তুত নয়। Backend-এর অপ্রয়োজনীয় API permission-ও থাকা উচিত নয়।
 
-**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর echo-server নিজে Kubernetes API call করবে না।
+**সমাধান:** Readiness/Liveness probe এবং namespace-scoped Role/RoleBinding ব্যবহার করব। ServiceAccount-এর জন্য least-privilege permission define করে `kubectl auth can-i` দিয়ে authorization পরীক্ষা করব। Lab-এর whoami server নিজে Kubernetes API call করবে না।
 
 ## 8. Mission 6: Request failure diagnose করা
 
