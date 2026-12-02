@@ -203,9 +203,9 @@ kubectl rollout status deployment/menu-web -n bytebistro
 
 Pod template-এ image-এর মতো কোনো field পরিবর্তন হলে Deployment নতুন ReplicaSet তৈরি করে। শুধু `replicas` count পরিবর্তন করলে নতুন version তৈরি হয় না।
 
-Rolling update হলো Deployment-এর default strategy। আরেকটি strategy হলো **Recreate**: নতুন Pod তৈরি করার আগে পুরোনো Deployment Pod-গুলো terminate করা হয়। এতে পুরোনো ও নতুন version একসঙ্গে চলে না, কিন্তু transition-এর সময় downtime হতে পারে। দুই version একসঙ্গে চলতে না পারলে Recreate দরকার হতে পারে.
+Rolling update হলো Deployment-এর default strategy। আরেকটি strategy হলো **Recreate**: নতুন Pod তৈরি করার আগে পুরোনো Deployment Pod-গুলো terminate করা হয়। এতে পুরোনো ও নতুন version একসঙ্গে চলে না, কিন্তু transition-এর সময় downtime হতে পারে। দুই version একসঙ্গে চলতে না পারলে Recreate দরকার হতে পারে।
 
-Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, resource capacity ও dependency-এর অবস্থা গুরুত্বপূর্ণ. Readiness probe না থাকলে Kubernetes সাধারণত container running হলেই সেটিকে ready হিসেবে বিবেচনা করতে পারে; application সত্যিই request serve করার মতো প্রস্তুত কি না, সেটি আলাদাভাবে যাচাই নাও হতে পারে। Readiness probe Chapter 08-এ শিখব।
+Rolling update মানেই zero downtime guarantee নয়। Readiness probe, application compatibility, resource capacity ও dependency-এর অবস্থা গুরুত্বপূর্ণ। Readiness probe না থাকলে Kubernetes সাধারণত container running হলেই সেটিকে ready হিসেবে বিবেচনা করতে পারে; application সত্যিই request serve করার মতো প্রস্তুত কি না, সেটি আলাদাভাবে যাচাই নাও হতে পারে। Readiness probe Chapter 08-এ শিখব।
 
 ## 8. Rollback: আগের version-এ ফিরে যাওয়া
 
