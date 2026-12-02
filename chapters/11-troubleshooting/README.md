@@ -102,7 +102,11 @@ nslookup <service-name>
 wget -S -O- http://<service-name>:<port>
 ```
 
-DNS failure হলে Service name, namespace, CoreDNS Pod ও DNS policy inspect করো। DNS resolve হচ্ছে কিন্তু connection ব্যর্থ হলে Service endpoint, NetworkPolicy, port এবং application listener পরীক্ষা করো।
+প্রথমে DNS আলাদা করে পরীক্ষা করো:
+
+- `nslookup backend` যদি name resolve না করে, Service name, Namespace, DNS search suffix, CoreDNS Pod/Service এবং Pod-এর DNS policy দেখো।
+- DNS resolve করে IP দেয়, কিন্তু `wget` বা `curl` connection fail করে, তাহলে DNS layer পেরিয়ে গেছ। এবার Service endpoint, NetworkPolicy, port এবং application listener পরীক্ষা করো।
+- Connection establish হয় কিন্তু HTTP 404/500 আসে, তাহলে request application বা Ingress routing পর্যন্ত পৌঁছেছে কি না দেখো। HTTP status ও response body থেকে পরের hypothesis তৈরি করো।
 
 ## 7. Ingress layer
 
