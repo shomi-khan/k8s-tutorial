@@ -155,7 +155,7 @@ Restart count বাড়া পর্যন্ত পর্যবেক্ষণ 
 kubectl get pod pod-explorer -n pod-lab -w
 ~~~
 
-Output-এর `RESTARTS` column আগের চেয়ে বাড়লে Ctrl+C চাপো। তারপর:
+Output-এর `RESTARTS` column বাড়ার পর Pod আবার `READY 2/2` এবং `STATUS Running` হলে Ctrl+C চাপো। এতে helper container restart সম্পন্ন হয়েছে। তারপর:
 
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{range .status.containerStatuses[*]}{.name}{": "}{.restartCount}{"\n"}{end}'
