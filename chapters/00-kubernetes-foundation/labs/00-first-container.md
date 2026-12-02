@@ -1,6 +1,6 @@
 # Lab 00: ByteBistro-এর প্রথম Container
 
-এই lab-এ Kubernetes ব্যবহার করব না। প্রথমে image থেকে container চালানো, container-এর process ও port inspect করা এবং container cleanup করা শিখব। পরের chapter-গুলোতে এই ধারণার ওপর Kubernetes-এর layer যোগ হবে।
+এই lab-এ এখনো Kubernetes ব্যবহার করব না। প্রথমে image থেকে container চালাব, তার process ও port পরীক্ষা করব, তারপর container পরিষ্কারভাবে remove করব। পরের chapter-গুলোতে এই ভিত্তির ওপর Kubernetes-এর ধারণা যোগ হবে।
 
 > **Prerequisite:** Docker Engine (Linux-এ) অথবা Docker Desktop (Windows/macOS-এ) install করা এবং চালু থাকা দরকার। Command local machine-এ চালাও। Docker Desktop ব্যবহার করলে সেটি Linux container environment সরবরাহ করে।
 
@@ -8,12 +8,12 @@
 
 ## 1. Docker কীভাবে কাজ করে?
 
-Docker-কে শুধু একটি command হিসেবে ভাবলে Lab-এর output বোঝা কঠিন হতে পারে। Docker-এর সাধারণ workflow-এ দুটি গুরুত্বপূর্ণ অংশ আছে:
+Docker-কে শুধু একটি command হিসেবে ভাবলে Lab-এর output বোঝা কঠিন হতে পারে। Docker-এর সাধারণ কাজের ধরনে দুটি গুরুত্বপূর্ণ অংশ আছে:
 
 - **Docker Client:** তুমি terminal-এ যে `docker` command লেখো, সেটি client।
 - **Docker Engine / daemon:** Background-এ চলা service, যেটি image download, container create, start, stop ও remove করার কাজ করে।
 
-Docker Client command-কে Docker daemon-এর কাছে পাঠায়। তাই Docker daemon চালু না থাকলে `docker` command থাকলেও container create বা start করা যাবে না।
+Docker Client তোমার command-টি Docker daemon-এর কাছে পাঠায়। তাই Docker daemon চালু না থাকলে terminal-এ `docker` command থাকলেও container তৈরি বা চালু করা যাবে না।
 
 ~~~mermaid
 flowchart LR
@@ -31,7 +31,7 @@ docker version
 docker info
 ~~~
 
-`docker version`-এ Client এবং Server section দুটোই দেখতে পাওয়া উচিত। Client section command-line tool-এর version দেখায়; Server section Docker Engine-এর তথ্য দেখায়। Server section না এলে Docker daemon চালু করো।
+`docker version` চালালে output-এ Client ও Server, দুটি section থাকার কথা। Client section-এ command-line tool-এর version থাকে। Server section-এ Docker Engine-এর version দেখা যায়। Server section না থাকলে Docker daemon চালু আছে কি না পরীক্ষা করো।
 
 `docker info`-তে Engine-এর configuration ও runtime information দেখা যায়।
 
@@ -44,7 +44,7 @@ docker pull traefik/whoami:v1.11.0
 docker image ls traefik/whoami
 ~~~
 
-Image হলো container তৈরির read-only template/package। Image নিজে চলমান process নয়। `docker pull` registry থেকে image local machine-এ download করে।
+Image হলো container তৈরির read-only template বা package। Image নিজে কোনো চলমান process নয়। `docker pull` command registry থেকে image download করে তোমার local machine-এ রাখে।
 
 ## 4. Image থেকে container চালাও
 
@@ -61,7 +61,7 @@ docker ps
 - `-p 8080:80` host-এর port 8080-কে container-এর port 80-এর সঙ্গে publish/map করে।
 - `traefik/whoami:v1.11.0` হলো ব্যবহৃত image ও tag।
 
-whoami server container-এর ভিতরে port 80-এ listen করছে। Host-এর port 8080-এ request এলে Docker সেটি container-এর port 80-এ পাঠায়।
+whoami server container-এর ভেতরে port 80-এ request-এর জন্য অপেক্ষা করছে (listen করছে)। Host machine-এর port 8080-এ request এলে Docker সেটি container-এর port 80-এ পাঠায়।
 
 এবার host machine থেকে request পাঠাও:
 
@@ -80,7 +80,7 @@ flowchart LR
   C --> N["whoami server process"]
 ~~~
 
-এখানে 8080 হলো host-এর port, 80 হলো container-এর ভিতরে whoami server যে port-এ listen করছে। দুই port একই হওয়া বাধ্যতামূলক নয়।
+এখানে `8080` হলো host machine-এর port। আর `80` হলো container-এর ভেতরে whoami server যে port-এ listen করছে। দুই port-এর নম্বর একই হওয়া জরুরি নয়।
 
 `-p 8080:80` বাদ দিলে container তবুও চালু হতে পারে এবং whoami server container-এর port 80-এ listen করবে। কিন্তু Docker host-এর port 8080-এ mapping তৈরি হবে না। তাই এই lab-এর `localhost:8080` address দিয়ে service-এ পৌঁছানো যাবে না।
 
@@ -95,12 +95,12 @@ docker top whoami-web
 
 প্রতিটি command আলাদা তথ্য দেয়:
 
-- `docker inspect` container-এর detailed configuration ও runtime metadata দেখায়। Output অনেক বড় হতে পারে; তাই `--format` দিয়ে প্রয়োজনীয় field বেছে নেওয়া যায়।
-- `docker logs` container-এর main process-এর stdout/stderr output দেখায়। whoami server সাধারণত request-এর তথ্য HTTP response-এ দেয়, তাই log ফাঁকা থাকলেও server ঠিকমতো চলতে পারে।
-- `docker inspect --format '{{.Config.Image}}' whoami-web` শুধু container-টি কোন image দিয়ে তৈরি হয়েছে, সেটি দেখায়। whoami image-টি minimal; এতে shell বা সাধারণ Linux command নাও থাকতে পারে। তাই এই Lab-এ container-এর ভিতরে shell খুলব না।
-- `docker top` container-এর process list দেখায়।
+- `docker inspect` container-এর configuration ও runtime metadata দেখায়। Output অনেক বড় হতে পারে। তাই `--format` ব্যবহার করে প্রয়োজনীয় field-টি আলাদা করে দেখা যায়।
+- `docker logs` container-এর main process-এর stdout ও stderr output দেখায়। whoami server request-এর তথ্য সাধারণত HTTP response-এ দেয়। তাই log ফাঁকা থাকলেই server নষ্ট, এমন সিদ্ধান্তে যেও না।
+- `docker inspect --format '{{.Config.Image}}' whoami-web` container-টি কোন image থেকে তৈরি হয়েছে, তা দেখায়। whoami image-টি ছোট ও minimal; এতে shell বা সাধারণ Linux command নাও থাকতে পারে। তাই এই lab-এ container-এর ভেতরে shell খোলার চেষ্টা করব না।
+- `docker top` container-এর ভেতরে চলমান process-গুলোর তালিকা দেখায়।
 
-Container পূর্ণ Virtual Machine নয়। এটি host-এর kernel share করে, তবে process, filesystem ও network isolation পায়। Container-এর filesystem-এ লিখলেই data স্থায়ী storage-এ নিরাপদে সংরক্ষিত হয় না। Container remove করলে তার writable layer-ও মুছে যায়। Persistent data রাখার উপায় Chapter 06-এ শিখব।
+Container পূর্ণাঙ্গ Virtual Machine নয়। এটি host-এর kernel share করে, তবে process, filesystem ও network-এর জন্য isolation পায়। Container-এর filesystem-এ file লিখলেই data স্থায়ীভাবে সংরক্ষিত হয় না। Container remove করলে তার writable layer-ও মুছে যায়। Persistent data রাখার পদ্ধতি Chapter 06-এ শিখব।
 
 ## 7. Stop, start, remove
 
@@ -127,7 +127,7 @@ docker rm -f whoami-web
 
 ## 8. Experiment: আগে অনুমান করো, তারপর পরীক্ষা করো
 
-প্রতিটি প্রশ্নের উত্তর আগে নিজের মতো লিখে নাও। তারপর নিচের ধাপগুলো অনুসরণ করে command চালিয়ে মিলিয়ে দেখো। আমরা একই host port 8080 বারবার ব্যবহার করব, তাই প্রতিটি ধাপের cleanup ঠিকমতো করা জরুরি।
+প্রতিটি প্রশ্নের উত্তর command চালানোর আগে অনুমান করে লিখে রাখো। এরপর ধাপগুলো অনুসরণ করে পরীক্ষা করো। এই lab-এ বারবার host port `8080` ব্যবহার করা হবে, তাই পরের experiment শুরুর আগে আগের container remove করার নির্দেশনা মেনে চলো।
 
 ### Experiment 1: Container বন্ধ করলে কী হয়?
 
