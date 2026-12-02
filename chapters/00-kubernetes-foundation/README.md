@@ -87,7 +87,7 @@ flowchart TD
 
 ধরো, developer-এর computer-এ application ঠিক চলছে, কিন্তু production server-এ গিয়ে library version বা runtime আলাদা হওয়ায় ব্যর্থ হলো।
 
-এই ধরনের environment difference কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment-এ চলমান application process এবং তার প্রয়োজনীয় filesystem-এর runtime instance।
+এই ধরনের environment difference কমাতে application ও তার প্রয়োজনীয় dependency-কে একটি **Container Image**-এ package করা যায়। Image থেকে **Container** তৈরি হয়। Container হলো isolated environment-এ এক বা একাধিক process চালানোর runtime instance। এর সঙ্গে application-এর প্রয়োজনীয় filesystem এবং নির্দিষ্ট network configuration-ও যুক্ত থাকে। সাধারণত একটি প্রধান application process-কে কেন্দ্র করে container তৈরি করা হয়, তবে container-এর ভিতরে একাধিক process চলতে পারে।
 
 ~~~mermaid
 flowchart LR
