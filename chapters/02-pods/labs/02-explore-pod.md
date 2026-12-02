@@ -1,6 +1,6 @@
 # Lab 02: Pod-এর network, lifecycle ও identity
 
-এই Lab-এ ByteBistro-র জন্য একটি standalone Pod তৈরি করব। Pod-এ থাকবে whoami server web container এবং একটি helper container। Helper-এর localhost request দিয়ে shared network namespace পরীক্ষা করব। এরপর container restart ও Pod replacement-এর পার্থক্য দেখব।
+এই Lab-এ ByteBistro-র জন্য একটি standalone Pod তৈরি করব। Pod-এ দুটি container থাকবে: whoami server এবং একটি helper। Helper container থেকে `localhost`-এ request পাঠিয়ে shared network namespace পরীক্ষা করব। এরপর container restart এবং Pod replacement-এর পার্থক্য দেখব।
 
 > **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context যাচাই না করে command চালিও না। এই Lab-এর Namespace হলো `pod-lab`; Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর Pod নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না।
 
@@ -23,7 +23,7 @@ kubectl config current-context
 
 Output `minikube` না হলে থামো।
 
-যদি `pod-lab` Namespace আগে থেকেই থাকে, থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
+যদি `pod-lab` Namespace আগে থেকেই থাকে, এখানে থামো। এটি আগেরবার Lab চালানোর পর থেকে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, আগে নিশ্চিত হও। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
 যদি নিশ্চিত হও এটি শুধু এই Lab-এর আগের run-এর Namespace, তাহলে আগের resource cleanup করে শুরু করতে পারো:
 
@@ -77,12 +77,12 @@ spec:
 EOF
 ~~~
 
-Manifest-এ প্রথমে Namespace এবং পরে Pod declare করা হয়েছে। Pod-এ দুটি container আছে:
+Manifest-এ প্রথমে Namespace, তারপর Pod declare করা হয়েছে। Pod-এ দুটি container থাকবে:
 
 - `web`: whoami server চালায় এবং port 80-এ listen করে।
 - `helper`: আপাতত sleep process চালিয়ে সচল থাকে। পরে এই container থেকে localhost request পাঠাব।
 
-দুই container-এর resource request ও limit আলাদা করে declare করা হয়েছে। Kubernetes scheduling-এর সময় Pod-এর সব container-এর request একত্রে বিবেচনা করে। যেমন web container-এর CPU request 100m এবং helper-এর 50m, তাই Pod-এর মোট CPU request 150m। `100m` মানে 0.1 CPU core; `64Mi` মানে 64 mebibytes memory। Request actual usage নয়। Limit হলো container-এর resource usage-এর upper bound।
+দুই container-এর জন্য CPU ও memory request এবং limit আলাদাভাবে দেওয়া হয়েছে। Pod কোন Node-এ চলবে, তা হিসাব করার সময় Scheduler সব container-এর request যোগ করে। যেমন web container-এর CPU request `100m` এবং helper-এর `50m`; তাই Pod-এর মোট CPU request `150m`। `100m` মানে 0.1 CPU core, আর `64Mi` মানে 64 mebibytes memory। Request হলো scheduling-এর হিসাবের জন্য চাওয়া resource, container-এর বর্তমান ব্যবহার নয়। Limit container-এর resource ব্যবহারের সর্বোচ্চ সীমা নির্ধারণ করে।
 
 ## 3. Apply এবং observe
 
@@ -110,7 +110,7 @@ kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.phase}{"\n"}'
 kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
 ~~~
 
-Output থেকে metadata, desired spec এবং observed status identify করো।
+Output-এ metadata, desired spec এবং observed status-এর অংশগুলো খুঁজে বের করো।
 
 - `metadata.labels`: Pod-এর label।
 - `spec.containers`: Pod-এ কোন container declare করা হয়েছে।
@@ -125,7 +125,7 @@ Phase `Running` হলেই Ready condition True হবে, এমন নয়।
 kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/
 ~~~
 
-whoami server-এর plain-text HTTP response পাওয়া উচিত। Response-এ request ও container-এর তথ্য দেখতে পাবে। Helper container-এর `127.0.0.1` একই Pod-এর network namespace ব্যবহার করছে। তাই সেটি web container-এর port 80-এ পৌঁছাতে পারছে।
+whoami server থেকে plain-text HTTP response পাওয়ার কথা। Response-এ request এবং server container-এর তথ্য থাকবে। Helper container-এর `127.0.0.1` একই Pod-এর network namespace ব্যবহার করছে। তাই `localhost` request-টি web container-এর port 80-এ পৌঁছায়।
 
 এখানে দুই container আলাদা Pod-এ থাকলে তাদের localhost আলাদা হতো। তখন localhost দিয়ে একে অপরকে পাওয়া যেত না।
 
@@ -142,13 +142,13 @@ UID ও Pod IP নোট করো।
 
 ## 7. Container restart observe করো
 
-এবার helper container-এর main process বন্ধ করব। Manifest-এ `exec sleep 3600` ব্যবহার করেছি, তাই `sleep` process-টিই container-এর PID 1। সেটিকে terminate করলে container exit করবে।
+এবার helper container-এর main process বন্ধ করব। Manifest-এ `exec sleep 3600` দেওয়া আছে। `exec`-এর কারণে `sleep` process-টিই container-এর PID 1। এই process-টিকে terminate করলে container বন্ধ হয়ে যাবে।
 
 ~~~bash
 kubectl exec pod-explorer -n pod-lab -c helper -- sh -c 'kill -KILL 1' || true
 ~~~
 
-Container বন্ধ হওয়ার কারণে `kubectl exec` error দেখাতে পারে। এটি এই experiment-এ প্রত্যাশিত। Pod-এর `restartPolicy: Always` থাকায় kubelet একই Pod-এর মধ্যে helper container আবার চালানোর চেষ্টা করবে।
+Process বন্ধ করার পর container exit করবে, তাই `kubectl exec` error দেখাতে পারে। এই experiment-এ সেটি প্রত্যাশিত। Pod-এর `restartPolicy: Always` থাকায় kubelet একই Pod-এর মধ্যে helper container আবার চালু করার চেষ্টা করবে।
 
 Restart count বাড়া পর্যন্ত পর্যবেক্ষণ করো:
 
@@ -156,7 +156,7 @@ Restart count বাড়া পর্যন্ত পর্যবেক্ষণ 
 kubectl get pod pod-explorer -n pod-lab -w
 ~~~
 
-Output-এর `RESTARTS` column বাড়ার পর Pod আবার `READY 2/2` এবং `STATUS Running` হলে Ctrl+C চাপো। এতে helper container restart সম্পন্ন হয়েছে। যদি দীর্ঘ সময়েও restart না হয়, Ctrl+C দিয়ে watch বন্ধ করে `kubectl describe pod` ও Events inspect করো। তারপর:
+`RESTARTS` column-এর সংখ্যা বাড়তে দেখবে। Pod আবার `READY 2/2` এবং `STATUS Running` হলে Ctrl+C চাপো। এর অর্থ helper container আবার চালু হয়েছে এবং Pod-এর দুই container-ই Ready। যদি দীর্ঘ সময়েও restart না হয়, Ctrl+C দিয়ে watch বন্ধ করে `kubectl describe pod` ও Events inspect করো। তারপর:
 
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{range .status.containerStatuses[*]}{.name}{": "}{.restartCount}{"\n"}{end}'
@@ -164,7 +164,7 @@ kubectl describe pod pod-explorer -n pod-lab
 kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/ >/dev/null && echo "web container is still responding"
 ~~~
 
-UID আগের মতোই থাকবে, কিন্তু helper container-এর restart count বাড়বে। অর্থাৎ container restart হয়েছে, Pod object replace হয়নি।
+UID আগের মতোই থাকবে, কিন্তু helper container-এর restart count বেড়ে যাবে। অর্থাৎ container restart হয়েছে, Pod object নতুন করে তৈরি হয়নি।
 
 ## 8. Pod identity বদলাও
 
@@ -183,7 +183,7 @@ kubectl wait --for=condition=Ready pod/pod-explorer -n pod-lab --timeout=120s
 kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{.status.podIP}{"\n"}'
 ~~~
 
-নতুন UID হবে। IP একই বা ভিন্ন হতে পারে; IP পরিবর্তন guaranteed নয়। UID পরিবর্তন নতুন Pod object তৈরি হওয়ার প্রমাণ।
+নতুন Pod-এর UID আগেরটির চেয়ে আলাদা হবে। Pod IP একই থাকতে পারে, আবার বদলেও যেতে পারে। IP বদলানো নিশ্চিত নয়। UID বদলানোই নতুন Pod object তৈরি হওয়ার নির্ভরযোগ্য প্রমাণ।
 
 ## 9. Cleanup
 
@@ -193,7 +193,7 @@ kubectl wait --for=delete namespace/pod-lab --timeout=60s
 kubectl get namespace pod-lab
 ~~~
 
-Namespace delete request দেওয়ার পর Kubernetes cleanup শেষ করতে কিছু সময় নিতে পারে। তাই `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালানোর আগে cleanup কেন আটকে আছে তা খুঁজে বের করো।
+Namespace delete করার পর এর ভেতরের resource সরাতে Kubernetes-এর কিছু সময় লাগতে পারে। `kubectl wait` Namespace object পুরোপুরি মুছে যাওয়া পর্যন্ত অপেক্ষা করে। শেষের `kubectl get`-এ `NotFound` দেখালে cleanup সম্পন্ন হয়েছে। Wait timeout হলে Namespace-এর status ও Events inspect করো; বারবার delete command চালানোর আগে cleanup কেন আটকে আছে তা খুঁজে বের করো।
 
 Namespace delete হলে Lab-এর Pod-সহ এর সব namespaced resource মুছে যাবে। নিশ্চিত হও `pod-lab` Namespace-টি শুধু এই Lab-এর জন্য ব্যবহার করেছ।
 
