@@ -127,6 +127,20 @@ affinity:
 - `preferredDuringScheduling`: Rule match হলে Scheduler সেই Node-কে বেশি score দেবে, কিন্তু অন্য Node-ও বেছে নিতে পারে।
 - `IgnoredDuringExecution`: Pod schedule হওয়ার পরে Node label বদলে গেলেও শুধু এই কারণে চলমান Pod evict করা হবে না।
 
+Preferred rule-এর YAML দেখতে এমন:
+
+~~~yaml
+preferredDuringSchedulingIgnoredDuringExecution:
+  - weight: 80
+    preference:
+      matchExpressions:
+        - key: workload
+          operator: In
+          values: ["general"]
+~~~
+
+এখানে weight 1 থেকে 100-এর মধ্যে preference-এর গুরুত্ব বোঝায়। Scheduler preference-টি score-এ বিবেচনা করে, কিন্তু অন্য feasible Node-ও বেছে নিতে পারে।
+
 অর্থাৎ required rule Pod কোথায় শুরু হবে তা বাধ্যতামূলক করে, কিন্তু Node label পরিবর্তনের পর চলমান Pod সরিয়ে দেয় না।
 
 ### Taints ও tolerations: কোন Pod Node-এ আসতে পারবে?
@@ -164,6 +178,19 @@ Toleration taint remove করে না এবং Pod-কে ওই Node-এ sc
 - **Pod anti-affinity:** নির্দিষ্ট Pod-এর সঙ্গে একই topology domain share না করতে চায়।
 
 এখানে **topology domain** হলো Node বা zone-এর মতো group। `topologyKey: kubernetes.io/hostname` ব্যবহার করলে প্রতিটি Node আলাদা domain হয়। `topology.kubernetes.io/zone` ব্যবহার করলে zone অনুযায়ী domain তৈরি হয়।
+
+উদাহরণস্বরূপ, একই Node-এ menu-worker replica একাধিক না রাখতে anti-affinity ব্যবহার করা যায়:
+
+~~~yaml
+podAntiAffinity:
+  requiredDuringSchedulingIgnoredDuringExecution:
+    - labelSelector:
+        matchLabels:
+          app: menu-worker
+      topologyKey: kubernetes.io/hostname
+~~~
+
+এখানে একই `app: menu-worker` label-এর Pod একই hostname domain-এ থাকতে পারবে না। পর্যাপ্ত Node না থাকলে অতিরিক্ত replica Pending হতে পারে।
 
 Hard affinity/anti-affinity rule দিলে উপযুক্ত topology domain না থাকলে Pod Pending হতে পারে। তাই production-এ rule বেছে নেওয়ার সময় cluster-এর বাস্তব Node/zone topology বুঝতে হবে।
 
