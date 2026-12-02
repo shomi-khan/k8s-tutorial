@@ -44,7 +44,7 @@ Scheduler Pod-এর Node নির্বাচন করে; container চা�
 - **Capacity:** Node-এর মোট CPU ও memory capacity।
 - **Allocatable:** System reservation বাদ দিয়ে Kubernetes workload-কে দেওয়ার জন্য available resource।
 
-Scheduler সাধারণত Pod-এর resource request-কে Node-এর Allocatable resource-এর সঙ্গে তুলনা করে। Node-এর actual CPU usage কম হলেও request-এর জন্য পর্যাপ্ত Allocatable resource না থাকলে Pod schedule নাও হতে পারে।
+Scheduler Node-এর Allocatable budget থেকে আগে schedule হওয়া Pod-গুলোর request বিবেচনা করে দেখে নতুন Pod-এর request মেটানোর মতো অবশিষ্ট budget আছে কি না। Node-এর actual CPU usage কম হলেও request-গুলোর যোগফল Allocatable budget পূরণ করে ফেললে নতুন Pod schedule নাও হতে পারে।
 
 ~~~bash
 kubectl describe node <node-name>
@@ -66,7 +66,7 @@ resources:
     memory: "256Mi"
 ~~~
 
-- **Request:** Scheduler-এর placement হিসাবের input। Pod-এর একাধিক container থাকলে তাদের request একত্রে বিবেচনা করা হয়।
+- **Request:** Scheduler-এর placement হিসাবের input। সাধারণ application container-গুলোর request Pod-এর জন্য একত্রে হিসাব করা হয়; init container থাকলে scheduling calculation-এ আলাদা নিয়ম আছে।
 - **Limit:** Container-এর resource consumption-এর upper bound। এটি Scheduler-এর placement request নয়; runtime-এ enforce হয়।
 - `250m` মানে 0.25 CPU core।
 - `128Mi` মানে 128 mebibytes memory।
