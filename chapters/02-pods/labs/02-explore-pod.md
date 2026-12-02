@@ -160,6 +160,7 @@ Output-এর `RESTARTS` column আগের চেয়ে বাড়লে Ctrl+C
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{range .status.containerStatuses[*]}{.name}{": "}{.restartCount}{"\n"}{end}'
 kubectl describe pod pod-explorer -n pod-lab
+kubectl exec pod-explorer -n pod-lab -c helper -- curl -sS http://127.0.0.1/ >/dev/null && echo "web container is still responding"
 ~~~
 
 UID আগের মতোই থাকবে, কিন্তু helper container-এর restart count বাড়বে। অর্থাৎ container restart হয়েছে, Pod object replace হয়নি।
