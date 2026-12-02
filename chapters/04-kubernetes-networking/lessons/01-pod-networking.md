@@ -54,7 +54,7 @@ NetworkPolicy দিয়ে কোন Pod-এ কোন দিক থেকে tr
 
 এখানে একটি default behavior বোঝা জরুরি: কোনো Pod-এর জন্য Ingress বা Egress isolation চালু না থাকলে সেই direction-এ traffic সাধারণত allow থাকে। যে direction-এ policy দিয়ে isolation চালু করা হয়, সেই direction-এর traffic matching allow rule দিয়ে অনুমোদন করতে হয়।
 
-নিচের policy `app` Namespace-এর সব Pod-এর জন্য Ingress isolation চালু করছে, কিন্তু কোনো ingress allow rule দেয়নি। তাই অন্য Pod বা external source থেকে ওই Pod-গুলোর দিকে inbound connection allow হবে না; Egress এখনো default-এ allow থাকবে। Node থেকে আসা traffic এবং অনুমোদিত connection-এর reply traffic-এর ক্ষেত্রে Kubernetes-এর আলাদা semantics আছে, তাই এটিকে সাধারণ Pod-to-Pod traffic-এর mental model হিসেবে ধরো।
+নিচের policy `app` Namespace-এর সব Pod-এর জন্য Ingress isolation চালু করছে, কিন্তু নিজে কোনো ingress allow rule দেয়নি। তাই অন্য কোনো matching NetworkPolicy traffic allow না করলে, অন্য Pod বা external source থেকে ওই Pod-গুলোর দিকে inbound connection allow হবে না; Egress এখনো default-এ allow থাকবে। Node থেকে আসা traffic এবং অনুমোদিত connection-এর reply traffic-এর ক্ষেত্রে Kubernetes-এর আলাদা semantics আছে, তাই এটিকে সাধারণ Pod-to-Pod traffic-এর mental model হিসেবে ধরো।
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -94,7 +94,7 @@ spec:
           port: 8080
 ~~~
 
-এখানে policy-এর উপরের `podSelector` বলে কোন destination Pod-কে protect করা হবে। `from`-এর `podSelector` একই Namespace-এর source Pod বেছে নেয়, আর `ports` destination Pod-এর কোন port allow হবে তা নির্দিষ্ট করে। এই policy apply হলে Backend Pod-এর Ingress isolation চালু হয়; Frontend label না থাকা অন্য Pod থেকে inbound traffic allow হবে না।
+এখানে policy-এর উপরের `podSelector` বলে কোন destination Pod-কে protect করা হবে। `from`-এর `podSelector` একই Namespace-এর source Pod বেছে নেয়, আর `ports` destination Pod-এর কোন port allow হবে তা নির্দিষ্ট করে। এই policy apply হলে Backend Pod-এর Ingress isolation চালু হয়; এই policy অনুযায়ী Frontend label-যুক্ত Pod ছাড়া অন্য source allow পাবে না। তবে অন্য কোনো matching NetworkPolicy আলাদাভাবে সেই traffic allow করলে সেটিও কার্যকর হবে, কারণ matching policy-গুলোর allow rule additive।
 
 একটি Pod থেকে অন্য Pod-এ connection সফল হতে হলে দুই দিকের isolation বিবেচনা করতে হবে। Source Pod-এর Egress isolation চালু থাকলে তার Egress rule-এ connection allow থাকতে হবে। Destination Pod-এর Ingress isolation চালু থাকলে তার Ingress rule-এও connection allow থাকতে হবে। যে direction isolated নয়, সেখানে default behavior হলো allow।
 
