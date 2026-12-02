@@ -290,8 +290,8 @@ NodePort নিজে HTTP reverse proxy নয়; এটি Service-এ external 
 
 Production-এ একাধিক Node থাকতে পারে। User-কে Node-এর তালিকা দিয়ে বলা যায় না, “যেকোনো একটিতে request পাঠাও।” আমরা চাই একটি stable public address এবং external component, যা healthy target-এ traffic পাঠায়।
 
-- **L4 Load Balancer:** TCP/UDP connection ও network-level metadata নিয়ে কাজ করে। HTTP URL path বোঝা এর কাজ নয়।
-- **L7 Load Balancer:** HTTP/HTTPS বুঝতে পারে; host/path routing, TLS termination ইত্যাদি feature দিতে পারে।
+- **L4 Load Balancer:** OSI model-এর Transport Layer (Layer 4)-এ TCP/UDP connection ও port-এর মতো তথ্য দেখে traffic forward করে। HTTP URL path বোঝে না।
+- **L7 Load Balancer:** Application Layer (Layer 7)-এ HTTP/HTTPS request বুঝতে পারে; তাই host/path routing, TLS termination-এর মতো feature দিতে পারে।
 - **Health check:** target healthy কি না যাচাই করে; check পদ্ধতি integration-নির্ভর।
 - **Target:** Load Balancer Node IP:NodePort-এ traffic পাঠাতে পারে, অথবা Pod IP-তে সরাসরি পাঠাতে পারে।
 
