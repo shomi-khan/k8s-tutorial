@@ -114,6 +114,8 @@ spec:
             - containerPort: 80
 ~~~
 
+এই উদাহরণে ধরা হয়েছে `bytebistro` Namespace আগে থেকেই তৈরি আছে। Namespace না থাকলে Deployment apply করার আগে সেটি তৈরি করতে হবে।
+
 এখানে:
 
 - `apiVersion: apps/v1` Deployment resource-এর API group/version।
