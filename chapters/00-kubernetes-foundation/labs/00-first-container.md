@@ -140,7 +140,7 @@ docker run -d --name bytebistro-web-2 -p 8080:80 nginx:1.27
 docker rm -f bytebistro-web-2
 ~~~
 
-এখানে conflict container-এর ভিতরের port 80 নিয়ে নয়; host-এর একই port 8080 একাধিক container-কে একসঙ্গে publish করতে দেওয়া যায় না।
+এখানে conflict container-এর ভিতরের port 80 নিয়ে নয়; একই host IP ও protocol-এ port 8080 একাধিক container একসঙ্গে bind করতে পারে না।
 
 ## 9. Cleanup যাচাই
 
