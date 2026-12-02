@@ -29,7 +29,13 @@ kubectl delete namespace rbac-lab
 kubectl wait --for=delete namespace/rbac-lab --timeout=60s
 ```
 
-Namespace না থাকলে পরের ধাপে যাও।
+Namespace না থাকলে তৈরি করো:
+
+```bash
+kubectl create namespace rbac-lab
+```
+
+তারপর পরের ধাপে যাও।
 
 ## 2. Role ও RoleBinding তৈরি
 
