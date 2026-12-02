@@ -125,7 +125,7 @@ spec:
 - Template-এর labels selector-এর সঙ্গে match করতে হবে।
 - Template-এর `spec`-এ Pod-এর container ও image নির্দিষ্ট করা হয়।
 
-এই manifest apply করলে Deployment controller একটি ReplicaSet তৈরি ও manage করবে; ReplicaSet controller তিনটি Pod তৈরি করার চেষ্টা করবে।
+এই manifest apply করলে Deployment controller একটি ReplicaSet তৈরি ও manage করবে; ReplicaSet controller তিনটি Pod তৈরি করার চেষ্টা করবে। `kubectl apply` সফল হওয়া মানে API Server object গ্রহণ করেছে; সব Pod Ready হয়েছে, এমন নিশ্চয়তা নয়। `kubectl rollout status` rollout শেষ হয়েছে কি না অপেক্ষা করে জানায়।
 
 Deployment-এর status দেখতে `kubectl get deployment` চালালে তিনটি গুরুত্বপূর্ণ column পাবে:
 
