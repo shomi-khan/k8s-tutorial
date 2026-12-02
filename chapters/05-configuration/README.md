@@ -49,7 +49,12 @@ data:
 
 এখানে `data`-তে সাধারণ text value রাখা হয়েছে। `app.yaml` একটি file-এর content হিসেবে সংরক্ষিত। ConfigMap-এ password, API token বা private key রাখা উচিত নয়।
 
-YAML-এ `kind: ConfigMap` বলে object-এর ধরন ConfigMap। `metadata.name` ও `metadata.namespace` দিয়ে object-এর পরিচয় ও অবস্থান নির্ধারিত হয়। `data` হলো ConfigMap-এর key-value map: প্রতিটি key একটি configuration value-এর নাম, আর তার পরের text হলো value। `|` হলো YAML-এর block-scalar চিহ্ন; এর পরে একাধিক line থাকলে সেগুলো newline-সহ একটি text value হিসেবে রাখা হয়।
+ConfigMap manifest-এর field-গুলো হলো:
+
+- **`kind: ConfigMap`**: object-এর ধরন ConfigMap নির্ধারণ করে।
+- **`metadata.name` / `metadata.namespace`**: object-এর নাম ও Namespace নির্ধারণ করে।
+- **`data`**: key-value map; প্রতিটি key configuration value-এর নাম, আর তার পরের text হলো value।
+- **`|`**: YAML block-scalar চিহ্ন। এর পরে একাধিক line থাকলে সেগুলো newline-সহ একটি text value হিসেবে রাখা হয়.
 
 ConfigMap-এর value Pod-এ দুইভাবে পৌঁছাতে পারে:
 
@@ -84,7 +89,11 @@ stringData:
 
 এখানে `stringData` ব্যবহার করেছি, যাতে manifest-এ plain text value লেখা যায়। API Server এটি Secret-এর `data` representation-এ convert করে। Secret-এর `data` field-এ value Base64 encoded আকারে দেখা যায়।
 
-`type: Opaque` সাধারণ key-value Secret বোঝায়। `stringData` হলো লেখার সুবিধার field: এখানে plain text দিলে Kubernetes সেটিকে Secret-এর `data` field-এ রূপান্তর করে। `data` field-এ সরাসরি value দিলে সেটি Base64 encoded string হতে হয়। মনে রেখো, এই YAML field-গুলো Secret তৈরি ও উপস্থাপনের পদ্ধতি; এগুলো নিজেরা encryption বা access control তৈরি করে না।
+`type: Opaque` সাধারণ key-value Secret বোঝায়। এর field-গুলো মনে রাখো:
+
+- **`stringData`**: manifest-এ plain text value লেখার সুবিধার field। Kubernetes এটিকে Secret-এর `data` field-এ রূপান্তর করে।
+- **`data`**: সরাসরি value দিলে সেটি Base64 encoded string হতে হয়।
+- **Security note**: এই field-গুলো Secret তৈরি ও উপস্থাপনের পদ্ধতি; এগুলো নিজেরা encryption বা access control তৈরি করে না.
 
 কিন্তু **Base64 encryption নয়**। এটি reversible encoding; যার কাছে encoded value আছে, সে সহজেই original value বের করতে পারে। তাই Base64 দেখে Secret নিরাপদ মনে করা যাবে না।
 
@@ -122,7 +131,13 @@ env:
 
 এখানে `LOG_LEVEL` ConfigMap থেকে এবং `DATABASE_PASSWORD` Secret থেকে নেওয়া হচ্ছে। Resource দুটো Pod-এর একই Namespace-এ থাকতে হবে। অন্য Namespace-এর ConfigMap বা Secret-কে এই reference দিয়ে ব্যবহার করা যায় না।
 
-এই YAML অংশটি container-এর `env` list-এর ভেতরে থাকে। প্রতিটি item একটি environment variable তৈরি করে। `name` হলো application যে variable name পড়বে; `valueFrom` বলে value সরাসরি manifest-এ না লিখে কোথা থেকে নিতে হবে। `configMapKeyRef` বা `secretKeyRef`-এর `name` হলো ConfigMap/Secret object-এর নাম, আর `key` হলো তার ভেতরের নির্দিষ্ট entry।
+এই YAML অংশটি container-এর `env` list-এর ভেতরে থাকে। field-গুলোর অর্থ:
+
+- **`name`**: application যে environment variable name পড়বে।
+- **`valueFrom`**: value manifest-এ সরাসরি না লিখে কোথা থেকে নিতে হবে তা নির্ধারণ করে।
+- **`configMapKeyRef` / `secretKeyRef`**: যথাক্রমে ConfigMap বা Secret থেকে value নিতে বলে।
+- **`name`**: ConfigMap/Secret object-এর নাম।
+- **`key`**: ওই object-এর ভেতরের নির্দিষ্ট entry-এর নাম.
 
 ### File হিসেবে mount করা
 
