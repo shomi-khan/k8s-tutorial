@@ -25,7 +25,7 @@ kubectl config use-context minikube
 kubectl config current-context
 ~~~
 
-Output `minikube` না হলে থামো।
+Output `minikube` না হলে থামো। Node-এর STATUS `Ready` না হলে Lab শুরু কোরো না.
 
 Namespace `scheduling-lab` আগে থেকেই থাকলে resource inspect করো:
 
@@ -118,7 +118,7 @@ Apply করো:
 
 ~~~bash
 kubectl apply -f placement.yaml
-kubectl rollout status deployment/menu-worker -n scheduling-lab
+kubectl rollout status deployment/menu-worker -n scheduling-lab --timeout=120s
 kubectl get pods -n scheduling-lab -o wide
 kubectl describe node "$NODE"
 ~~~
@@ -239,11 +239,13 @@ kubectl top pods -n scheduling-lab
 
 ~~~bash
 kubectl delete namespace scheduling-lab
+kubectl wait --for=delete namespace/scheduling-lab --timeout=60s
 ~~~
 
-তারপর শুধু Lab-এর dedicated label remove করো:
+তারপর শুধু Lab-এর dedicated label remove করো। নতুন terminal-এ cleanup করলে Node name আবার বের করো:
 
 ~~~bash
+NODE=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
 kubectl label node "$NODE" bytebistro_scheduling-
 ~~~
 
