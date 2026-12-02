@@ -162,7 +162,7 @@ Container আমাদের সাহায্য করে:
 
 ## 4. Container বাড়লে নতুন সমস্যা: Operations
 
-ধরো, application-এর 8টি replica চলছে, 4টি server-এ ভাগ করা।
+ধরো, একই application-এর 8টি চলমান copy (এগুলোকে replica বলা হয়) 4টি server-এ ভাগ করে চালানো হচ্ছে।
 
 ```mermaid
 flowchart TD
@@ -204,7 +204,7 @@ Container-গুলো চালানো সম্ভব, কিন্তু �
 
 এগুলো একেকটি feature নয় মাত্র। এগুলো একসঙ্গে কাজ করার মতো একটি management system-এর প্রয়োজন তৈরি করে।
 
-এখানে **scheduling** বলতে সাধারণভাবে বোঝায়: কোনো application workload-কে কোন machine-এ চালানো হবে, সেই সিদ্ধান্ত। Kubernetes-এ এই সিদ্ধান্ত নেওয়ার জন্য Scheduler নামে একটি component আছে। Kubernetes-এর Pod ও Node কী, তা আমরা পরের অংশে আগে বুঝে নেব।
+এখানে **scheduling** বলতে সাধারণভাবে বোঝায়: কোনো application workload-কে কোন machine-এ চালানো হবে, সেই সিদ্ধান্ত। Kubernetes-এ এই সিদ্ধান্ত নেওয়ার জন্য Scheduler নামে একটি component আছে। এর কাজটি পরে Kubernetes-এর মৌলিক শব্দগুলোর সঙ্গে মিলিয়ে দেখব।
 
 ---
 
