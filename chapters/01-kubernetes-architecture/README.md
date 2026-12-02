@@ -156,7 +156,7 @@ spec:
 - `metadata`-তে নাম, Namespace ও label থাকে।
 - `spec`-এ Pod-এর desired configuration থাকে।
 - `containers`-এ কোন image থেকে container চালাতে হবে তা বলা হয়।
-- `containerPort: 80` container-এর application কোন port-এ listen করবে তা document করে। এটি নিজে থেকে host বা Internet-এ port খুলে দেয় না।
+- `containerPort: 80` manifest-এ জানায় যে container-এর application port 80 ব্যবহার করার কথা। এটি application-কে port 80-এ listen করায় না; application-এর নিজের configuration-এই listening port নির্ধারিত হয়। এই field নিজে থেকে host বা Internet-এ port খুলে দেয় না। পরে Service-এর `targetPort` দিয়ে Pod-এর application port-এ traffic পাঠানোর বিষয়টি Chapter 04-তে শিখব।
 
 এই manifest-এ সরাসরি Pod তৈরি করা হচ্ছে, Deployment নয়। তাই Pod object delete করলে Kubernetes নিজে থেকে নতুন Pod object তৈরি করবে না। Pod-এর container process crash করলে kubelet Pod-এর restart policy অনুযায়ী container আবার চালানোর চেষ্টা করতে পারে, কিন্তু সেটি নতুন Pod তৈরি করার সমান নয়। Deployment কীভাবে Pod-এর সংখ্যা বজায় রাখে, Chapter 03-তে শিখব।
 
