@@ -127,6 +127,12 @@ spec:
 
 এই manifest apply করলে Deployment controller একটি ReplicaSet তৈরি ও manage করবে; ReplicaSet controller তিনটি Pod তৈরি করার চেষ্টা করবে।
 
+Deployment-এর status দেখতে `kubectl get deployment` চালালে তিনটি গুরুত্বপূর্ণ column পাবে:
+
+- **READY:** কতটি Pod Ready, আর মোট কতটি desired replica।
+- **UP-TO-DATE:** কতটি Pod সর্বশেষ Pod template অনুযায়ী তৈরি হয়েছে।
+- **AVAILABLE:** কতটি Pod Deployment-এর availability requirement পূরণ করছে। `minReadySeconds` configure করলে Pod Ready হওয়ার পরও নির্দিষ্ট সময় healthy থাকতে হয়, তারপর Available হিসেবে গণ্য হয়। Default `minReadySeconds` হলো 0।
+
 ## 5. Pod হারিয়ে গেলে কী ঘটে?
 
 Deployment-managed Pod delete করলে ReplicaSet controller actual Pod count কমে যেতে দেখে। Desired count তিনটি কিন্তু actual count দুটি হলে সে replacement Pod তৈরি করে। নতুন Pod-এর নাম ও UID আগের Pod-এর মতো হবে না। Pod IP-ও বদলাতে পারে।
@@ -147,7 +153,9 @@ sequenceDiagram
   K->>API: Report Pod status
 ~~~
 
-এটিকে **self-healing behavior** বলা হয়। তবে Kubernetes replacement Pod তৈরি করার চেষ্টা করে, application-এর bug বা database failure নিজে থেকে ঠিক করে না। Image pull error বা Node capacity shortage থাকলে replacement Pod Pending বা NotReady অবস্থায় থাকতে পারে।
+এটিকে **self-healing behavior** বলা হয়। তবে এখানে Chapter 02-এর একটি পার্থক্য মনে রাখো: Pod-এর ভিতরের container process crash করলে kubelet Pod-এর restartPolicy অনুযায়ী সাধারণত সেই container-টিই restart করে; ReplicaSet নতুন Pod object তৈরি করে না। Pod object delete হলে বা Pod terminal state-এ গেলে ReplicaSet desired count পূরণ করতে replacement Pod তৈরি করে.
+
+Kubernetes replacement Pod তৈরি করার চেষ্টা করে, application-এর bug বা database failure নিজে থেকে ঠিক করে না। Image pull error বা Node capacity shortage থাকলে replacement Pod Pending বা NotReady অবস্থায় থাকতে পারে।
 
 ## 6. Scale: তিনটি থেকে পাঁচটি replica
 
