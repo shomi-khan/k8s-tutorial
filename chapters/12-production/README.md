@@ -44,9 +44,15 @@ flowchart TD
   SCH --> P2
   SCH --> P3
 
-  S["Service selector / endpoint routing"] -. "selects eligible endpoints" .-> P1
-  S -. "selects eligible endpoints" .-> P2
-  S -. "selects eligible endpoints" .-> P3
+  S["Service selector"] --> ESC["EndpointSlice controller"]
+  P1 --> ESC
+  P2 --> ESC
+  P3 --> ESC
+  ESC --> ES["EndpointSlices<br/>eligible endpoint addresses"]
+  ES -. "watched by" .-> DP["Service data plane"]
+  DP --> P1
+  DP --> P2
+  DP --> P3
 ```
 
 Diagram-টি ধারণা বোঝানোর জন্য। এখানে প্রতিটি zone একটি আলাদা failure domain। একটি Node নষ্ট হলে অন্য Node-এর replica traffic নিতে পারে। এমনকি একটি zone পুরোপুরি unavailable হলেও অন্য zone-এর replica service চালু রাখতে সাহায্য করতে পারে। তবে database, storage, network এবং external dependency-গুলোকেও failure domain জুড়ে resilient হতে হবে। Single-node Minikube-এ Node বা zone redundancy পরীক্ষা করা সম্ভব নয়।
