@@ -83,7 +83,7 @@ HPA controller current metric ও target metric তুলনা করে desire
 
 CPU utilization হলো container-এর actual CPU usage, তার CPU request-এর তুলনায় percentage। তাই CPU utilization-based HPA-এর জন্য CPU request দরকার। Request না থাকলে utilization হিসাব করা যায় না। HPA Resource metrics ছাড়াও custom বা external metric ব্যবহার করতে পারে; এই example CPU metric ব্যবহার করছে।
 
-HPA replica count পরিবর্তন করে, কিন্তু Node capacity তৈরি করে না। Cluster autoscaler বা managed node autoscaling আলাদা infrastructure-level mechanism। Metric source unavailable হলে HPA সঠিকভাবে scale decision নিতে পারে না.
+HPA replica count পরিবর্তন করে, কিন্তু Node capacity তৈরি করে না। Cluster autoscaler বা managed node autoscaling আলাদা infrastructure-level mechanism। Metric source unavailable হলে HPA সঠিকভাবে scale decision নিতে পারে না।
 
 ## 5. PodDisruptionBudget
 
