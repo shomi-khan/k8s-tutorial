@@ -2,7 +2,7 @@
 
 [← Chapter 08](../README.md)
 
-এই Lab-এ Minikube-এ NGINX Deployment ও Service তৈরি করব। প্রথমে Startup probe failure, তারপর Readiness failure এবং শেষে Liveness failure তৈরি করব। প্রতিটি ক্ষেত্রে Pod status, EndpointSlice ও restart count পর্যবেক্ষণ করব।
+এই Lab-এ Minikube-এ whoami server Deployment ও Service তৈরি করব। প্রথমে Startup probe failure, তারপর Readiness failure এবং শেষে Liveness failure তৈরি করব। প্রতিটি ক্ষেত্রে Pod status, EndpointSlice ও restart count পর্যবেক্ষণ করব।
 
 > **Safety:** সব resource **probe-lab** Namespace-এ থাকবে। Cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে। অন্য কাজের resource থাকলে Lab চালিও না।
 
@@ -53,8 +53,8 @@ spec:
         app: web
     spec:
       containers:
-        - name: nginx
-          image: nginx:1.27
+        - name: whoami
+          image: traefik/whoami:v1.11.0
           ports:
             - containerPort: 80
           startupProbe:
@@ -90,7 +90,7 @@ Service-এর selector **app: web** label-যুক্ত Pod খুঁজে �
 
 ## 3. Startup probe failure তৈরি
 
-Deployment-এর Pod template patch করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod rollout শুরু হয়। পুরোনো Pod-গুলো replacement Ready না হওয়া পর্যন্ত traffic নিতে পারে। এবার Startup probe-এর path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
+Deployment-এর Pod template patch করলে নতুন ReplicaSet তৈরি হয় এবং নতুন Pod rollout শুরু হয়। পুরোনো Pod-গুলো replacement Ready না হওয়া পর্যন্ত traffic নিতে পারে। এবার Startup probe-এর path এমন একটি path-এ বদলাও যা whoami server-এ নেই:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
@@ -121,7 +121,7 @@ Startup probe success হলে readiness ও liveness probe কাজ শুর
 
 ## 5. Readiness failure তৈরি
 
-এবার readiness path এমন একটি path-এ বদলাও যা NGINX-এ নেই:
+এবার readiness path এমন একটি path-এ বদলাও যা whoami server-এ নেই:
 
 ~~~bash
 kubectl patch deployment web -n probe-lab --type=json \
