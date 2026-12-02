@@ -100,6 +100,8 @@ kubectl describe node <node-name>
 
 কিছু workload-এর জন্য নির্দিষ্ট Node group দরকার হয়। যেমন, একটি batch worker শুধু general-purpose Node-এ চলবে। Kubernetes Node label ও Pod placement rule দিয়ে এই পছন্দ বা বাধ্যবাধকতা প্রকাশ করা যায়।
 
+**Node label** হলো Node-এর metadata-তে রাখা key-value pair; যেমন `workload=general`। Selector এই label match করে Node বেছে নেয়। Label নিজে কোনো Node-কে reserve বা protect করে না। Taint-এর কাজ আলাদা: matching toleration না থাকা Pod-কে Node-এ schedule হতে বাধা দেওয়া.
+
 ### nodeSelector: সহজ hard requirement
 
 ~~~yaml
