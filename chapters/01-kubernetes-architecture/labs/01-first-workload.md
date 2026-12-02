@@ -74,7 +74,13 @@ EOF
 
 Manifest-এ দুটি Kubernetes object আছে। প্রথম object-টি Namespace তৈরি করে। দ্বিতীয় object-টি সেই Namespace-এর মধ্যে Pod তৈরি করে। YAML-এর `---` চিহ্ন একাধিক document আলাদা করে।
 
-প্রথম object-এ `apiVersion: v1` বলে core API group-এর version ব্যবহার হচ্ছে, আর `kind: Namespace` বলে Namespace object তৈরি হবে। `metadata.name` হলো Namespace-এর নাম। দ্বিতীয় object-এ `kind: Pod`; `metadata.name` Pod-এর নাম এবং `metadata.namespace` বলে Pod-টি কোন Namespace-এ থাকবে। `metadata.labels`-এ `app: menu-web` একটি key-value label। `spec`-এর মধ্যে Pod-এর desired configuration থাকে, আর `containers` list-এ container-এর নাম ও image দেওয়া হয়েছে। YAML-এর indentation দেখে বোঝো কোন field কোন object-এর অংশ।
+দুটি object-এর field-গুলো আলাদা করে পড়ি:
+
+- **প্রথম object**: `apiVersion: v1` core API group-এর version বোঝায়; `kind: Namespace` বলে Namespace object তৈরি হবে; `metadata.name` হলো Namespace-এর নাম।
+- **দ্বিতীয় object**: `kind: Pod` বলে Pod তৈরি হবে; `metadata.name` Pod-এর নাম; `metadata.namespace` Pod-টি কোন Namespace-এ থাকবে তা নির্ধারণ করে।
+- **`metadata.labels`**: `app: menu-web` একটি key-value label, যা পরে selector দিয়ে Pod খুঁজতে কাজে লাগবে।
+- **`spec`**: Pod-এর desired configuration রাখে। এর `containers` list-এ container-এর নাম ও image দেওয়া হয়েছে।
+- **Indentation**: YAML-এ indentation দেখে বোঝা যায় কোন field কোন object বা field-এর child।
 
 Pod specification-এ image, label ও container port declare করা হয়েছে। Label হলো key-value metadata, যা পরে Service ও controller-কে Pod খুঁজে পেতে সাহায্য করে। এই Lab-এ label-টি inspect করব; Service-এর সঙ্গে এর ব্যবহার Chapter 04-তে শিখব।
 
@@ -89,7 +95,11 @@ kubectl get pods -n bytebistro-ch01 -o wide
 kubectl describe pod menu-web -n bytebistro-ch01
 ~~~
 
-Command-এ `-f` মানে file: Kubernetes-কে এই YAML manifest পড়তে বলছে। `-n` মানে Namespace: কোন Namespace-এ Pod খুঁজবে তা নির্দিষ্ট করছে। `-o wide` মানে output-এর অতিরিক্ত column দেখাবে, যেমন Pod IP ও Node। এগুলো `kubectl`-এর option বা flag; YAML-এর অংশ নয়।
+এই command-এ ব্যবহৃত flag-গুলো YAML-এর অংশ নয়; এগুলো `kubectl`-কে অতিরিক্ত নির্দেশ দেয়:
+
+- **`-f <file>`**: manifest file থেকে resource পড়তে বলে। `-f` হলো `--filename`-এর সংক্ষিপ্ত রূপ।
+- **`-n <namespace>`**: কোন Namespace-এ resource খুঁজবে তা নির্দিষ্ট করে। `-n` হলো `--namespace`-এর সংক্ষিপ্ত রূপ।
+- **`-o wide`**: output-এ Pod IP ও Node-এর মতো অতিরিক্ত column দেখায়। `-o` হলো `--output`-এর সংক্ষিপ্ত রূপ।
 
 প্রথমবার image download করতে কিছুটা সময় লাগতে পারে। Pod `Ready` না হওয়া পর্যন্ত অপেক্ষা করো:
 
@@ -130,7 +140,11 @@ kubectl get pod menu-web -n bytebistro-ch01 -o jsonpath='{.metadata.uid}{"\n"}{.
 kubectl get nodes -o wide
 ~~~
 
-প্রথম command-এ `-o yaml` পুরো Pod object YAML আকারে দেখায়। দ্বিতীয় command-এ `-o jsonpath=...` ব্যবহার করে object-এর ভেতর থেকে শুধু UID, Pod IP ও Node name বের করা হয়েছে। `{.metadata.uid}` মানে metadata-এর `uid` field; `{.status.podIP}` মানে status-এর `podIP` field। মাঝখানের `{"\n"}` প্রতিটি value-এর পরে newline যোগ করে, যাতে output আলাদা লাইনে দেখা যায়।
+Output বেছে নেওয়ার flag `-o` দিয়ে পুরো object বা নির্দিষ্ট field দেখা যায়:
+
+- **`-o yaml`**: পুরো Pod object YAML আকারে দেখায়।
+- **`-o jsonpath=...`**: object-এর ভেতর থেকে নির্দিষ্ট field বের করে। যেমন `{.metadata.uid}` metadata-এর `uid` field এবং `{.status.podIP}` status-এর `podIP` field বোঝায়।
+- **`{\"\\n\"}`**: প্রতিটি value-এর পরে newline যোগ করে, যাতে output আলাদা লাইনে দেখা যায়।
 
 এখানে Pod-এর UID, IP এবং কোন Node-এ schedule হয়েছে তা দেখবে।
 
