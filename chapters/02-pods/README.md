@@ -30,6 +30,8 @@ Pod-এর গুরুত্বপূর্ণ বৈশিষ্ট্য:
 
 সাধারণ application-এর ক্ষেত্রে একটি Pod-এ একটি container রাখাই সবচেয়ে প্রচলিত। একাধিক container তখনই রাখব, যখন তাদের একই lifecycle ও network/storage context share করার বাস্তব প্রয়োজন আছে।
 
+একটি গুরুত্বপূর্ণ সীমা মনে রাখো: একই Pod-এর container-গুলো একই network namespace share করলেও তাদের root filesystem আলাদা থাকে। একটি container-এর file অন্য container থেকে সরাসরি দেখা যায় না; file share করতে volume declare করে দুই container-এ mount করতে হয়। Container-গুলো একই Pod-এ থাকলেও তাদের process আলাদা container-এর ভিতরে চলে।
+
 ## 2. Pod-এর mental model
 
 ~~~mermaid
@@ -124,7 +126,7 @@ Pod-এর container-গুলো volume দিয়ে file share করতে �
 
 - **Sidecar:** মূল application-এর পাশে logging, proxy বা telemetry helper।
 - **Adapter:** application-এর output অন্য format-এ রূপান্তর করে।
-- **Ambassador:** application-এর network communication-এ helper হিসেবে কাজ করে।
+- **Ambassador:** application ও বাইরের service-এর মাঝখানে proxy হিসেবে কাজ করে; যেমন connection management বা retry policy সামলাতে পারে।
 
 তবে শুধু দুটি container আছে বলে একই Pod-এ রাখতে হবে, এমন নয়। আলাদা scaling, আলাদা deployment বা আলাদা lifecycle দরকার হলে আলাদা Pod ভালো। একই Pod-এর container-গুলো আলাদা করে scale করা যায় না; Pod-ই scheduling unit।
 
