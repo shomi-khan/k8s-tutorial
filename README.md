@@ -43,7 +43,7 @@ YAML ও command হলো Kubernetes-এর behavior প্রকাশ ও প
 | 01 | প্রথমবার Kubernetes-এ Backend চালানো | Cluster, Node, API Server এবং প্রথম workload |
 | 02 | Pod-এর ভেতরে কী ঘটে এবং container restart কীভাবে কাজ করে | Pod, shared network, lifecycle, identity ও multi-container |
 | 03 | একটি Pod যথেষ্ট নয়; replacement ও release দরকার | ReplicaSet, Deployment, reconciliation, scaling, rollout ও rollback |
-| 04 | User-রা কীভাবে application-এ পৌঁছাবে? | Pod networking, CNI, Service, EndpointSlice, DNS, NodePort, LoadBalancer, Ingress ও Gateway API |
+| 04 | User-রা কীভাবে application-এ পৌঁছাবে? | [Networking Journey](chapters/04-kubernetes-networking/README.md): Pod network → Service discovery → External traffic → Ingress routing |
 | 05 | Environment অনুযায়ী configuration বদলাতে হবে | ConfigMap, Secret, environment variable ও mounted file |
 | 06 | Container restart হলেও data টিকে থাকতে হবে | Volume, PV, PVC ও StorageClass |
 | 07 | Node capacity ও Pod placement নিয়ে সিদ্ধান্ত | Scheduler, requests/limits, affinity, taints ও tolerations |
