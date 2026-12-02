@@ -158,7 +158,12 @@ flowchart LR
 
 Service-এর selector Pod-এর label match করে। যেমন `app: backend` selector `app=backend` label-যুক্ত eligible Pod-গুলোকে backend হিসেবে নির্বাচন করে। Pod replace হলে Service-এর identity একই থাকে; backend endpoint list update হয়।
 
-এই সম্পর্কটি বুঝতে মনে রাখো: Service-এর `spec.selector` হলো search rule, আর Pod-এর `metadata.labels` হলো খোঁজার জন্য দেওয়া tag। দুই জায়গার key এবং value মিললেই Pod selector-এর সঙ্গে match করে। Selector নিজে Pod-এর label তৈরি বা পরিবর্তন করে না।
+Service ও Pod-এর label-এর সম্পর্কটি এভাবে মনে রাখো:
+
+- **Service-এর `spec.selector`**: কোন label-যুক্ত Pod খুঁজবে, সেই search rule।
+- **Pod-এর `metadata.labels`**: Pod-কে চেনানোর key-value tag।
+- **Matching**: দুই জায়গার key ও value মিললে Pod selector-এর সঙ্গে match করে।
+- **মনে রাখবে**: Selector নিজে Pod-এর label তৈরি বা পরিবর্তন করে না.
 
 ### Service manifest পড়ি
 
