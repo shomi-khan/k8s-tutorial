@@ -41,10 +41,11 @@ sequenceDiagram
   participant CR as Container Runtime
   participant CNI as CNI Plugin
   participant P as Pod Network Namespace
-  K->>CR: Create Pod sandbox
-  CR->>CNI: Configure network
-  CNI->>P: Interface + IP + routes
-  CNI-->>CR: Network setup complete
+  K->>CR: Request Pod sandbox
+  CR->>CR: Create sandbox and network namespace
+  CR->>CNI: Invoke CNI ADD for the namespace
+  CNI->>P: Attach interface and configure IP/routes
+  CNI-->>CR: Return network configuration
   CR-->>K: Sandbox ready
 ```
 
@@ -194,15 +195,14 @@ Service-এর selector নিজে packet forward করে না। Kubernet
 
 ```mermaid
 flowchart TD
-  S["Service selector"] --> C["EndpointSlice controller"]
-  C --> E["EndpointSlice"]
-  E --> A["Pod IP A"]
-  E --> B["Pod IP B"]
-  E --> D["Pod IP C"]
-  E -. "endpoint information" .-> DP["Node data plane"]
-  DP --> A
-  DP --> B
-  DP --> D
+  S["Service object<br/>selector"] -->|"observed by"| C["EndpointSlice controller"]
+  P["Matching Pods<br/>labels and readiness"] -->|"observed by"| C
+  C -->|"creates / updates"| E["EndpointSlice"]
+
+  E -. "watched by" .-> DP["Service data plane<br/>kube-proxy or replacement"]
+  U["Client"] -->|"connects to ClusterIP:port"| VIP["Service virtual IP"]
+  VIP --> DP
+  DP -->|"forwards to selected endpoint"| P
 ```
 
 EndpointSlice হলো backend endpoint-এর control-plane representation। এটি নিজে proxy নয়, packet forward করে না।
@@ -256,9 +256,9 @@ NodePort Service একটি নির্দিষ্ট port cluster-এর �
 ```mermaid
 flowchart LR
   U["External client"] -->|"NodeIP:NodePort"| N["Kubernetes Node"]
-  N --> DP["Node Service dataplane"]
-  DP --> S["Service"]
-  S --> P["Eligible Pod"]
+  N --> DP["Node Service data plane"]
+  S["NodePort Service object"] -. "configures" .-> DP
+  DP -->|"forwards to a selected endpoint"| P["Eligible backend Pod"]
 ```
 
 উদাহরণ:
