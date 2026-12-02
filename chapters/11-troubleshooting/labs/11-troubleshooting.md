@@ -18,13 +18,9 @@ Context `minikube` না হলে `kubectl config use-context minikube` কর
 
 ## 2. Namespace প্রস্তুত করো
 
-Namespace `troubleshooting-lab` আগে থেকেই থাকলে resource inspect করো:
+Namespace `troubleshooting-lab` আগে থেকেই থাকলে থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-```bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n troubleshooting-lab
-```
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ```bash
 kubectl delete namespace troubleshooting-lab
