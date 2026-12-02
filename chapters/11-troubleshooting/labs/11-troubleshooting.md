@@ -38,7 +38,7 @@ kubectl create namespace troubleshooting-lab --dry-run=client -o yaml | kubectl 
 Deployment ও Service তৈরি করো:
 
 ```bash
-kubectl create deployment web --image=nginx:1.27 -n troubleshooting-lab
+kubectl create deployment web --image=traefik/whoami:v1.11.0 -n troubleshooting-lab
 kubectl rollout status deployment/web -n troubleshooting-lab --timeout=120s
 kubectl expose deployment web --name=web --port=80 --target-port=80 -n troubleshooting-lab
 ```
@@ -73,7 +73,7 @@ kubectl get endpointslices -n troubleshooting-lab \
 ## 4. Scenario B: Image pull failure
 
 ```bash
-kubectl create deployment broken-image --image=example.invalid/bytebistro/nope:v999 -n troubleshooting-lab
+kubectl create deployment broken-image --image=example.invalid/demo/nope:v999 -n troubleshooting-lab
 kubectl get pods -n troubleshooting-lab -w
 ```
 
@@ -95,7 +95,7 @@ kubectl delete deployment broken-image -n troubleshooting-lab
 ## 5. Scenario C: Readiness failure
 
 ```bash
-kubectl create deployment not-ready --image=nginx:1.27 -n troubleshooting-lab
+kubectl create deployment not-ready --image=traefik/whoami:v1.11.0 -n troubleshooting-lab
 kubectl rollout status deployment/not-ready -n troubleshooting-lab --timeout=120s
 kubectl expose deployment not-ready --name=not-ready --port=80 --target-port=80 -n troubleshooting-lab
 kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
