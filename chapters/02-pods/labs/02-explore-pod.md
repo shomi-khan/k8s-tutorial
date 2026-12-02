@@ -2,7 +2,7 @@
 
 এই Lab-এ ByteBistro-র জন্য একটি standalone Pod তৈরি করব। Pod-এ থাকবে NGINX web container এবং একটি helper container। Helper-এর localhost request দিয়ে shared network namespace পরীক্ষা করব। এরপর container restart ও Pod replacement-এর পার্থক্য দেখব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context যাচাই না করে command চালিও না। এই Lab-এর Namespace হলো `pod-lab`; cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। Active context যাচাই না করে command চালিও না। এই Lab-এর Namespace হলো `pod-lab`; Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর Pod নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না।
 
 [← Chapter 02: Pods](../README.md)
 
@@ -23,13 +23,9 @@ kubectl config current-context
 
 Output `minikube` না হলে থামো।
 
-যদি `pod-lab` Namespace আগে থেকেই থাকে, তার resource inspect করো:
+যদি `pod-lab` Namespace আগে থেকেই থাকে, থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n pod-lab
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। যদি নিশ্চিত হও এটি শুধু এই Lab-এর আগের run-এর Namespace, তাহলে আগের resource cleanup করে শুরু করতে পারো:
+যদি নিশ্চিত হও এটি শুধু এই Lab-এর আগের run-এর Namespace, তাহলে আগের resource cleanup করে শুরু করতে পারো:
 
 ~~~bash
 kubectl delete namespace pod-lab
@@ -97,7 +93,12 @@ kubectl get pod pod-explorer -n pod-lab -o wide
 kubectl describe pod pod-explorer -n pod-lab
 ~~~
 
-Pod status, IP, Node, image, resource ও Events পর্যবেক্ষণ করো। প্রথমবার image download হতে সময় লাগতে পারে।
+Pod status, IP, Node, image, resource ও Events পর্যবেক্ষণ করো। প্রথমবার image download হতে সময় লাগতে পারে। Wait timeout হলে Pod-এর Events ও container state দেখো:
+
+~~~bash
+kubectl describe pod pod-explorer -n pod-lab
+kubectl get events -n pod-lab --sort-by=.metadata.creationTimestamp
+~~~
 
 ## 4. Metadata, spec, status
 
@@ -155,7 +156,7 @@ Restart count বাড়া পর্যন্ত পর্যবেক্ষণ 
 kubectl get pod pod-explorer -n pod-lab -w
 ~~~
 
-Output-এর `RESTARTS` column বাড়ার পর Pod আবার `READY 2/2` এবং `STATUS Running` হলে Ctrl+C চাপো। এতে helper container restart সম্পন্ন হয়েছে। তারপর:
+Output-এর `RESTARTS` column বাড়ার পর Pod আবার `READY 2/2` এবং `STATUS Running` হলে Ctrl+C চাপো। এতে helper container restart সম্পন্ন হয়েছে। যদি দীর্ঘ সময়েও restart না হয়, Ctrl+C দিয়ে watch বন্ধ করে `kubectl describe pod` ও Events inspect করো। তারপর:
 
 ~~~bash
 kubectl get pod pod-explorer -n pod-lab -o jsonpath='{.metadata.uid}{"\n"}{range .status.containerStatuses[*]}{.name}{": "}{.restartCount}{"\n"}{end}'
