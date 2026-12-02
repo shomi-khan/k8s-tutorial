@@ -4,7 +4,7 @@
 
 ## ByteBistro-র incident
 
-Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod delete করে দেখব কীভাবে desired replica count ফিরে আসে।
+Menu API-র তিনটি replica চালু। একটি Pod হঠাৎ delete হয়ে গেল। Engineer-কে কি manually নতুন Pod তৈরি করতে হবে? এই lab-এ Deployment apply করে controller-generated ReplicaSet ও Pod observe করব, তারপর একটি Pod object delete করে দেখব কীভাবে ReplicaSet নতুন Pod তৈরি করে। এটি Chapter 02/08-এর container restart থেকে আলাদা: সেখানে Pod object একই থাকে, এখানে নতুন Pod object ও নতুন UID তৈরি হবে.
 
 > **Safety:** সব resource `control-lab` namespace-এ থাকবে। শুধু lab-এর Pod delete করবে।
 
@@ -16,7 +16,7 @@ kubectl get nodes
 kubectl get namespace control-lab
 ```
 
-Context `minikube` না হলে `kubectl config use-context minikube` করো।
+Context `minikube` না হলে `kubectl config use-context minikube` করো। `kubectl get nodes` output-এ Node-এর STATUS `Ready` থাকতে হবে.
 
 Namespace `control-lab` আগে থেকেই থাকলে resource inspect করো:
 
@@ -39,7 +39,7 @@ Namespace না থাকলে পরের ধাপে যাও।
 kubectl create namespace control-lab --dry-run=client -o yaml | kubectl apply -f -
 kubectl create deployment menu-api --image=nginx:1.27 -n control-lab
 kubectl scale deployment/menu-api --replicas=3 -n control-lab
-kubectl rollout status deployment/menu-api -n control-lab
+kubectl rollout status deployment/menu-api -n control-lab --timeout=120s
 kubectl get deployment,replicaset,pods -n control-lab
 ```
 
@@ -102,6 +102,7 @@ Deployment object desired replicas প্রকাশ করে। Events হল
 
 ```bash
 kubectl delete namespace control-lab
+kubectl wait --for=delete namespace/control-lab --timeout=60s
 kubectl get namespace control-lab
 ```
 
