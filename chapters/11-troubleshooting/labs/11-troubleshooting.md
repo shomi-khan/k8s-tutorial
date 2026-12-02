@@ -14,6 +14,8 @@ kubectl get nodes
 kubectl get namespace troubleshooting-lab
 ```
 
+Context `minikube` না হলে `kubectl config use-context minikube` করো। Node-এর STATUS `Ready` না হলে Lab শুরু কোরো না.
+
 ## 2. Namespace প্রস্তুত করো
 
 Namespace `troubleshooting-lab` আগে থেকেই থাকলে resource inspect করো:
@@ -41,7 +43,7 @@ Deployment ও Service তৈরি করো:
 
 ```bash
 kubectl create deployment web --image=nginx:1.27 -n troubleshooting-lab
-kubectl rollout status deployment/web -n troubleshooting-lab
+kubectl rollout status deployment/web -n troubleshooting-lab --timeout=120s
 kubectl expose deployment web --name=web --port=80 --target-port=80 -n troubleshooting-lab
 ```
 
@@ -98,7 +100,7 @@ kubectl delete deployment broken-image -n troubleshooting-lab
 
 ```bash
 kubectl create deployment not-ready --image=nginx:1.27 -n troubleshooting-lab
-kubectl rollout status deployment/not-ready -n troubleshooting-lab
+kubectl rollout status deployment/not-ready -n troubleshooting-lab --timeout=120s
 kubectl expose deployment not-ready --name=not-ready --port=80 --target-port=80 -n troubleshooting-lab
 kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
   -p='[{"op":"add","path":"/spec/template/spec/containers/0/readinessProbe","value":{"httpGet":{"path":"/missing","port":80},"periodSeconds":5,"failureThreshold":2}}]'
@@ -116,7 +118,7 @@ Fix path:
 ```bash
 kubectl patch deployment not-ready -n troubleshooting-lab --type=json \
   -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/"}]'
-kubectl rollout status deployment/not-ready -n troubleshooting-lab
+kubectl rollout status deployment/not-ready -n troubleshooting-lab --timeout=120s
 kubectl get endpointslices -n troubleshooting-lab \
   -l kubernetes.io/service-name=not-ready -o yaml
 ```
@@ -161,6 +163,7 @@ kubectl exec client -n troubleshooting-lab -- wget -T 3 -S -O- http://wrong-port
 
 ```bash
 kubectl delete namespace troubleshooting-lab
+kubectl wait --for=delete namespace/troubleshooting-lab --timeout=60s
 kubectl get namespace troubleshooting-lab
 ```
 
