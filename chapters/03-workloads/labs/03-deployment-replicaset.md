@@ -2,7 +2,7 @@
 
 এই Lab-এ ByteBistro-এর menu web workload-কে Deployment দিয়ে manage করব। Deployment → ReplicaSet → Pod relationship, self-healing, scaling, rolling update ও rollback পর্যবেক্ষণ করব।
 
-> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই Lab-এর Namespace হলো `workload-lab`; cleanup-এ Namespace delete করলে এর সব namespaced resource মুছে যাবে।
+> **Safety:** নিজের local Minikube cluster ব্যবহার করো। এই Lab-এর Namespace হলো `workload-lab`; Namespace delete করলে তার সব namespaced resource মুছে যাবে, শুধু এই Lab-এর Deployment নয়। Namespace আগে থেকেই থাকলে সেটি যে শুধু এই Lab-এর জন্যই তৈরি হয়েছিল, তা নিশ্চিত না হওয়া পর্যন্ত Lab চালিও না।
 
 [← Chapter 03: Workloads](../README.md)
 
@@ -23,13 +23,9 @@ kubectl config current-context
 
 Output `minikube` না হলে থামো।
 
-যদি `workload-lab` Namespace আগে থেকেই থাকে, resource inspect করো:
+যদি `workload-lab` Namespace আগে থেকেই থাকে, থামো। এটি আগের Lab run থেকে রয়ে গেছে কি না এবং এর মধ্যে অন্য কোনো প্রয়োজনীয় resource আছে কি না, তা নিশ্চিত করো। শুধু `kubectl get all` বা কয়েকটি resource type inspect করে সিদ্ধান্ত নিও না, কারণ Kubernetes-এ আরও অনেক ধরনের namespaced resource থাকতে পারে।
 
-~~~bash
-kubectl get all,configmap,secret,pvc,serviceaccount -n workload-lab
-~~~
-
-অন্য কাজের resource থাকলে Lab চালিও না এবং Namespace delete কোরো না। নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তারপর প্রয়োজন হলে cleanup করো:
+যদি নিশ্চিত হও Namespace-টি শুধু এই Lab-এর আগের run-এর জন্য তৈরি হয়েছিল, তখনই cleanup করো:
 
 ~~~bash
 kubectl delete namespace workload-lab
@@ -136,8 +132,14 @@ Watch শেষ করতে Ctrl+C চাপো। নতুন Pod আসব�
 
 ~~~bash
 kubectl scale deployment/menu-web --replicas=5 -n workload-lab
-kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
+kubectl get deployment -n workload-lab -w
+~~~
+
+Deployment-এর `READY` column-এ `5/5` দেখলে Ctrl+C চাপো। এরপর scale down করো:
+
+~~~bash
 kubectl scale deployment/menu-web --replicas=2 -n workload-lab
+kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 kubectl get deployment,replicaset,pods -n workload-lab -l app=menu-web
 ~~~
 
@@ -167,7 +169,7 @@ Rolling update মানেই zero downtime guarantee নয়। Readiness probe
 
 ## 7. Rollback
 
-এই Lab-এ `nginx:1.28` image valid, তাই rollout সফল হওয়ার পর আমরা ইচ্ছাকৃতভাবে আগের revision-এ ফিরে যাওয়ার সিদ্ধান্ত simulate করব। বাস্তবে নতুন version failure করলে একই rollback command ব্যবহার করা যায়। Image pull failure ও rollout stuck হওয়ার diagnosis Chapter 11-এ অনুশীলন করেছ.
+এই Lab-এ `nginx:1.28` image valid, তাই rollout সফল হওয়ার পর আমরা ইচ্ছাকৃতভাবে আগের revision-এ ফিরে যাওয়ার সিদ্ধান্ত simulate করব। বাস্তবে নতুন version failure করলে একই rollback command ব্যবহার করা যায়। Image pull failure ও rollout stuck হওয়ার diagnosis Chapter 11-এ শিখব।
 
 আগের Deployment revision-এ ফিরে যাও:
 
