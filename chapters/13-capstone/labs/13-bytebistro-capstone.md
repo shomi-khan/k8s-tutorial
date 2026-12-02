@@ -144,7 +144,7 @@ spec:
             httpGet:
               path: /
               port: 80
-              initialDelaySeconds: 10
+            initialDelaySeconds: 10
           resources:
             requests:
               cpu: 50m
