@@ -39,7 +39,7 @@ flowchart TD
   BS --> BP["Backend Pods"]
   CM["ConfigMap"] --> BP["Backend Pods"]
   SEC["Secret"] --> BP
-  PVC["PersistentVolumeClaim"] --> DATA["Data-writer Pod"]
+  DATA["Data-writer Pod"] --> PVC["PersistentVolumeClaim"]
   PVC --> PV["PersistentVolume"]
   SA["ServiceAccount + RBAC"] -.-> BP
 ~~~
