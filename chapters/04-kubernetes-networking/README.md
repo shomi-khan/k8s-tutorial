@@ -47,7 +47,7 @@ flowchart TD
   APP --> BACKEND["Backend Pods"]
 ```
 
-এটি concept map, একটিমাত্র বাধ্যতামূলক packet path নয়। সরাসরি LoadBalancer Service ব্যবহার করলে Ingress দরকার হয় না। Ingress ব্যবহার করলে Controller-কে বাইরে থেকে expose করতে NodePort বা LoadBalancer Service লাগতে পারে। Cloud Load Balancer Node target করবে, নাকি Pod IP target করবে, তা provider ও integration-এর ওপর নির্ভর করে।
+এটি concept map, একটিমাত্র বাধ্যতামূলক packet path নয়। সরাসরি LoadBalancer Service ব্যবহার করলে Ingress দরকার হয় না। Ingress ব্যবহার করলে Controller-কে বাইরে থেকে expose করতে NodePort বা LoadBalancer Service লাগতে পারে। NodePort নিজে public IP দেয় না; Node-এর address reachable এবং firewall rule সঠিক হতে হয়। Cloud Load Balancer Node target করবে, নাকি Pod IP target করবে, তা provider ও integration-এর ওপর নির্ভর করে।
 
 ## Chapter শেষে তুমি যা ব্যাখ্যা করতে পারবে
 
@@ -70,3 +70,4 @@ flowchart TD
 - [Kubernetes: NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - [Kubernetes: Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)
 - [Minikube: Accessing Services](https://minikube.sigs.k8s.io/docs/handbook/accessing/)
+- [Minikube: Traefik Ingress Controller Addon](https://minikube.sigs.k8s.io/docs/handbook/addons/traefik/)
