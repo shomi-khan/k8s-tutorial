@@ -156,14 +156,26 @@ sequenceDiagram
   participant RS as ReplicaSet controller
   participant S as Scheduler
   participant K as kubelet
-  You->>API: Delete one Pod
-  RS->>API: Observe only 2 Pods for desired 3
-  RS->>API: Create replacement Pod
-  S->>API: Bind replacement to a Node
-  K->>API: Observe assigned Pod
-  K->>K: Start container
-  K->>API: Report Pod status
+  You->>API: ① Delete one Pod
+  RS->>API: ② Observe fewer Pods than desired
+  RS->>API: ③ Create a replacement Pod
+  S->>API: ④ Bind replacement Pod to a Node
+  K->>API: ⑤ Observe the assigned Pod
+  K->>K: ⑥ Ask runtime to start its containers
+  K->>API: ⑦ Report Pod status
 ~~~
+
+ধাপগুলো এভাবে পড়ো:
+
+1. **Pod deletion:** তুমি API Server-এ একটি Pod delete করার request পাঠাও।
+2. **Replica count check:** ReplicaSet controller বর্তমান Pod সংখ্যা observe করে এবং desired count-এর তুলনায় একটি কম দেখতে পায়।
+3. **Replacement creation:** ReplicaSet controller desired replica count বজায় রাখতে replacement Pod object তৈরি করে।
+4. **Scheduling:** Scheduler replacement Pod-এর জন্য উপযুক্ত Node নির্বাচন করে bind করে।
+5. **kubelet observes Pod:** নির্বাচিত Node-এর kubelet assigned Pod-এর পরিবর্তন observe করে।
+6. **Container start:** kubelet Container Runtime-এর সাহায্যে replacement Pod-এর container চালু করে।
+7. **Status report:** kubelet Pod-এর status API Server-এ report করে।
+
+**মনে রাখবে:** ReplicaSet controller replacement Pod তৈরি করে, Scheduler Node নির্বাচন করে, আর kubelet container চালায়। Controller-এর reconciliation loop বারবার চলে; তাই এই diagram-টি একটি simplified pass দেখায়, সব action-এর exact timing নয়।
 
 এটিকে **self-healing behavior** বলা হয়। তবে Chapter 02-এর একটি পার্থক্য মনে রাখো: Pod-এর ভেতরের container process crash করলে kubelet সাধারণত Pod-এর `restartPolicy` অনুযায়ী সেই container-টিই restart করে। এতে নতুন Pod object তৈরি হয় না। অন্যদিকে Pod object delete হলে বা terminal state-এ পৌঁছালে ReplicaSet desired count বজায় রাখতে replacement Pod তৈরি করে।
 

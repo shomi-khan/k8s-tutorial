@@ -108,22 +108,42 @@ sequenceDiagram
   participant R as ReplicaSet Controller
   participant S as Scheduler
   participant K as kubelet
-  U->>API: Create Deployment replicas=3
-  API->>DB: Persist desired state
-  D->>API: Watch Deployment objects
-  API-->>D: Deployment observed
-  D->>API: Create ReplicaSet
-  R->>API: Watch ReplicaSets
-  API-->>R: ReplicaSet observed
-  R->>API: Create 3 Pods
-  S->>API: Watch unscheduled Pods
-  API-->>S: Pod observed
-  S->>API: Bind Pod to a Node
-  K->>API: Watch Pods assigned to this Node
-  API-->>K: Assigned Pod observed
-  K->>K: Ask runtime to start containers
-  K->>API: Report Pod status
+  U->>API: ① Create Deployment with 3 replicas
+  API->>DB: ② Persist desired state
+  D->>API: ③ Watch Deployment objects
+  API-->>D: ④ Notify controller about the Deployment
+  D->>API: ⑤ Create a ReplicaSet
+  R->>API: ⑥ Watch ReplicaSet objects
+  API-->>R: ⑦ Notify controller about the ReplicaSet
+  R->>API: ⑧ Create 3 Pod objects
+  S->>API: ⑨ Watch unscheduled Pods
+  API-->>S: ⑩ Notify Scheduler about a Pod
+  S->>API: ⑪ Bind the Pod to a suitable Node
+  K->>API: ⑫ Watch Pods assigned to this Node
+  API-->>K: ⑬ Notify kubelet about the assigned Pod
+  K->>K: ⑭ Ask runtime to start containers
+  K->>API: ⑮ Report Pod status
 ~~~
+
+ধাপগুলো এভাবে পড়ো:
+
+1. **Deployment request:** `kubectl` তিনটি replica-সহ Deployment তৈরির request API Server-এ পাঠায়।
+2. **Persist desired state:** API Server Deployment-এর desired configuration etcd-এ সংরক্ষণ করে।
+3. **Deployment watch:** Deployment controller API Server-এ Deployment object watch করে।
+4. **Deployment observed:** নতুন Deployment তৈরি হলে API Server controller-কে পরিবর্তনটি জানায়।
+5. **ReplicaSet creation:** Deployment controller desired replica count বজায় রাখতে ReplicaSet তৈরি করে।
+6. **ReplicaSet watch:** ReplicaSet controller ReplicaSet object watch করে।
+7. **ReplicaSet observed:** নতুন ReplicaSet সম্পর্কে controller পরিবর্তনের notification পায়।
+8. **Pod creation:** ReplicaSet controller তিনটি Pod object তৈরি করে।
+9. **Scheduler watch:** Scheduler unscheduled Pod-এর জন্য watch করে।
+10. **Pod observed:** API Server Scheduler-কে unscheduled Pod-এর পরিবর্তন জানায়।
+11. **Node binding:** Scheduler Pod-টিকে উপযুক্ত Node-এর সঙ্গে bind করে।
+12. **kubelet watch:** প্রতিটি Node-এর kubelet নিজের Node-এ assigned Pod watch করে।
+13. **Assigned Pod observed:** সংশ্লিষ্ট kubelet assigned Pod-এর specification সম্পর্কে notification পায়।
+14. **Container start:** kubelet Container Runtime-এর সাহায্যে Pod-এর container চালু করে।
+15. **Status report:** kubelet Pod-এর status API Server-এ report করে।
+
+**মনে রাখবে:** Controller-গুলো API Server-এর object watch করে এবং desired state বজায় রাখতে বারবার reconciliation চালায়। Scheduler Pod-এর Node নির্বাচন করে; kubelet container চালায়। তিনটি replica তৈরি হলেও তাদের scheduling ও startup আলাদা সময়ে ঘটতে পারে। Diagram-টি একটি representative Pod-এর path দেখায়, তিনটি Pod-এর সম্পূর্ণ parallel execution নয়।
 
 Controller একবারের script নয়। এটি বারবার observe করে, কারণ Pod delete, Node failure বা user update-এ actual state বদলাতে পারে।
 

@@ -190,16 +190,32 @@ sequenceDiagram
   participant S as Scheduler
   participant Node as Node kubelet
   participant CR as Container Runtime
-  You->>K: apply -f bytebistro-first-pod.yaml
-  K->>API: Create Namespace and Pod
-  API-->>K: Request accepted
-  S->>API: Observe unscheduled Pod
-  S->>API: Assign Pod to a Node
-  Node->>API: Observe assigned Pod
-  Node->>CR: Start container
-  CR-->>Node: Container status
-  Node->>API: Report Pod status
+  You->>K: ① Apply the manifest
+  K->>API: ② Submit Namespace and Pod objects
+  API-->>K: ③ Accept the API requests
+  S->>API: ④ Watch for an unscheduled Pod
+  API-->>S: ⑤ Notify Scheduler about the Pod
+  S->>API: ⑥ Bind the Pod to a suitable Node
+  Node->>API: ⑦ Observe the Pod assigned to this Node
+  Node->>CR: ⑧ Ask runtime to start the container
+  CR-->>Node: ⑨ Return container state
+  Node->>API: ⑩ Report Pod status
 ~~~
+
+ধাপগুলো এভাবে পড়ো:
+
+1. **Manifest apply:** তুমি `kubectl apply` চালাও।
+2. **API request:** `kubectl` manifest-এর Namespace ও Pod object API Server-এ পাঠায়। Namespace আগে থেকে না থাকলে manifest-এর Namespace object-টিও তৈরি হয়।
+3. **Request accepted:** API Server request validate ও process করে object সংরক্ষণ করে; `kubectl`-কে response দেয়।
+4. **Scheduler watch:** Scheduler unscheduled Pod-এর পরিবর্তন দেখার জন্য API Server-এ watch করে। এই watch সাধারণত আগে থেকেই active থাকে।
+5. **Pod detected:** নতুন unscheduled Pod তৈরি হওয়ায় API Server Scheduler-কে পরিবর্তনটি জানায়।
+6. **Node selection:** Scheduler উপযুক্ত Node নির্বাচন করে Pod-টিকে সেই Node-এর সঙ্গে bind করে।
+7. **kubelet observes Pod:** নির্বাচিত Node-এর kubelet তার Node-এ assigned Pod-এর specification observe করে। kubelet-ও আগে থেকেই watch করে।
+8. **Container start:** kubelet Container Runtime-কে Pod-এর container চালু করার নির্দেশ দেয়।
+9. **Container state:** Runtime container-এর বর্তমান state kubelet-কে জানায়।
+10. **Status report:** kubelet Pod-এর status API Server-এ report করে।
+
+**মনে রাখবে:** Scheduler শুধু Pod-এর জন্য Node নির্বাচন করে। Container চালানোর দায়িত্ব Node-এর kubelet ও Container Runtime-এর। Diagram-টি simplified; বাস্তবে watch connection ধাপ ৪ বা ৭-এ নতুন করে শুরু হয় না, এগুলো আগে থেকেই active থাকতে পারে।
 
 এটি একটি simplified flow। বাস্তবে Scheduler ও kubelet API Server-এর resource watch করে। API Server cluster state সংরক্ষণের প্রক্রিয়ার সঙ্গে সমন্বয় করে। Container image download, container start এবং Pod status update হতে কিছু সময় লাগতে পারে। Chapter 10-এ Control Plane-এর component-গুলোর কাজ একসঙ্গে খুলে দেখব।
 

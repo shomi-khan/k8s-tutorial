@@ -94,16 +94,32 @@ sequenceDiagram
   participant S as Scheduler
   participant K as kubelet
   participant R as Container Runtime
-  U->>A: Create Pod
-  S->>A: Watch for unscheduled Pods
-  A-->>S: New Pod observed
-  S->>A: Bind Pod to suitable Node
-  K->>A: Watch Pods assigned to this Node
-  A-->>K: Assigned Pod observed
-  K->>R: Ensure Pod containers are running
-  R-->>K: Container state
-  K->>A: Report Pod status
+  U->>A: ① Submit Pod manifest
+  A-->>U: ② Accept the API request
+  S->>A: ③ Watch for unscheduled Pods
+  A-->>S: ④ Notify Scheduler about the Pod
+  S->>A: ⑤ Bind Pod to a suitable Node
+  K->>A: ⑥ Watch Pods assigned to this Node
+  A-->>K: ⑦ Notify kubelet about the assigned Pod
+  K->>R: ⑧ Ensure Pod containers are running
+  R-->>K: ⑨ Return container state
+  K->>A: ⑩ Report Pod status
 ~~~
+
+এবার numbered sequence ধরে পড়ো:
+
+1. **Pod request:** `kubectl` Pod manifest API Server-এ পাঠায়।
+2. **API acceptance:** API Server request validate ও process করে Pod object সংরক্ষণ করে এবং client-কে response দেয়।
+3. **Scheduler watch:** Scheduler unscheduled Pod-এর জন্য API Server-এ watch করে। এটি সাধারণত আগে থেকেই active থাকে।
+4. **Pod observed:** নতুন unscheduled Pod তৈরি হলে API Server Scheduler-কে পরিবর্তনটি জানায়।
+5. **Node binding:** Scheduler উপযুক্ত Node নির্বাচন করে Pod-টিকে সেই Node-এর সঙ্গে bind করে।
+6. **kubelet watch:** প্রতিটি Node-এর kubelet নিজের Node-এ assigned Pod-এর জন্য watch করে। এই watch-ও আগে থেকেই active থাকে।
+7. **Assigned Pod observed:** API Server সংশ্লিষ্ট Node-এর kubelet-কে assigned Pod-এর পরিবর্তন জানায়।
+8. **Container start:** kubelet Container Runtime-কে Pod-এর container-গুলো ensure করার নির্দেশ দেয়।
+9. **Runtime response:** Runtime container-এর state kubelet-কে জানায়।
+10. **Status report:** kubelet Pod-এর status API Server-এ update করে।
+
+**মনে রাখবে:** Scheduler Pod-কে Node-এ bind করে, কিন্তু container চালায় না। kubelet নিজের Node-এর Pod-এর desired state বাস্তবায়নে Container Runtime ব্যবহার করে। Watch ধাপগুলো event পাওয়ার ক্রম বোঝায়, watch connection তৈরি হওয়ার ক্রম নয়।
 
 এটি simplified flow। Scheduler container চালায় না; kubelet-ও API Server-এর বিকল্প নয়। প্রত্যেকের দায়িত্ব আলাদা। API Server, Scheduler ও Controller-এর বিস্তারিত Chapter 10-এ দেখব।
 
