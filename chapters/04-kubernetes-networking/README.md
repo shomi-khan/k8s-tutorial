@@ -41,13 +41,24 @@ sequenceDiagram
   participant CR as Container Runtime
   participant CNI as CNI Plugin
   participant P as Pod Network Namespace
-  K->>CR: Request Pod sandbox
-  CR->>CR: Create sandbox and network namespace
-  CR->>CNI: Invoke CNI ADD for the namespace
-  CNI->>P: Attach interface and configure IP/routes
-  CNI-->>CR: Return network configuration
-  CR-->>K: Sandbox ready
+  K->>CR: ① Request Pod sandbox
+  CR->>CR: ② Create sandbox and network namespace
+  CR->>CNI: ③ Invoke CNI ADD for the namespace
+  CNI->>P: ④ Attach interface and configure IP/routes
+  CNI-->>CR: ⑤ Return network configuration
+  CR-->>K: ⑥ Report sandbox ready
 ```
+
+ধাপগুলো এভাবে পড়ো:
+
+1. **Sandbox request:** kubelet Container Runtime-কে Pod sandbox তৈরি করতে বলে।
+2. **Network namespace:** Runtime Pod-এর sandbox ও network namespace তৈরি করে।
+3. **CNI invocation:** Runtime network setup-এর জন্য CNI plugin-কে ADD operation দিয়ে invoke করে।
+4. **Network configuration:** CNI plugin Pod network namespace-এ interface যুক্ত করে এবং implementation অনুযায়ী IP address ও route configure করে।
+5. **Configuration returned:** CNI plugin network configuration Runtime-কে ফেরত দেয়।
+6. **Sandbox ready:** Runtime kubelet-কে জানায় যে Pod sandbox প্রস্তুত।
+
+**মনে রাখবে:** kubelet সরাসরি CNI plugin invoke করে না; সাধারণত Container Runtime CNI integration-এর মাধ্যমে plugin চালায়। এটি Pod network setup-এর simplified flow; CNI implementation অনুযায়ী অতিরিক্ত ধাপ থাকতে পারে।
 
 CNI-এর কাজ Pod network তৈরি করা। Service-এর stable IP/DNS দেওয়া বা HTTP URL path দেখে application বেছে নেওয়া CNI-এর কাজ নয়।
 
@@ -314,15 +325,28 @@ sequenceDiagram
   participant API as Kubernetes API
   participant C as Cloud/LB Controller
   participant P as Cloud Provider API
-  U->>API: Create LoadBalancer Service
-  C->>API: Watch Services
-  API-->>C: Service observed
-  C->>P: Provision/configure external LB
-  P-->>C: Address and target details
-  C->>API: Update Service status
-  U->>API: kubectl get service
-  API-->>U: External address
+  U->>API: ① Create LoadBalancer Service
+  C->>API: ② Watch Services
+  API-->>C: ③ Notify controller about the Service
+  C->>P: ④ Provision/configure external LB
+  P-->>C: ⑤ Return address and target details
+  C->>API: ⑥ Update Service status
+  U->>API: ⑦ Run kubectl get service
+  API-->>U: ⑧ Show the current Service status
 ```
+
+ধাপগুলো এভাবে পড়ো:
+
+1. **Service creation:** User type: LoadBalancer-সহ Service API Server-এ তৈরি করে।
+2. **Controller watch:** Cloud/LB controller Service object observe করার জন্য API Server watch করে।
+3. **Service observed:** নতুন Service বা তার প্রাসঙ্গিক পরিবর্তন controller-কে জানানো হয়।
+4. **External LB provisioning:** Controller cloud provider API-তে external Load Balancer তৈরি বা configure করার request পাঠায়।
+5. **Provider response:** Provider address ও target configuration-এর তথ্য ফেরত দেয়।
+6. **Status update:** Controller Service-এর status-এ পাওয়া external address প্রকাশ করে।
+7. **Inspect Service:** User kubectl get service চালিয়ে বর্তমান Service status দেখে।
+8. **Status response:** API Server তখনকার status ফেরত দেয়। Provisioning শেষ না হলে external address এখনো pending থাকতে পারে।
+
+**মনে রাখবে:** Load Balancer provisioning asynchronous হতে পারে। তাই Service তৈরি করার সঙ্গে সঙ্গেই external address পাওয়া যাবে, এমন নিশ্চয়তা নেই। Controller ও cloud provider integration অনুযায়ী সময় এবং implementation আলাদা হতে পারে।
 
 Controller বা cloud integration Service observe করে external LB provision/configure করে এবং Service status-এ address প্রকাশ করতে পারে। Provider, cluster distribution ও controller অনুযায়ী implementation আলাদা।
 
@@ -423,19 +447,36 @@ sequenceDiagram
   participant B as Browser
   participant DNS as Public DNS
   participant LB as Cloud Load Balancer
-  participant T as Node / Pod target
+  participant N as Node target
   participant IC as Ingress Controller
-  participant S as Backend Service
+  participant S as Backend Service dataplane
   participant P as Backend Pod
-  B->>DNS: Resolve shop.example.com
-  DNS-->>B: External LB address
-  B->>LB: HTTPS + Host + Path
-  LB->>T: Forward to configured target
-  T->>IC: Deliver traffic
-  IC->>IC: Match host/path rule
-  IC->>S: Forward to backend
-  S->>P: Select eligible endpoint
+  B->>DNS: ① Resolve shop.example.com
+  DNS-->>B: ② Return external LB address
+  B->>LB: ③ Send HTTPS request with Host and Path
+  alt Load Balancer targets a Node
+    LB->>N: ④ Forward to Node IP:NodePort
+    N->>IC: ⑤ Deliver traffic to Ingress Controller
+  else Load Balancer targets Pod IP directly
+    LB->>IC: ④ Forward directly to Ingress Controller Pod
+  end
+  IC->>IC: ⑥ Match host/path rule
+  IC->>S: ⑦ Forward request to backend Service
+  S->>P: ⑧ Route traffic to an eligible endpoint
 ```
+
+ধাপগুলো এভাবে পড়ো:
+
+1. **DNS lookup:** Browser shop.example.com-এর address জানতে DNS query পাঠায়।
+2. **DNS response:** DNS external Load Balancer-এর address ফেরত দেয়।
+3. **HTTP request:** Browser সেই address-এ HTTPS request পাঠায়; request-এ Host ও Path থাকে।
+4. **Load Balancer forwarding:** Load Balancer তার configured target-এ traffic পাঠায়। Target Node হলে Node IP:NodePort ব্যবহার হতে পারে; সরাসরি Pod target হলে এই Node hop থাকে না।
+5. **Node forwarding:** Node target mode-এ Node traffic Ingress Controller-এর কাছে পৌঁছে দেয়। Direct Pod target mode-এ এই ধাপটি প্রযোজ্য নয়।
+6. **Rule matching:** Ingress Controller request-এর Host ও Path দেখে উপযুক্ত routing rule নির্বাচন করে।
+7. **Backend forwarding:** Controller নির্বাচিত backend Service-এর দিকে request পাঠায়।
+8. **Service dataplane:** Cluster-এর Service dataplane একটি eligible backend endpoint-এ traffic পৌঁছে দেয়।
+
+**মনে রাখবে:** NodePort hop সব cluster-এ বাধ্যতামূলক নয়। Cloud Load Balancer Node target করতে পারে, আবার Pod IP-ও target করতে পারে। একইভাবে Service-এর traffic forwarding বাস্তবে dataplane-এর মাধ্যমে হয়; Service object নিজে request proxy করে না।
 
 Node target architecture-এ target হলো Node IP:NodePort। Cloud LB সরাসরি Pod IP target করলে NodePort step বাদ যায়। কিছু Controller EndpointSlice দেখে Pod IP-তে সরাসরি proxy করে; exact packet path implementation অনুযায়ী বদলাতে পারে।
 
