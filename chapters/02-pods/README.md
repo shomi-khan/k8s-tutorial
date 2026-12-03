@@ -121,8 +121,6 @@ sequenceDiagram
 
 **মনে রাখবে:** Scheduler Pod-কে Node-এ bind করে, কিন্তু container চালায় না। kubelet নিজের Node-এর Pod-এর desired state বাস্তবায়নে Container Runtime ব্যবহার করে। Watch ধাপগুলো event পাওয়ার ক্রম বোঝায়, watch connection তৈরি হওয়ার ক্রম নয়।
 
-
-
 এটি simplified flow। Scheduler container চালায় না; kubelet-ও API Server-এর বিকল্প নয়। প্রত্যেকের দায়িত্ব আলাদা। API Server, Scheduler ও Controller-এর বিস্তারিত Chapter 10-এ দেখব।
 
 JSONPath দিয়ে object-এর নির্দিষ্ট field বের করা যায়। যেমন `kubectl get pod menu-web -o jsonpath='{.metadata.uid}'` Pod-এর metadata থেকে UID বের করে। `{.metadata.uid}` হলো field-এর path: `metadata` object-এর ভেতরের `uid` field। `-o` output format বেছে নেয়; `jsonpath` পুরো object না দেখিয়ে শুধু চাওয়া value দেখায়।
