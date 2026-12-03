@@ -449,7 +449,7 @@ sequenceDiagram
   participant LB as Cloud Load Balancer
   participant N as Node target
   participant IC as Ingress Controller
-  participant S as Backend Service dataplane
+  participant S as Backend Service / endpoint selection
   participant P as Backend Pod
   B->>DNS: ① Resolve shop.example.com
   DNS-->>B: ② Return external LB address
@@ -476,7 +476,7 @@ sequenceDiagram
 7. **Backend forwarding:** Controller নির্বাচিত backend Service-এর দিকে request পাঠায়।
 8. **Service dataplane:** Cluster-এর Service dataplane একটি eligible backend endpoint-এ traffic পৌঁছে দেয়।
 
-**মনে রাখবে:** NodePort hop সব cluster-এ বাধ্যতামূলক নয়। Cloud Load Balancer Node target করতে পারে, আবার Pod IP-ও target করতে পারে। একইভাবে Service-এর traffic forwarding বাস্তবে dataplane-এর মাধ্যমে হয়; Service object নিজে request proxy করে না।
+**মনে রাখবে:** NodePort hop সব cluster-এ বাধ্যতামূলক নয়। Cloud Load Balancer Node target করতে পারে, আবার Pod IP-ও target করতে পারে। Backend-এ traffic পাঠানোর সময় Ingress Controller Service VIP ব্যবহার করতে পারে, অথবা EndpointSlice দেখে Pod IP-তে সরাসরি পাঠাতে পারে। Service object নিজে request proxy করে না, আর exact packet path implementation অনুযায়ী বদলায়।
 
 Node target architecture-এ target হলো Node IP:NodePort। Cloud LB সরাসরি Pod IP target করলে NodePort step বাদ যায়। কিছু Controller EndpointSlice দেখে Pod IP-তে সরাসরি proxy করে; exact packet path implementation অনুযায়ী বদলাতে পারে।
 
